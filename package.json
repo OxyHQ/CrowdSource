@@ -9,6 +9,8 @@
     "packages/*"
   ],
   "scripts": {
+    "prepare": "node scripts/install-git-hooks.mjs || true",
+    "verify": "bun scripts/pre-push.mjs --all",
     "dev": "bun run --filter '*' dev",
     "dev:reviewer": "bun run --cwd packages/reviewer dev",
     "dev:console": "bun run --cwd packages/console dev",
