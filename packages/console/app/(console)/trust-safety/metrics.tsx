@@ -218,6 +218,7 @@ function DeadLetterPanel() {
       {queue.data ? (
         <>
           <DataTable
+            emptyArt="analytics"
             columns={columns}
             rows={queue.data}
             keyOf={(row) => row.deliveryId}

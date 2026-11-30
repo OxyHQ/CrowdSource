@@ -38,6 +38,8 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
+    "../../shared/illustrations/*.tsx",
+    "../../shared/illustrations/*.json",
     "worker/**/*.js",
     ".expo/types/**/*.ts",
     "expo-env.d.ts",

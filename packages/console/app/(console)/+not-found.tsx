@@ -30,14 +30,7 @@ export default function NotFoundScreen() {
   return (
     <Screen title={t('notFound.heading')}>
       <EmptyState
-        icon={
-          <RiFileCloseLine
-            width={NOT_FOUND_ICON_SIZE}
-            height={NOT_FOUND_ICON_SIZE}
-            fill="currentColor"
-            className="text-muted-foreground"
-          />
-        }
+        art="evidence"
         title={t('notFound.title')}
         description={t('notFound.body')}
         action={

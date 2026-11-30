@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/EmptyState';
 /**
  * One case, and the full history of decisions published about it.
  *
@@ -218,6 +219,7 @@ export default function CaseDetailScreen() {
             description={t('caseDetail.resources.description')}
           >
             <DataTable
+              emptyArt="evidence"
               columns={resourceColumns}
               rows={detail.data.resources}
               keyOf={(row) => row.id}
@@ -230,6 +232,7 @@ export default function CaseDetailScreen() {
             description={t('caseDetail.reports.description')}
           >
             <DataTable
+              emptyArt="evidence"
               columns={reportColumns}
               rows={detail.data.reports}
               keyOf={(row) => row.reportId}
@@ -242,9 +245,7 @@ export default function CaseDetailScreen() {
             description={t('caseDetail.decisions.description')}
           >
             {detail.data.decisions.length === 0 ? (
-              <Text className="text-sm text-muted-foreground">
-                {t('caseDetail.decisions.empty')}
-              </Text>
+              <EmptyState art="history" title={t('caseDetail.decisions.empty')} />
             ) : (
               // Oldest first, as served: the history reads downwards in the order
               // it happened, and a superseded revision keeps its own outcome.

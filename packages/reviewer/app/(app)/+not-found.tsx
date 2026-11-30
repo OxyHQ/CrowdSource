@@ -29,14 +29,7 @@ export default function NotFoundScreen() {
     // and the sentence wrapped the header onto two lines to do it.
     <Screen title={t('notFound.heading')}>
       <EmptyState
-        icon={
-          <RiSearchLine
-            width={28}
-            height={28}
-            fill="currentColor"
-            className="text-muted-foreground"
-          />
-        }
+        art="evidence"
         title={t('notFound.title')}
         description={t('notFound.body')}
         action={

@@ -17,7 +17,6 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { ApiStateNotice, LoadingPanel } from '@/components/ApiStateNotice';
-import { IllustrationSlot, lazyIllustration } from '@/assets/illustrations/ThemedIllustration';
 import { EmptyState } from '@/components/EmptyState';
 import { LogoIcon } from '@/components/LogoIcon';
 import { Panel, Screen } from '@/components/Screen';
@@ -25,10 +24,6 @@ import { assignmentBlockers } from '@/lib/eligibility';
 import { useActiveAssignment } from '@/lib/reviewer-api/active-assignment';
 import { useRequestNextAssignment, useReviewerProfile } from '@/lib/reviewer-api/queries';
 import type { ReviewerProfileView } from '@crowdsource.you/contracts';
-
-const AssignmentsIllustration = lazyIllustration(
-  () => import('@/assets/illustrations/assignments.svg.json'),
-);
 
 export default function HomeScreen() {
   const { user } = useAuth();
@@ -168,7 +163,7 @@ function ReviewerStanding({ profile, hasOpenAssignment }: ReviewerStandingProps)
             having failed. */}
         {noCaseAvailable ? (
           <EmptyState
-            illustration={<IllustrationSlot art={AssignmentsIllustration} size={120} />}
+            art="assignments"
             title={t('home.request.noCaseTitle')}
             description={t('home.request.noCase')}
           />

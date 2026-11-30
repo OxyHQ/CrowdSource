@@ -60,14 +60,7 @@ export default function TrainingScreen() {
           <Panel title={t('training.modules.title')} description={t('training.modules.help')}>
             {training.modules.length === 0 ? (
               <EmptyState
-                icon={
-                  <RiFlaskLine
-                    width={28}
-                    height={28}
-                    fill="currentColor"
-                    className="text-muted-foreground"
-                  />
-                }
+                art="training"
                 title={t('training.modules.empty')}
                 description={t('training.modules.emptyHelp')}
               />

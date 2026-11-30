@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/EmptyState';
 /**
  * Recusal (PLAN §4.1, §13.7).
  *
@@ -61,10 +62,17 @@ export default function RecuseScreen() {
   if (!assignment) {
     return (
       <Screen title={t('recuse.title')}>
-        <Panel title={t('review.noCase.title')} description={t('review.noCase.body')}>
-          <Button appearance="outline" tone="neutral" onPress={() => router.replace('/')}>
-            {t('review.noCase.action')}
-          </Button>
+        <Panel>
+          <EmptyState
+            art="assignments"
+            title={t('review.noCase.title')}
+            description={t('review.noCase.body')}
+            action={
+              <Button appearance="outline" tone="neutral" onPress={() => router.replace('/')}>
+                {t('review.noCase.action')}
+              </Button>
+            }
+          />
         </Panel>
       </Screen>
     );

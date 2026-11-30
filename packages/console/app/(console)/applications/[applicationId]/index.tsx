@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/EmptyState';
 /**
  * An application's standing, its trust signals, and what it has used against its
  * quota.
@@ -231,7 +232,7 @@ function UsagePanel({ usage }: { usage: UsageSummary }) {
           {t('overview.usage.daily')}
         </Text>
         {usage.daily.length === 0 ? (
-          <Text className="text-sm text-muted-foreground">{t('overview.usage.dailyEmpty')}</Text>
+          <EmptyState art="analytics" title={t('overview.usage.dailyEmpty')} />
         ) : (
           // Newest first, as served. Not reversed: the day an operator cares about
           // is today, and it belongs at the top where the eye lands.

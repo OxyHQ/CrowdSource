@@ -37,18 +37,7 @@ export default function HistoryScreen() {
       {historyQuery.data ? (
         <Panel>
           {entries.length === 0 ? (
-            <EmptyState
-              icon={
-                <RiTimeLine
-                  width={28}
-                  height={28}
-                  fill="currentColor"
-                  className="text-muted-foreground"
-                />
-              }
-              title={t('history.empty')}
-              description={t('history.emptyHelp')}
-            />
+            <EmptyState title={t('history.empty')} description={t('history.emptyHelp')} />
           ) : null}
           {/* The divider separates rows, so the last row has nothing to be
               separated from — an unconditional one left a rule hanging under the

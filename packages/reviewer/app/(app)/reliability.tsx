@@ -41,14 +41,7 @@ export default function ReliabilityScreen() {
           >
             {profileQuery.data.standings.length === 0 ? (
               <EmptyState
-                icon={
-                  <RiSeedlingLine
-                    width={28}
-                    height={28}
-                    fill="currentColor"
-                    className="text-muted-foreground"
-                  />
-                }
+                art="analytics"
                 title={t('reliability.standings.empty')}
                 description={t('reliability.standings.emptyHelp')}
               />

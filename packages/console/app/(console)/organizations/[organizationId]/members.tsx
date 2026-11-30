@@ -198,6 +198,7 @@ function MembersTable({
         ]}
       />
       <DataTable
+        emptyArt="training"
         columns={columns}
         rows={rows}
         keyOf={(row) => row.oxyUserId}

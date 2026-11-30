@@ -189,6 +189,7 @@ export default function CasesScreen() {
       {page.data ? (
         <>
           <DataTable
+            emptyArt="assignments"
             columns={columns}
             rows={page.data.cases}
             keyOf={(row) => row.caseId}

@@ -208,6 +208,7 @@ export default function ApplicationTrustScreen() {
       {applications.error ? <ApiStateNotice error={applications.error} /> : null}
       {applications.data ? (
         <DataTable
+          emptyArt="analytics"
           columns={columns}
           rows={applications.data}
           keyOf={(row) => row.applicationId}
