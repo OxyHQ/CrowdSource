@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { ApiStateNotice } from '@/components/ApiStateNotice';
+import { IllustrationSlot, lazyIllustration } from '@/assets/illustrations/ThemedIllustration';
 import { Panel, Screen } from '@/components/Screen';
 import { DescriptiveStep } from '@/components/review/DescriptiveStep';
 import { PolicyStep } from '@/components/review/PolicyStep';
@@ -35,6 +36,10 @@ import {
 import { useActiveAssignment } from '@/lib/reviewer-api/active-assignment';
 import { useReviewerProfile, useSubmitReview } from '@/lib/reviewer-api/queries';
 import type { AssignmentPackage, ReviewSubmission } from '@crowdsource.you/contracts';
+
+const EvidenceIllustration = lazyIllustration(
+  () => import('@/assets/illustrations/evidence.svg.json'),
+);
 
 export default function ReviewScreen() {
   const { t } = useTranslation();
@@ -79,6 +84,9 @@ export default function ReviewScreen() {
   return (
     <Screen title={t('review.title')}>
       <Panel title={t('review.noCase.title')} description={t('review.noCase.body')}>
+        <View className="items-center">
+          <IllustrationSlot art={EvidenceIllustration} size={120} />
+        </View>
         <Button appearance="outline" tone="neutral" onPress={() => router.replace('/')}>
           {t('review.noCase.action')}
         </Button>

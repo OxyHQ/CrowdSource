@@ -25,6 +25,7 @@ interface EmptyStateProps {
    * from Bloom's set directly and a typo is a type error.
    */
   icon?: ReactNode;
+  illustration?: ReactNode;
   title: string;
   /** One sentence saying why it is empty, in terms of what happens next. */
   description?: string;
@@ -32,19 +33,22 @@ interface EmptyStateProps {
   action?: ReactNode;
 }
 
-export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
+export function EmptyState({ icon, illustration, title, description, action }: EmptyStateProps) {
   return (
     <View
       className="items-center gap-3 px-6 py-10"
       accessibilityRole="summary"
       accessibilityLabel={description ? `${title}. ${description}` : title}
     >
-      {icon ? (
-        // A muted disc rather than a bare glyph: it gives the state a centre of
-        // gravity at the size the surrounding panels have, so an empty screen
-        // still reads as composed rather than as a page that failed to fill.
-        <View className="h-16 w-16 items-center justify-center rounded-full bg-muted">{icon}</View>
-      ) : null}
+      {illustration ??
+        (icon ? (
+          // A muted disc rather than a bare glyph: it gives the state a centre of
+          // gravity at the size the surrounding panels have, so an empty screen
+          // still reads as composed rather than as a page that failed to fill.
+          <View className="h-16 w-16 items-center justify-center rounded-full bg-muted">
+            {icon}
+          </View>
+        ) : null)}
       <Text className="text-center text-base font-semibold text-foreground">{title}</Text>
       {description ? (
         <Text className="max-w-[320px] text-center text-sm leading-5 text-muted-foreground">
