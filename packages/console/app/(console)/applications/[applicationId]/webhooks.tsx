@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/EmptyState';
 /**
  * Webhook endpoints, their delivery health, and the delivery log.
  *
@@ -160,7 +161,13 @@ export default function WebhooksScreen() {
       {endpoints.error ? <ApiStateNotice error={endpoints.error} /> : null}
 
       {endpoints.data?.length === 0 ? (
-        <Panel title={t('webhooks.empty.title')} description={t('webhooks.empty.body')} />
+        <Panel>
+          <EmptyState
+            art="delivery"
+            title={t('webhooks.empty.title')}
+            description={t('webhooks.empty.body')}
+          />
+        </Panel>
       ) : null}
 
       {endpoints.data?.map((endpoint) => (
@@ -400,6 +407,7 @@ function DeliveriesTable({
 
   return (
     <DataTable
+      emptyArt="delivery"
       columns={columns}
       rows={deliveries}
       keyOf={(row) => row.deliveryId}

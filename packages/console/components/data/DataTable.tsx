@@ -32,6 +32,7 @@ import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
 import { EmptyState } from '@/components/EmptyState';
+import type { CrowdIllustrationName } from '../../../../shared/illustrations/CrowdIllustration';
 import { cn } from '@/lib/utils';
 
 export interface Column<T> {
@@ -67,6 +68,7 @@ interface DataTableProps<T> {
   /** Already-localized empty-state copy. An empty table is a normal answer. */
   emptyTitle: string;
   emptyDescription?: string;
+  emptyArt?: CrowdIllustrationName;
   /** Rendered inside the empty state when there is something to do about it. */
   emptyAction?: ReactNode;
 }
@@ -77,6 +79,7 @@ export function DataTable<T>({
   keyOf,
   emptyTitle,
   emptyDescription,
+  emptyArt,
   emptyAction,
 }: DataTableProps<T>) {
   const minWidth = columns.reduce(
@@ -87,7 +90,12 @@ export function DataTable<T>({
   if (rows.length === 0) {
     return (
       <View className="rounded-lg border border-border">
-        <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
+        <EmptyState
+          art={emptyArt}
+          title={emptyTitle}
+          description={emptyDescription}
+          action={emptyAction}
+        />
       </View>
     );
   }

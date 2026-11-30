@@ -211,6 +211,7 @@ function CredentialsTable({
 
   return (
     <DataTable
+      emptyArt="evidence"
       columns={columns}
       rows={credentials}
       keyOf={(row) => row.credentialId}

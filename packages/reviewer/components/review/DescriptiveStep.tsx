@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/EmptyState';
 /**
  * Step 1 of the review form — describe what the material contains.
  *
@@ -64,9 +65,7 @@ export function DescriptiveStep({ state, dispatch, resources }: DescriptiveStepP
             />
           ))}
           {resources.length === 0 ? (
-            <Text className="text-sm text-muted-foreground">
-              {t('review.step1.resources.empty')}
-            </Text>
+            <EmptyState compact art="evidence" title={t('review.step1.resources.empty')} />
           ) : null}
         </View>
       </Panel>
