@@ -3,13 +3,13 @@ import { handleWellKnown } from './appAssociation.js';
 const LANDING_PREVIEW = `
     <meta property="og:type" content="website" />
     <meta property="og:title" content="CrowdSource" />
-    <meta property="og:image" content="https://crowdsource.oxy.so/og-image-editorial.jpg" />
+    <meta property="og:image" content="https://crowdsource.oxy.so/og-image-editorial.jpg?v=da9dd905dc" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="A teal CrowdSource sculpture frames people reviewing a folder together." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="https://crowdsource.oxy.so/og-image-editorial.jpg" />
+    <meta name="twitter:image" content="https://crowdsource.oxy.so/og-image-editorial.jpg?v=da9dd905dc" />
     <meta name="twitter:image:alt" content="A teal CrowdSource sculpture frames people reviewing a folder together." />`;
 
 /**
