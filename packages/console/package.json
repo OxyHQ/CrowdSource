@@ -5,6 +5,9 @@
   "description": "CrowdSource developer and Trust & Safety console",
   "license": "MIT",
   "private": true,
+  "oxy": {
+    "webInstallable": false
+  },
   "scripts": {
     "dev": "expo start --web --clear",
     "web": "expo start --web",
