@@ -18,6 +18,7 @@ on:
     paths:
       - packages/reviewer/**
       - packages/contracts/**
+      - shared/illustrations/**
       - package.json
       - bun.lock
       - .github/workflows/publish-update.yml
