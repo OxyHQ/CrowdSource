@@ -47,12 +47,14 @@ for path in "${changed_paths[@]}"; do
     backend:.github/scripts/smoke-crowdsource.sh | \
     frontend:packages/reviewer/* | \
     frontend:packages/contracts/* | \
+    frontend:shared/illustrations/* | \
     frontend:.github/scripts/require-current-main.sh | \
     frontend:.github/scripts/smoke-frontend.sh | \
     frontend:.github/scripts/cloudflare-pages.sh | \
     frontend:.github/scripts/validate-frontend-static-output.mjs | \
     console:packages/console/* | \
     console:packages/contracts/* | \
+    console:shared/illustrations/* | \
     console:.github/scripts/require-current-main.sh | \
     console:.github/scripts/smoke-frontend.sh | \
     console:.github/scripts/cloudflare-pages.sh | \

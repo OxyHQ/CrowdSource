@@ -106,8 +106,10 @@ jobs:
               - 'packages/core/**'
             reviewer:
               - 'packages/reviewer/**'
+              - 'shared/illustrations/**'
             console:
               - 'packages/console/**'
+              - 'shared/illustrations/**'
       # Drops the suites of untouched packages from the list, so an unaffected
       # suite is never started at all. Outside a pull request nothing is
       # dropped. The empty-list guard matters: `matrix.include: []` is an
