@@ -24,6 +24,7 @@ import { oxyTrustSource } from './support/oxyTrustSource';
 
 const { config } = await import('../config');
 const { startDatabase } = await import('./support/tenants');
+const { applySettings, clearSettings } = await import('./support/reputation');
 
 const run = randomUUID().replace(/-/g, '').slice(0, 10);
 const oxy = oxyTrustSource(run);
@@ -55,6 +56,8 @@ beforeAll(async () => {
   await source`
     insert into reputation_balances values
       (${oxy.id('idle')}, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'new', 0)`;
+  // About the balances, not the region gate: with the EU/EEA open, in the test database.
+  await applySettings();
   await exportFromSource(source, directory);
   exported = await readExport(directory);
   await importExport(target, exported, {
@@ -65,6 +68,7 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
+  await clearSettings();
   await rm(directory, { recursive: true, force: true });
   for (const table of [
     'reputation_vouches',
