@@ -4,6 +4,10 @@ All applications use the same API and the same rules. `@crowdsource.you/core` me
 not published yet; until they are, this is the HTTP surface they will wrap. The route
 tables are in [`../api/application.md`](../api/application.md#reputation).
 
+`@crowdsource.you/core` (5.1 and later) wraps these routes as `client.reputation`; see the
+[package README](../../packages/core/README.md#reputation). Use it rather than calling the
+API by hand.
+
 ## Getting access (third parties)
 
 1. An Oxy administrator records your signed API terms and DPA, with the purposes you
@@ -45,7 +49,8 @@ First-party Oxy services use their workload identity and get no advantage in wei
 ## Before a deduction: the identity binding
 
 Have the person's session call
-[`PUT /v1/me/reputation/bindings/{yourApplicationId}`](../api/person.md) when they sign in.
+[`PUT /v1/me/reputation/bindings/{yourApplicationId}`](../api/person.md) when they sign in
+(`client.reputation.bindIdentity(userAccessToken)` in `@crowdsource.you/core`).
 A deduction for an action older than the binding, or with no binding, answers `422`
 ([conduct](conduct.md#identity-binding)).
 

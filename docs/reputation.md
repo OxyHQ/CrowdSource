@@ -51,7 +51,7 @@ is where it still differs from, or falls short of, the approved design.
 | The approved design | `main` today |
 | --- | --- |
 | Ledger, catalog, formula, source weights, decays, juries for deductions, API. | **Built, dark.** v4 prices until a v5 date is recorded; a deduction needs a final 5-juror, 3-of-5 decision of the case naming the person. |
-| SDK methods to send a catalog action. | **Not built.** `@crowdsource.you/core` has no reputation method. |
+| SDK methods to send a catalog action. | **Built:** `client.reputation` in `@crowdsource.you/core` 5.1. No application uses it yet. |
 | The moderation jury itself produces the 3-of-5 decision. | **Different.** The moderation jury opens at 3 and escalates through 5 to 7 (`modules/sortition/panelSpec.ts`); the ledger accepts only a decision that meets 5 and 3 of 5. |
 | A 30-day appeal window. | **Fields only.** A deduction records `appealableUntil`; there is no appeal screen for reputation, and [case appeals](./architecture/appeals.md) have no deadline. |
 | Case data deleted 30 days after the final decision or appeal. | **Not built.** Nothing sweeps a case ([account erasure](./architecture/account-erasure.md#not-covered-yet)). |
@@ -407,7 +407,8 @@ the [cutover runbook](./runbooks/reputation-cutover.md); it has not been run.
 
 > **Served, and off.** The HTTP surface is in
 > [integration](./reputation/integration.md) and answers `503` until activation.
-> There is no SDK method and no reputation webhook event yet.
+> `@crowdsource.you/core` wraps it as `client.reputation`. There is no reputation webhook
+> event yet.
 
 The intended contract, as approved:
 

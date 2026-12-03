@@ -57,7 +57,7 @@ export interface TransportConfig {
 }
 
 export interface TransportRequest {
-  readonly method: 'GET' | 'POST';
+  readonly method: 'GET' | 'POST' | 'PUT';
   /** Absolute path from the service root, e.g. `/v1/reports`. */
   readonly path: string;
   readonly body?: unknown;

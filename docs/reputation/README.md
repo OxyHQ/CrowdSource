@@ -46,7 +46,7 @@ edited: a correction is a compensating reversal.
 - Oxy's civic modules (personhood, vouching, civic validations) still run in Oxy. The
   [consequence engine](conduct.md) is here.
 - The appeals surface for reputation (the fields and the reversal path exist).
-- `@crowdsource.you/core` methods and the consumers' move onto them.
+- The consumers' move onto `@crowdsource.you/core`'s `client.reputation`.
 - Identity signals are accepted ([integration](integration.md#identity-signals-oxy)), but
   Oxy does not send them yet and no source application is designated, so everyone is
   treated as inside the EEA, not under 14 and not linked.

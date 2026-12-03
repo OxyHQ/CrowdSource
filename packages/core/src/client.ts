@@ -22,6 +22,7 @@
 
 import { Cases, Decisions } from './cases.js';
 import { CommunityNotes } from './communityNotes.js';
+import { Reputation } from './reputation.js';
 import { parseServiceKey, type ServiceCredential } from './credential.js';
 import { DEFAULT_BASE_URL } from './defaults.js';
 import { CrowdSourceConfigurationError } from './errors.js';
@@ -103,6 +104,8 @@ export class CrowdSource {
   readonly webhookEndpoints: WebhookEndpoints;
   /** Community notes: write, withdraw, draw to rate, rate, and the reads. */
   readonly communityNotes: CommunityNotes;
+  /** Report actions with their evidence, read a summary, bind a person's identity. */
+  readonly reputation: Reputation;
 
   constructor(options: CrowdSourceOptions = {}) {
     /**
@@ -156,6 +159,21 @@ export class CrowdSource {
     this.decisions = new Decisions(transport);
     this.webhookEndpoints = new WebhookEndpoints(transport);
     this.communityNotes = new CommunityNotes(transport);
+    // Never the Oxy service transport here: it would present this service's own
+    // identity on a route that must see only the person's.
+    const personFetch = options.fetch ?? globalThis.fetch;
+    this.reputation = new Reputation({
+      transport,
+      applicationId: this.applicationId,
+      asPerson: (userAccessToken) =>
+        new Transport({
+          baseUrl,
+          bearerToken: () => userAccessToken,
+          timeoutMs,
+          maxAttempts: options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS,
+          fetch: personFetch,
+        }),
+    });
   }
 }
 

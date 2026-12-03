@@ -11,7 +11,8 @@ session, that they use that application, no later than the action
 writing an Oxy account id into its own report proves nothing. The action's time is the
 reported material's date, and never later than the first report.
 
-The SDK does not call this yet. Until an application does, none of its deductions are accepted.
+In `@crowdsource.you/core` this is `client.reputation.bindIdentity`. Until an application calls
+it when people sign in, none of its deductions are accepted.
 
 ## What a deduction does on the conduct axis
 

@@ -94,13 +94,48 @@ surface for the common case.
 | the Case Envelope, its resource ids and its relations | the subject, content, attachments and context you described |
 | `sha256` on every inline resource | the content itself |
 | principal bindings and their pseudonymous refs | the identities you named, hashed |
-| the identity binding proof (§11.14) | the Oxy `sub` — Sign in with Oxy already produced it |
+| who a case is about (§11.14) | the Oxy `sub` — Sign in with Oxy already produced it |
 | `policy` | `DEFAULT_POLICY`, a pinned immutable version |
 | `privacy` | 30 days (§13.6), and §7.5's community-review restrictions |
 | `Idempotency-Key` | `report.<externalReportId>` (Appendix D) |
 | base URL, timeouts, bounded retries | defaults |
 
 Anything in that table can be overridden per report. Nothing in it has to be.
+
+## Reputation
+
+Your application says **what happened** and shows its evidence. It never says what that is
+worth: there is no field for points, and an event carrying one is refused before it is sent.
+
+```ts
+// When the person signs in, with THEIR access token. No deduction can follow from an
+// action older than this proof.
+await crowdsource.reputation.bindIdentity(userAccessToken);
+
+// From your outbox, when the thing happened.
+await crowdsource.reputation.report({
+  userId: post.authorOxyUserId,
+  ruleId: 'content_published',        // a key from crowdsource.reputation.rules()
+  sourceEventId: `post.${post.id}`,   // your id for the event: a retry never pays twice
+  evidence: { kind: 'signed_event', reference: post.id },
+  actorId: voterOxyUserId,            // when somebody else caused it
+  targetEntityId: post.id,
+});
+```
+
+- **A person's claim about themselves earns nothing** (`actorId` equal to `userId`).
+- **Evidence is a reference**, and an optional `sha256:` digest. Never the content.
+- A deduction also needs the `decisionId` and `caseId` of a jury decision, and the binding.
+  `restore()` gives one back.
+- `balanceOf(userId)` returns `total`, `trustTier` and `reviewableByJury`. A third party
+  names a `purpose` and needs the person's consent.
+- The service limits the rate per application; a `429` is retried after the time it names.
+- **Reputation is switched off for now** and answers `503`, which is `retryable`: keep the
+  event queued.
+
+The rules, limits and legal conditions are in
+[`docs/reputation/`](https://github.com/OxyHQ/CrowdSource/tree/main/docs/reputation) and
+<https://oxy.so/developers/docs/crowdsource/reputation/>.
 
 ## Environment
 
