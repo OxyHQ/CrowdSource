@@ -1,8 +1,8 @@
 /**
  * Pure derivation of reliability, trust tier and influence weights.
  *
- * Moved from Oxy Trust (`utils/reputationDerive.ts`), V1 half only, with every
- * formula unchanged. DB-free and side-effect-free so each can be tested in
+ * Moved from Oxy Trust (`utils/reputationDerive.ts`) with every formula
+ * unchanged. The conduct standing is derived beside it, in `conduct/standing.ts`. DB-free and side-effect-free so each can be tested in
  * isolation; the service feeds them counts aggregated from the ledger and
  * persists what they return.
  *
@@ -20,6 +20,7 @@
  * drawn; a vote inside a jury is never weighted.
  */
 import type {
+  ConductStanding,
   ReputationInfluence,
   ReputationReliability,
   TrustTier,
@@ -80,6 +81,8 @@ export interface TrustTierInput {
   /** The subject's verification fact (see `reputation_subjects`). */
   verified: boolean;
   reliability: ReputationReliability;
+  /** `restricted` here forces the tier to match, so a tier-only caller sees it. */
+  conductStanding?: ConductStanding;
 }
 
 /**
@@ -87,8 +90,12 @@ export interface TrustTierInput {
  * new.
  */
 export function deriveTrustTier(input: TrustTierInput): TrustTier {
-  const { total, nonConductTotal, verified, reliability } = input;
-  if (nonConductTotal < 0 || reliability.abuseScore >= ABUSE_RESTRICT_THRESHOLD) {
+  const { total, nonConductTotal, verified, reliability, conductStanding } = input;
+  if (
+    conductStanding === 'restricted' ||
+    nonConductTotal < 0 ||
+    reliability.abuseScore >= ABUSE_RESTRICT_THRESHOLD
+  ) {
     return 'restricted';
   }
   if (verified) return 'verified';

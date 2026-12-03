@@ -420,12 +420,34 @@ beforeAll(async () => {
     evidenceReference: 'lease_1',
     createdByUserId: createdBy,
   });
+  const personRow = `rpx_${randomUUID().replace(/-/g, '')}`;
   await db
     .insert(schema.reputationTransactions)
     .values([
-      ledgerRow(`rpx_${randomUUID().replace(/-/g, '')}`, PERSON, null),
+      ledgerRow(personRow, PERSON, null),
       ledgerRow(`rpx_${randomUUID().replace(/-/g, '')}`, OTHER, PERSON),
     ]);
+  // A conduct consequence of that row, and an application's proof of the person.
+  await db.insert(schema.reputationConductEffects).values({
+    id: `rce_${randomUUID().replace(/-/g, '')}`,
+    incidentId: 'cas_incident',
+    caseId: 'cas_incident',
+    decisionId: 'dec_incident',
+    decisionRevision: 1,
+    userId: PERSON,
+    effectType: 'conduct_penalty',
+    points: 0,
+    policyVersion: 'oxy.2026.1',
+    transactionId: personRow,
+    appliedAt: new Date(),
+  });
+  await db.insert(schema.reputationIdentityBindings).values({
+    id: `rib_${randomUUID().replace(/-/g, '')}`,
+    applicationId: 'app_reader',
+    userId: PERSON,
+    bindingType: 'session_proof',
+    verifiedAt: new Date(),
+  });
   await db.insert(schema.reputationBalances).values({ userId: PERSON, recalculatedAt: new Date() });
   await db
     .insert(schema.reputationSubjects)
@@ -501,8 +523,10 @@ describe('before the erasure', () => {
         'reports',
         'reputation_account_links',
         'reputation_balances',
+        'reputation_conduct_effects',
         'reputation_consents',
         'reputation_flags',
+        'reputation_identity_bindings',
         'reputation_settings',
         'reputation_subjects',
         'reputation_tenant_terms',
@@ -586,6 +610,8 @@ describe('the erasure', () => {
       'reputation.flagsDeleted': 1,
       'reputation.recordersReplaced': 2,
       'reputation.linksDeleted': 2,
+      'reputation.effectsDeleted': 1,
+      'reputation.bindingsDeleted': 1,
     });
     expect(JSON.stringify(counts)).not.toContain(PERSON);
   });

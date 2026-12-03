@@ -6,6 +6,20 @@ import type postgres from 'postgres';
 import { deriveBalance, type LedgerLine } from '../balance';
 import { toCenti } from '../points';
 import { BASELINE_CATALOG, LEGACY_CATALOG_VERSION } from '../catalog';
+import { deriveConduct, type StrikeLine } from '../conduct/standing';
+import {
+  conductDifferences,
+  digestOfDocuments,
+  effectDocument,
+  importConduct,
+  inspectConduct,
+  mappingMismatches,
+  readSourceConduct,
+  rollbackConduct,
+  type ConductExport,
+  type Document,
+  type SourceFacts,
+} from './conduct';
 import {
   canonicalLine,
   digestOfRows,
@@ -46,10 +60,13 @@ type Sql = postgres.Sql;
 /** Either the connection or a transaction on it: every read and write below works on both. */
 type Queryable = postgres.Sql | postgres.TransactionSql;
 
-const FORMAT = 'crowdsource.reputation-cutover/1';
+const FORMAT = 'crowdsource.reputation-cutover/2';
 const TRANSACTIONS_FILE = 'reputation_transactions.ndjson';
 const VERIFIED_FILE = 'verified_subjects.ndjson';
 const BALANCES_FILE = 'reputation_balances.ndjson';
+const BINDINGS_FILE = 'identity_bindings.ndjson';
+const EFFECTS_FILE = 'moderation_effects.ndjson';
+const SOURCE_FILE = 'conduct_source.json';
 const MANIFEST_FILE = 'manifest.json';
 const CHUNK = 500;
 /** A mismatch report lists at most this many ids, so one bad run is not a wall of text. */
@@ -68,6 +85,7 @@ interface SourceBalance {
   readonly breakdown_physical: string;
   readonly breakdown_penalties: string;
   readonly trust_tier: string;
+  readonly conduct_active_risk: string;
 }
 
 export interface Manifest {
@@ -78,7 +96,12 @@ export interface Manifest {
     readonly verifiedSubjects: number;
     readonly balances: number;
     readonly subjects: number;
+    readonly bindings: number;
+    readonly effects: number;
   };
+  /** Digests over the moved bindings and effects, as PostgreSQL renders them. */
+  readonly bindingsDigest: string;
+  readonly effectsDigest: string;
   /** Sum of every row's points, in hundredths: a second, independent total. */
   readonly pointsSumCenti: number;
   readonly byRule: Readonly<Record<string, number>>;
@@ -117,9 +140,11 @@ export async function exportFromSource(
   outDir: string,
   now: Date = new Date(),
 ): Promise<Manifest> {
-  const { rows, verified, balances } = await source.begin(
+  const { rows, verified, balances, conduct } = await source.begin(
     'isolation level repeatable read read only',
     async (tx) => {
+      // First: it pins the session to UTC, which the documents are rendered in.
+      const conductRows = await readSourceConduct(tx);
       const ledger = await SOURCE_ROWS(tx);
       const people = [...new Set(ledger.map((row) => row.user_id))];
       // Verification is Oxy's statement about the account, and the tier's second
@@ -133,9 +158,10 @@ export async function exportFromSource(
       const balanceRows = await tx<SourceBalance[]>`
       select user_id, total::text, positive::text, negative::text, breakdown_content::text,
              breakdown_social::text, breakdown_trust::text, breakdown_moderation::text,
-             breakdown_physical::text, breakdown_penalties::text, trust_tier
+             breakdown_physical::text, breakdown_penalties::text, trust_tier,
+             conduct_active_risk::text
       from reputation_balances order by user_id`;
-      return { rows: ledger, verified: verifiedRows, balances: balanceRows };
+      return { rows: ledger, verified: verifiedRows, balances: balanceRows, conduct: conductRows };
     },
   );
 
@@ -144,6 +170,9 @@ export async function exportFromSource(
     [TRANSACTIONS_FILE]: ndjson(rows),
     [VERIFIED_FILE]: ndjson(verified),
     [BALANCES_FILE]: ndjson(balances),
+    [BINDINGS_FILE]: ndjson(conduct.bindings),
+    [EFFECTS_FILE]: ndjson(conduct.effects),
+    [SOURCE_FILE]: `${JSON.stringify(conduct.source)}\n`,
   };
   for (const [name, body] of Object.entries(bodies)) {
     await writeFile(path.join(outDir, name), body, { mode: 0o600 });
@@ -163,7 +192,11 @@ export async function exportFromSource(
       verifiedSubjects: verified.length,
       balances: balances.length,
       subjects: new Set(rows.map((row) => row.user_id)).size,
+      bindings: conduct.bindings.length,
+      effects: conduct.effects.length,
     },
+    bindingsDigest: digestOfDocuments(conduct.bindings),
+    effectsDigest: digestOfDocuments(conduct.effects),
     pointsSumCenti,
     byRule,
     canonicalDigest: digestOfRows(rows),
@@ -186,6 +219,7 @@ export interface Export {
   readonly rows: readonly MovedRow[];
   readonly verified: readonly string[];
   readonly balances: readonly SourceBalance[];
+  readonly conduct: ConductExport;
 }
 
 async function readLines<T>(directory: string, name: string): Promise<T[]> {
@@ -216,6 +250,11 @@ export async function readExport(directory: string): Promise<Export> {
     (row) => row.user_id,
   );
   const balances = await readLines<SourceBalance>(directory, BALANCES_FILE);
+  const conduct: ConductExport = {
+    bindings: await readLines<Document>(directory, BINDINGS_FILE),
+    effects: await readLines<Document>(directory, EFFECTS_FILE),
+    source: JSON.parse(await readFile(path.join(directory, SOURCE_FILE), 'utf8')) as SourceFacts,
+  };
 
   const problems: string[] = [];
   if (rows.length !== manifest.counts.transactions) problems.push('transaction count');
@@ -225,10 +264,16 @@ export async function readExport(directory: string): Promise<Export> {
     problems.push('points sum');
   }
   if (digestOfRows(rows) !== manifest.canonicalDigest) problems.push('canonical digest');
+  if (conduct.bindings.length !== manifest.counts.bindings) problems.push('binding count');
+  if (conduct.effects.length !== manifest.counts.effects) problems.push('effect count');
+  if (digestOfDocuments(conduct.bindings) !== manifest.bindingsDigest) {
+    problems.push('binding digest');
+  }
+  if (digestOfDocuments(conduct.effects) !== manifest.effectsDigest) problems.push('effect digest');
   if (problems.length > 0) {
     throw new Error(`The export disagrees with its manifest: ${problems.join(', ')}.`);
   }
-  return { manifest, rows, verified, balances };
+  return { manifest, rows, verified, balances, conduct };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -335,10 +380,12 @@ export function inspectExport(
       unmapped[key] = (unmapped[key] ?? 0) + 1;
     }
   }
+  const conduct = inspectConduct(exported.conduct, ids);
   return {
-    blocking,
+    blocking: [...blocking, ...conduct.blocking],
     unmappedApplications: unmapped,
     info: {
+      ...conduct.info,
       reversals,
       /** Deductions Oxy wrote before the jury rule: moved as they are, never re-judged. */
       legacyDeductions,
@@ -371,6 +418,8 @@ export interface ImportReport {
   readonly divergent: readonly string[];
   readonly verifiedSubjects: number;
   readonly balancesRecomputed: number;
+  /** Bindings and effects this run inserted. */
+  readonly conduct: { readonly bindings: number; readonly effects: number };
   readonly findings: Findings;
   readonly verification: { readonly digestMatches: boolean; readonly countMatches: boolean };
 }
@@ -472,6 +521,10 @@ export async function recomputeBalances(
           select user_id from reputation_subjects where verified and user_id = any(${slice})`
       ).map((row) => row.user_id),
     );
+    const strikes = await tx<(StrikeLine & { user_id: string })[]>`
+      select user_id, strike_status as "strikeStatus", active_risk as "activeRisk",
+             risk_expires_at as "riskExpiresAt"
+      from reputation_conduct_effects where user_id = any(${slice})`;
     const byUser = new Map<string, LedgerLine[]>();
     for (const line of lines) {
       const list = byUser.get(line.user_id) ?? [];
@@ -479,7 +532,12 @@ export async function recomputeBalances(
       byUser.set(line.user_id, list);
     }
     for (const userId of slice) {
-      const snapshot = deriveBalance(byUser.get(userId) ?? [], verified.has(userId), now);
+      const snapshot = deriveBalance(
+        byUser.get(userId) ?? [],
+        verified.has(userId),
+        now,
+        strikes.filter((strike) => strike.user_id === userId),
+      );
       await tx`
         insert into reputation_balances (
           user_id, total, positive, negative, breakdown_content, breakdown_social,
@@ -488,7 +546,8 @@ export async function recomputeBalances(
           influence_moderation_weight, influence_ranking_feedback_weight,
           reliability_accurate_reports, reliability_rejected_reports,
           reliability_report_accuracy_score, reliability_abuse_score, last_transaction_id,
-          next_expiry_at, recalculated_at
+          next_expiry_at, recalculated_at, conduct_standing, conduct_active_risk,
+          conduct_active_strikes, conduct_next_expiry_at
         ) values (
           ${userId}, ${snapshot.total}, ${snapshot.positive}, ${snapshot.negative},
           ${snapshot.breakdownContent}, ${snapshot.breakdownSocial}, ${snapshot.breakdownTrust},
@@ -498,7 +557,8 @@ export async function recomputeBalances(
           ${snapshot.influenceRankingFeedbackWeight}, ${snapshot.reliabilityAccurateReports},
           ${snapshot.reliabilityRejectedReports}, ${snapshot.reliabilityReportAccuracyScore},
           ${snapshot.reliabilityAbuseScore}, ${snapshot.lastTransactionId}, ${snapshot.nextExpiryAt},
-          ${snapshot.recalculatedAt}
+          ${snapshot.recalculatedAt}, ${snapshot.conductStanding}, ${snapshot.conductActiveRisk},
+          ${snapshot.conductActiveStrikes}, ${snapshot.conductNextExpiryAt}
         )
         on conflict (user_id) do update set
           total = excluded.total, positive = excluded.positive, negative = excluded.negative,
@@ -516,6 +576,10 @@ export async function recomputeBalances(
           reliability_abuse_score = excluded.reliability_abuse_score,
           last_transaction_id = excluded.last_transaction_id,
           next_expiry_at = excluded.next_expiry_at,
+          conduct_standing = excluded.conduct_standing,
+          conduct_active_risk = excluded.conduct_active_risk,
+          conduct_active_strikes = excluded.conduct_active_strikes,
+          conduct_next_expiry_at = excluded.conduct_next_expiry_at,
           recalculated_at = excluded.recalculated_at, updated_at = now()`;
       written += 1;
     }
@@ -567,6 +631,12 @@ export async function importExport(
     );
   }
   const fresh = exported.rows.filter((row) => !existing.has(row.id));
+  const conductBefore = await conductDifferences(target, exported.conduct);
+  if (conductBefore.divergent.length > 0) {
+    refuse(
+      `${conductBefore.divergent.length} bindings or effects already in the target differ from the export (${conductBefore.divergent.slice(0, REPORT_LIMIT).join(', ')}). Nothing was written.`,
+    );
+  }
 
   if (options.dryRun) {
     return {
@@ -578,6 +648,7 @@ export async function importExport(
       divergent,
       verifiedSubjects: 0,
       balancesRecomputed: 0,
+      conduct: { bindings: 0, effects: 0 },
       findings,
       verification: { digestMatches: true, countMatches: true },
     };
@@ -621,6 +692,17 @@ export async function importExport(
       verifiedSubjects += written.length;
     }
 
+    // After the ledger (effects reference it), before the balances (they read strikes).
+    const conduct = await importConduct(tx, exported.conduct, options.batch, applications);
+    const conductAfter = await conductDifferences(tx, exported.conduct);
+    const unmappedColumns = await mappingMismatches(tx, exported.conduct);
+    const wrong = [...conductAfter.missing, ...conductAfter.divergent, ...unmappedColumns];
+    if (wrong.length > 0) {
+      throw new Error(
+        `The import did not reproduce the bindings and effects (${wrong.slice(0, REPORT_LIMIT).join(', ')}); rolled back.`,
+      );
+    }
+
     const people = [...new Set(exported.rows.map((row) => row.user_id))];
     const balancesRecomputed = await recomputeBalances(tx, people, now);
 
@@ -653,6 +735,7 @@ export async function importExport(
       divergent,
       verifiedSubjects,
       balancesRecomputed,
+      conduct,
       findings,
       verification: { digestMatches, countMatches },
     };
@@ -676,7 +759,11 @@ export interface ReconcileReport {
     readonly people: number;
     readonly hardMismatches: readonly string[];
     readonly tierDifferences: number;
+    /** People whose active risk differs from Oxy's snapshot (a lapse since it was written). */
+    readonly conductRiskDifferences: number;
   };
+  /** Bindings and effects: nothing missing, changed or mapped wrong. */
+  readonly conduct: { readonly expected: number; readonly mismatchedIds: readonly string[] };
   /** The target's committed balances, for people with no row this service wrote since. */
   readonly target: { readonly compared: number; readonly mismatches: readonly string[] };
   readonly verifiedSubjects: { readonly expected: number; readonly found: number };
@@ -689,9 +776,8 @@ function money(value: string): number {
 /**
  * Compare a committed target to an export. The ledger comparison is a hard
  * requirement and so is the derivation check (it is what proves the balance a
- * person will see is the balance Oxy had); a tier that differs is REPORTED rather
- * than failed, because Oxy's tier can reflect conduct strikes that live outside
- * the ledger and are not part of this move.
+ * person will see is the balance Oxy had); a tier or active risk that differs is
+ * REPORTED rather than failed, because Oxy's snapshot can predate a strike's lapse.
  */
 export async function reconcile(target: Sql, exported: Export): Promise<ReconcileReport> {
   const ids = exported.rows.map((row) => row.id);
@@ -722,14 +808,31 @@ export async function reconcile(target: Sql, exported: Export): Promise<Reconcil
     });
     rowsByUser.set(row.user_id, list);
   }
+  const strikesByUser = new Map<string, StrikeLine[]>();
+  for (const row of exported.conduct.effects) {
+    const { effect, strike } = effectDocument(row);
+    const userId = String(effect.principal_id);
+    const list = strikesByUser.get(userId) ?? [];
+    list.push({
+      strikeStatus: strike === null ? null : String(strike.status),
+      activeRisk: Number(effect.active_risk),
+      riskExpiresAt: strike?.expires_at ? new Date(String(strike.expires_at)) : null,
+    });
+    strikesByUser.set(userId, list);
+  }
+  const exportedAt = new Date(exported.manifest.exportedAt);
   const hardMismatches: string[] = [];
   let tierDifferences = 0;
+  let conductRiskDifferences = 0;
   for (const stored of exported.balances) {
     const mine = deriveBalance(
       rowsByUser.get(stored.user_id) ?? [],
       verified.has(stored.user_id),
       new Date(0),
     );
+    const strikes = strikesByUser.get(stored.user_id) ?? [];
+    const conductNow = deriveConduct(strikes, exportedAt);
+    if (Number(stored.conduct_active_risk) !== conductNow.activeRisk) conductRiskDifferences += 1;
     const same =
       money(stored.total) === toCenti(mine.total) &&
       money(stored.positive) === toCenti(mine.positive) &&
@@ -741,7 +844,8 @@ export async function reconcile(target: Sql, exported: Export): Promise<Reconcil
       money(stored.breakdown_physical) === toCenti(mine.breakdownPhysical) &&
       money(stored.breakdown_penalties) === toCenti(mine.breakdownPenalties);
     if (!same) hardMismatches.push(opaque(stored.user_id));
-    if (stored.trust_tier !== mine.trustTier) tierDifferences += 1;
+    const tier = conductNow.standing === 'restricted' ? 'restricted' : mine.trustTier;
+    if (stored.trust_tier !== tier) tierDifferences += 1;
   }
 
   // The target's own balances, for people this service has not written to since.
@@ -775,7 +879,15 @@ export async function reconcile(target: Sql, exported: Export): Promise<Reconcil
     select count(*)::int as total from reputation_subjects
     where verified_source = 'oxy_import' and user_id = any(${exported.verified as string[]})`;
 
+  const differences = await conductDifferences(target, exported.conduct);
+  const conductWrong = [
+    ...differences.missing,
+    ...differences.divergent,
+    ...(await mappingMismatches(target, exported.conduct)),
+  ];
+
   const ok =
+    conductWrong.length === 0 &&
     found.length === exported.rows.length &&
     digestMatches &&
     mismatchedRowIds.length === 0 &&
@@ -794,6 +906,11 @@ export async function reconcile(target: Sql, exported: Export): Promise<Reconcil
       people: exported.balances.length,
       hardMismatches: hardMismatches.slice(0, REPORT_LIMIT),
       tierDifferences,
+      conductRiskDifferences,
+    },
+    conduct: {
+      expected: exported.conduct.bindings.length + exported.conduct.effects.length,
+      mismatchedIds: conductWrong.slice(0, REPORT_LIMIT),
     },
     target: { compared, mismatches: targetMismatches.slice(0, REPORT_LIMIT) },
     verifiedSubjects: { expected: exported.verified.length, found: verifiedFound?.total ?? 0 },
@@ -811,6 +928,8 @@ export interface RollbackReport {
   readonly subjects: number;
   readonly balancesRecomputed: number;
   readonly balancesDeleted: number;
+  readonly bindings: number;
+  readonly effects: number;
 }
 
 /**
@@ -855,9 +974,11 @@ export async function rollbackBatch(
         subjects: counts?.subjects ?? 0,
         balancesRecomputed: 0,
         balancesDeleted: 0,
+        ...(await rollbackConduct(tx, batch, false)),
       };
     }
 
+    const conduct = await rollbackConduct(tx, batch, true);
     // Reversals reference originals, and the foreign key cascades, so deleting the
     // batch in one statement removes both halves of a pair.
     await tx`delete from reputation_transactions where import_batch = ${batch}`;
@@ -885,6 +1006,7 @@ export async function rollbackBatch(
       subjects: counts?.subjects ?? 0,
       balancesRecomputed,
       balancesDeleted: deleted.length,
+      ...conduct,
     };
   });
 }

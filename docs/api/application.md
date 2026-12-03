@@ -311,6 +311,8 @@ an append-only ledger and a balance derived from it. The full description is in
 - `POST /v1/reputation/awards` names a rule and shows evidence. There is no `points`,
   `reason` or `metadata` field. Deductions need `decisionId` and `caseId`, and the
   ledger checks the case names the person ([juries](../reputation/jury-and-appeals.md)).
+  A deduction also needs the person's [identity binding](../reputation/conduct.md#identity-binding)
+  to your application (`422` without one), and an incident has one consequence (`409`).
 - `POST /v1/reputation/restorations` gives back a deduction the same application
   reported. No route takes points away without a decision.
 - `GET /v1/reputation/subjects/{userId}/balance` returns `total`, `trustTier` and

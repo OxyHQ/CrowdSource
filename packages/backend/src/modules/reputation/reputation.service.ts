@@ -32,6 +32,13 @@ import {
   upsertBalance,
   type ReputationErasureCounts,
 } from '../../db/postgres/repositories/reputation';
+import {
+  appliedEffectsBeforeRevision,
+  effectsOfPerson,
+  eraseConductOfPerson,
+  findBindingBefore,
+  reverseEffectOfTransaction,
+} from '../../db/postgres/repositories/reputationConduct';
 import { isUniqueViolation } from '@oxy.so/db';
 
 import { getPostgresDatabase } from '../../db/postgres/database';
@@ -71,6 +78,7 @@ import {
   APPEAL_WINDOW_DAYS,
   PERSONHOOD_VERIFIED_ACTION,
 } from './constants';
+import { recordConductEffect, type DecisionFacts } from './conduct/effects.service';
 import { requireDecisionAbout } from './decisionAuthority';
 import { sourceHasFraudFinding } from './integrity.service';
 
@@ -124,7 +132,7 @@ async function admit(
   reporter: Reporter,
   award: ReputationAward,
   catalog: CatalogFile,
-): Promise<CatalogRule> {
+): Promise<{ rule: CatalogRule; decision: DecisionFacts | null }> {
   const rule = findRule(catalog, award.ruleId);
   if (!rule) {
     throw new ApiError('invalid_request', 'Unknown reputation rule.', { ruleId: award.ruleId });
@@ -170,11 +178,12 @@ async function admit(
     refuse(`This action must attest: ${required.join(', ')}.`);
   if (attested.size > 0 && required.length === 0) refuse('This action takes no attestations.');
 
+  let decision: DecisionFacts | null = null;
   if (requiresDecision(rule)) {
     if (!award.decisionId || !award.caseId) {
       refuse('This action needs the decisionId of a jury decision and the caseId it decided.');
     }
-    await requireDecisionAbout(reporter.tenant, {
+    const verified = await requireDecisionAbout(reporter.tenant, {
       decisionId: award.decisionId as string,
       caseId: award.caseId as string,
       userId: award.userId,
@@ -182,10 +191,28 @@ async function admit(
       role: rule.subjectRole ?? 'author',
       findingCodes: rule.findingCodes,
     });
+    if (rule.points < 0) {
+      // No binding proof, no reputation effect: an application naming an id in its own
+      // report is not proof that the person ever used it.
+      const binding = await findBindingBefore(
+        getPostgresDatabase(),
+        reporter.tenant.applicationId,
+        award.userId,
+        verified.occurredAt,
+      );
+      if (!binding) {
+        throw new ApiError(
+          'unprocessable_envelope',
+          'No identity binding proves this person used the application when this happened.',
+          details,
+        );
+      }
+      decision = verified;
+    }
   } else if (award.decisionId || award.caseId) {
     refuse('This action is automatic and takes no decision.');
   }
-  return rule;
+  return { rule, decision };
 }
 
 /** What the formula needs, read inside the award's transaction under its locks. */
@@ -241,7 +268,7 @@ export async function awardReputation(
 ): Promise<AwardOutcome> {
   const settings = await readReputationSettings(getPostgresDatabase());
   const catalog = catalogInForce(settings, now);
-  const rule = await admit(reporter, award, catalog);
+  const { rule, decision } = await admit(reporter, award, catalog);
   const { applicationId, organizationId } = reporter.tenant;
   const weighted = catalog.generic !== undefined;
 
@@ -259,6 +286,9 @@ export async function awardReputation(
     }
 
     const locks = lockKeysFor(rule, award, organizationId, weighted);
+    // One incident, one consequence, whatever rule names it; and the repetition count
+    // reads this person's strikes, so their deductions queue.
+    if (decision) locks.push(`conduct:${award.userId}`);
     if (locks.length > 0) await lockKeys(tx, locks);
 
     if (rule.oncePerUser) {
@@ -324,6 +354,40 @@ export async function awardReputation(
       return replayOf(winner, award);
     }
 
+    // A person no deduction applies to gets no strike either.
+    if (decision && verdict.stop?.kind !== 'no_deductions') {
+      // A later revision of the incident replaces what the earlier one did.
+      for (const earlier of await appliedEffectsBeforeRevision(
+        tx,
+        decision.incidentId,
+        decision.revision,
+      )) {
+        await reverseWithin(
+          tx,
+          earlier.transactionId,
+          {
+            reviewedByUserId: null,
+            reason: 'A later decision replaced this one.',
+            basis: 'decision',
+            decisionId: decision.decisionId,
+          },
+          now,
+        );
+      }
+      await recordConductEffect(
+        tx,
+        {
+          rule,
+          decision,
+          userId: award.userId,
+          applicationId,
+          transactionId: inserted.id,
+          points,
+        },
+        now,
+      );
+    }
+
     if (rule.ruleId === PERSONHOOD_VERIFIED_ACTION && verdict.stop === null) {
       await setVerifiedFromLedger(tx, award.userId, true);
     }
@@ -387,6 +451,12 @@ async function writeAward<T>(operation: (tx: PgTransactionHandle) => Promise<T>)
   try {
     return await withTransaction(operation);
   } catch (error: unknown) {
+    if (isUniqueViolation(error, 'reputation_conduct_effects_incident_key')) {
+      throw new ApiError(
+        'conflict',
+        'This incident has already had its consequence for this person.',
+      );
+    }
     if (isUniqueViolation(error, 'reputation_transactions_decision_user_rule_key')) {
       throw new ApiError(
         'conflict',
@@ -500,6 +570,11 @@ export async function reverseWithin(
   if (original.ruleId === PERSONHOOD_VERIFIED_ACTION && original.points > 0) {
     await setVerifiedFromLedger(tx, original.userId, false);
   }
+  await reverseEffectOfTransaction(tx, original.id, {
+    reversalTransactionId: reversal.id,
+    reason: review.reason,
+    at: now,
+  });
   await recalculateBalance(tx, original.userId, now);
   return { original: flipped, reversal };
 }
@@ -557,7 +632,8 @@ export async function recalculateBalance(
 ): Promise<ReputationBalanceRow> {
   const lines = await ledgerLinesOf(tx, userId);
   const subject = await findSubject(tx, userId);
-  return upsertBalance(tx, userId, deriveBalance(lines, subject?.verified === true, now));
+  const strikes = await effectsOfPerson(tx, userId);
+  return upsertBalance(tx, userId, deriveBalance(lines, subject?.verified === true, now, strikes));
 }
 
 type BalanceView = Omit<ReputationBalanceRow, 'createdAt'>;
@@ -579,7 +655,12 @@ export async function getBalance(
   }
   const lines = await ledgerLinesOf(db, userId);
   const subject = await findSubject(db, userId);
-  return { userId, ...deriveBalance(lines, subject?.verified === true, now), updatedAt: now };
+  const strikes = await effectsOfPerson(db, userId);
+  return {
+    userId,
+    ...deriveBalance(lines, subject?.verified === true, now, strikes),
+    updatedAt: now,
+  };
 }
 
 /**
@@ -647,10 +728,12 @@ export async function listTransactions(userId: string, limit: number, offset: nu
 }
 
 /** Erase one person's reputation on `account.deleted`. */
-export function eraseReputation(
+export async function eraseReputation(
   tx: PgTransactionHandle,
   userId: string,
   standIn: string,
-): Promise<ReputationErasureCounts> {
-  return eraseReputationSubject(tx, userId, standIn);
+): Promise<ReputationErasureCounts & { effectsDeleted: number; bindingsDeleted: number }> {
+  // Before the ledger rows: deleting those would cascade the effects away uncounted.
+  const conduct = await eraseConductOfPerson(tx, userId);
+  return { ...(await eraseReputationSubject(tx, userId, standIn)), ...conduct };
 }

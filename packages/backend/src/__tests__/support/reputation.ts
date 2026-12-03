@@ -3,6 +3,7 @@ import request from 'supertest';
 import { sql } from 'drizzle-orm';
 
 import { createApp } from '../../app';
+import { insertSessionBinding } from '../../db/postgres/repositories/reputationConduct';
 import {
   createApplication,
   createOrganization,
@@ -114,6 +115,20 @@ export async function clearSettings(): Promise<void> {
   await getPostgresDatabase().execute(sql`delete from reputation_settings`);
 }
 
+/** An identity binding of `userId` to the application, proven at `verifiedAt`. */
+export async function bind(
+  tenant: { applicationId: string },
+  userId: string,
+  verifiedAt: Date = new Date('2020-01-01T00:00:00.000Z'),
+): Promise<void> {
+  await insertSessionBinding(getPostgresDatabase(), {
+    id: newPublicId('reputationBinding'),
+    applicationId: tenant.applicationId,
+    userId,
+    verifiedAt,
+  });
+}
+
 /**
  * A real case, filed over the API, whose report binds `userId` as an `oxy_user`
  * principal: the author of the material, or the person who reported it.
@@ -122,7 +137,10 @@ export async function boundCase(
   tenant: Tenant,
   userId: string,
   role: 'author' | 'reporter' = 'author',
+  /** `false` files the case about somebody with no proof they ever used the application. */
+  bound = true,
 ): Promise<string> {
+  if (bound) await bind(tenant, userId);
   const app = createApp();
   const unique = randomUUID();
   const envelope = sampleEnvelope({
@@ -161,6 +179,7 @@ export interface DecisionOverrides {
   readonly jurySize?: number;
   readonly juryWinningVotes?: number;
   readonly findings?: unknown[];
+  readonly revision?: number;
 }
 
 export async function decisionFor(
@@ -178,7 +197,7 @@ export async function decisionFor(
         organizationId: tenant.organizationId,
         applicationId: tenant.applicationId,
         caseId,
-        revision: 1,
+        revision: over.revision ?? 1,
         status: over.status ?? 'final',
         outcome: over.outcome ?? 'violation',
         contextSufficiency: 'sufficient',

@@ -1,7 +1,7 @@
 # Moving Oxy Trust's ledger here
 
 Lossless, idempotent and reversible. See also [the reputation docs](../reputation/README.md). Run by an operator, once the migration that creates
-the tables (`0023_reputation_ledger`) is applied and **before** the ledger is enabled
+the tables (`0023_reputation_ledger`, `0025_reputation_conduct`) is applied and **before** the ledger is enabled
 (`reputation_settings`; no row means off). Nothing in the serving path reads these tables
 while it is off.
 
@@ -9,6 +9,18 @@ The tool is `packages/backend/scripts/reputation-cutover.ts` (built to
 `dist/scripts/reputation-cutover.js`); the logic is
 `src/modules/reputation/cutover/cutover.ts`, tested against two real databases in
 `reputationCutover.realdb.test.ts`.
+
+## What moves
+
+The ledger, the verified flags, and, in the same snapshot and batch, Oxy's identity bindings
+and moderation effects with their conduct strikes ([conduct](../reputation/conduct.md)). Each
+binding and effect is stored with Oxy's row verbatim beside the mapped columns.
+
+The import is **blocked** when Oxy's stored conduct policy differs from `oxy.2026.1` as the
+code has it, a strike belongs to no effect or disagrees with its effect, an effect's ledger
+row is missing from the export, or the reporter/reviewer reputation profile tables hold rows.
+`application_moderation_trust` is not moved: its count is reported, and Trust & Safety sets
+each application's standing here. Export format is `/2`; an older export is refused.
 
 ## What it needs
 

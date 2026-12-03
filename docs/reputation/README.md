@@ -24,6 +24,7 @@ nothing writes to the ledger and nobody is shown a score.
 | [catalog.md](catalog.md) | Versions, generic actions, categories, the four tiers, and what may never be a rule. |
 | [catalog-v5.md](catalog-v5.md) / [catalog-v5.json](catalog-v5.json) | The full v5 catalog as sent to Legal, generated from the code's own data file. |
 | [formula.md](formula.md) | How a figure is computed: source weight, daily decay, per-source decay, clamp, floor, expiry. |
+| [conduct.md](conduct.md) | Identity bindings, conduct strikes, standing, and one penalty per incident. |
 | [jury-and-appeals.md](jury-and-appeals.md) | When a human decides, what the ledger checks, restorations and appeals. |
 | [red-team.md](red-team.md) | The ways to cheat and what stops each; scheduled jobs. |
 | [purposes-and-consent.md](purposes-and-consent.md) | Who may read, for what, and with whose consent. |
@@ -42,8 +43,8 @@ edited: a correction is a compensating reversal.
 
 ## What is not built
 
-- The consequence engine (conduct strikes and standing) and Oxy's civic modules still run
-  in Oxy.
+- Oxy's civic modules (personhood, vouching, civic validations) still run in Oxy. The
+  [consequence engine](conduct.md) is here.
 - The appeals surface for reputation (the fields and the reversal path exist).
 - `@crowdsource.you/core` methods and the consumers' move onto them.
 - Identity signals are accepted ([integration](integration.md#identity-signals-oxy)), but

@@ -42,6 +42,13 @@ First-party Oxy services use their workload identity and get no advantage in wei
 `{userId, total, trustTier, reviewableByJury}`. See
 [purposes-and-consent.md](purposes-and-consent.md).
 
+## Before a deduction: the identity binding
+
+Have the person's session call
+[`PUT /v1/me/reputation/bindings/{yourApplicationId}`](../api/person.md) when they sign in.
+A deduction for an action older than the binding, or with no binding, answers `422`
+([conduct](conduct.md#identity-binding)).
+
 ## Restoring
 
 `POST /v1/reputation/restorations` `{sourceEventId, reason}` gives back a deduction you

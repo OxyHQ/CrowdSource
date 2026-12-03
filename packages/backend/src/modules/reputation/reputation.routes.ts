@@ -10,6 +10,7 @@ import {
   ReputationBalanceSchema,
   IdentifierSchema,
   ReputationIdentitySignalsSchema,
+  ReputationConductSchema,
   ReputationInfluenceResultSchema,
   ReputationRulesResponseSchema,
   ReputationTransactionPageSchema,
@@ -48,6 +49,7 @@ import {
   toFullBalance,
   toSummary,
 } from './reputation.service';
+import { conductOf, registerSessionBinding } from './conduct/effects.service';
 
 /**
  * The reputation API.
@@ -355,6 +357,37 @@ reputationRouter.get(
           await getInfluence(requestPerson(request), raw as ReputationInfluenceContext),
         ),
       );
+  },
+);
+
+/**
+ * The conduct axis, to its subject and to nobody else: the standing and the effects
+ * that explain it, which is what a person needs in order to appeal.
+ */
+reputationRouter.get(
+  '/me/reputation/conduct',
+  ...requirePersonSession(),
+  async (request, response) => {
+    await requireScoringFor(requestPerson(request));
+    const { limit } = pageOf(request);
+    response
+      .status(200)
+      .json(ReputationConductSchema.parse(await conductOf(requestPerson(request), limit)));
+  },
+);
+
+/**
+ * An identity binding: the person's own session, presented by the application they
+ * are using, proves they use it. Recorded while the ledger runs, so it exists before
+ * any action it may later cover.
+ */
+reputationRouter.put(
+  '/me/reputation/bindings/:applicationId',
+  ...requirePersonSession(),
+  ledgerEnabled,
+  async (request, response) => {
+    await registerSessionBinding(requestPerson(request), String(request.params.applicationId));
+    response.status(204).end();
   },
 );
 
