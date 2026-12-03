@@ -169,6 +169,13 @@
       "when": 1796265485521,
       "tag": "0023_reputation_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796266142233,
+      "tag": "0024_reputation_generic_catalog",
+      "breakpoints": true
     }
   ]
 }

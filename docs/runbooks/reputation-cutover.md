@@ -1,6 +1,6 @@
 # Moving Oxy Trust's ledger here
 
-Lossless, idempotent and reversible. Run by an operator, once the migration that creates
+Lossless, idempotent and reversible. See also [the reputation docs](../reputation/README.md). Run by an operator, once the migration that creates
 the tables (`0023_reputation_ledger`) is applied and **before** the ledger is enabled
 (`reputation_settings`; no row means off). Nothing in the serving path reads these tables
 while it is off.

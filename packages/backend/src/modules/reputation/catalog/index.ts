@@ -1,30 +1,41 @@
-import { ReputationRuleSchema, type ReputationRule } from '@crowdsource.you/contracts';
+import {
+  REPUTATION_PROHIBITED_PURPOSES,
+  ReputationRuleSchema,
+  type ReputationRule,
+} from '@crowdsource.you/contracts';
 
-import { REPUTATION_SINGLE_EVENT_CAP } from '../constants';
+import { CATALOG_NOTICE_DAYS, REPUTATION_SINGLE_EVENT_CAP } from '../constants';
 import { toCenti } from '../points';
 import catalogV4 from './catalog.v4.json';
+import catalogV5 from './catalog.v5.json';
 import { CatalogSchema, type CatalogFile, type CatalogRule } from './catalogSchema';
+import { legalProblems } from './legalValidator';
 
 /**
- * The reputation catalogs: every version this service has priced anything under.
+ * The reputation catalogs: every version this service has priced anything under, or
+ * announced.
  *
- * The rules are data (`catalog.v4.json`), validated here at load. There is no
- * table and no endpoint that edits a rule, so nobody can re-price an action and
- * thereby move a person's standing by hand; changing a rule is a reviewed change
- * to a file that bumps a version. A ledger row keeps the version that priced it,
- * so a later catalog never reprices history.
+ * The rules are data (`catalog.v4.json`, `catalog.v5.json`), validated here at load.
+ * There is no table and no endpoint that edits a rule, so nobody can re-price an
+ * action and thereby move a person's standing by hand; changing a rule is a reviewed
+ * change to a file that bumps a version. A ledger row keeps the version that priced
+ * it, so a later catalog never reprices history.
  *
- * Exactly ONE catalog is active. `proposed` and `retired` versions are registered
- * for the record and never price an award, which is what makes landing a future
- * version a data change that cannot take effect by accident.
+ * v4 is the baseline. v5 is announced and takes effect only at the date recorded in
+ * the reputation settings, which must be at least 30 days after its announcement:
+ * landing it changes nothing on its own.
  */
 
 export type { CatalogFile, CatalogRule };
 
-/** What a catalog rule must satisfy beyond its schema. Returns the problems, empty when sound. */
+/** What a catalog must satisfy beyond its schema. Returns the problems, empty when sound. */
 export function validateCatalog(catalog: CatalogFile): string[] {
-  const problems: string[] = [];
+  const problems: string[] = [...legalProblems(catalog)];
+  const generic = catalog.generic;
   const seen = new Set<string>();
+  if ((catalog.formula === 'generic') !== (generic !== undefined)) {
+    problems.push('`generic` is present exactly when the formula is `generic`');
+  }
   for (const rule of catalog.rules) {
     if (seen.has(rule.ruleId)) problems.push(`${rule.ruleId}: listed twice`);
     seen.add(rule.ruleId);
@@ -37,12 +48,47 @@ export function validateCatalog(catalog: CatalogFile): string[] {
     if (rule.points < 0 && rule.category !== 'penalty') {
       problems.push(`${rule.ruleId}: a deduction is filed under \`penalty\``);
     }
+    if (generic) {
+      if (!rule.context) problems.push(`${rule.ruleId}: a generic rule names its category`);
+      if (!rule.severity || Math.abs(rule.points) !== generic.severityPoints[rule.severity]) {
+        problems.push(`${rule.ruleId}: a generic rule carries a fixed tier`);
+      }
+    }
+  }
+  if (generic) {
+    for (const ruleId of generic.dailyDecay.appliesTo) {
+      const rule = catalog.rules.find((candidate) => candidate.ruleId === ruleId);
+      if (!rule || rule.points <= 0 || rule.oncePerUser) {
+        problems.push(`${ruleId}: a daily decay applies only to a repeatable gain`);
+      }
+    }
+    if (
+      [...generic.prohibitedPurposes].sort().join() !==
+      [...REPUTATION_PROHIBITED_PURPOSES].sort().join()
+    ) {
+      problems.push('the prohibited purposes must match the published set');
+    }
   }
   return problems;
 }
 
-function load(raw: unknown): CatalogFile {
-  const catalog = CatalogSchema.parse(raw);
+/** Parse a catalog file, resolve each generic rule's points from its tier, and validate it. */
+export function loadCatalog(raw: unknown): CatalogFile {
+  const parsed = CatalogSchema.parse(raw);
+  const rules = parsed.rules.map((rule): CatalogRule => {
+    if (rule.points !== undefined && rule.severity === undefined && rule.direction === undefined) {
+      return { ...rule, points: rule.points };
+    }
+    const tiers = parsed.generic?.severityPoints;
+    if (rule.points !== undefined || !rule.severity || !rule.direction || !tiers) {
+      throw new Error(
+        `Reputation catalog v${parsed.version}: ${rule.ruleId} carries either points, or a severity with a direction in a generic catalog.`,
+      );
+    }
+    const magnitude = tiers[rule.severity];
+    return { ...rule, points: rule.direction === 'gain' ? magnitude : -magnitude };
+  });
+  const catalog: CatalogFile = { ...parsed, rules };
   const problems = validateCatalog(catalog);
   if (problems.length > 0) {
     throw new Error(`Reputation catalog v${catalog.version} is invalid: ${problems.join('; ')}`);
@@ -50,31 +96,46 @@ function load(raw: unknown): CatalogFile {
   return catalog;
 }
 
+export const BASELINE_CATALOG: CatalogFile = loadCatalog(catalogV4);
+export const NEXT_CATALOG: CatalogFile = loadCatalog(catalogV5);
+
 /** Every registered catalog, oldest first. */
-export const CATALOGS: readonly CatalogFile[] = Object.freeze([load(catalogV4)]);
+export const CATALOGS: readonly CatalogFile[] = Object.freeze([BASELINE_CATALOG, NEXT_CATALOG]);
 
-const activeCatalogs = CATALOGS.filter((catalog) => catalog.status === 'active');
-if (activeCatalogs.length !== 1 || activeCatalogs[0] === undefined) {
-  throw new Error(`Exactly one reputation catalog must be active; found ${activeCatalogs.length}.`);
+if (BASELINE_CATALOG.status !== 'active' || NEXT_CATALOG.status !== 'proposed') {
+  throw new Error('v4 is the active baseline and v5 is proposed until its effective date.');
 }
-
-/** The catalog that prices awards today. */
-export const ACTIVE_CATALOG: CatalogFile = activeCatalogs[0];
 
 /**
  * The catalog version Oxy Trust's rules ended at. Rows moved from Oxy are stamped
  * with it: their `points` are authoritative and are NEVER recomputed from it, and
  * the cutover reports every moved row whose figure differs from this version's.
  */
-export const LEGACY_CATALOG_VERSION = 4;
+export const LEGACY_CATALOG_VERSION = BASELINE_CATALOG.version;
 
-const RULES_BY_ID: ReadonlyMap<string, CatalogRule> = new Map(
-  ACTIVE_CATALOG.rules.map((rule) => [rule.ruleId, rule]),
-);
+/**
+ * The problem with an effective date for v5, or `null`. At least 30 days after the
+ * announcement, and only a reviewed catalog.
+ */
+export function effectiveDateProblem(effectiveFrom: Date): string | null {
+  if (!NEXT_CATALOG.legalReview?.reviewed) return 'catalog v5 has not passed legal review';
+  const announced = new Date(NEXT_CATALOG.announcedAt ?? Number.NaN);
+  const earliest = announced.getTime() + CATALOG_NOTICE_DAYS * 24 * 60 * 60 * 1000;
+  if (!(effectiveFrom.getTime() >= earliest)) {
+    return `catalog v5 needs at least ${CATALOG_NOTICE_DAYS} days of notice: the earliest effective date is ${new Date(earliest).toISOString()}`;
+  }
+  return null;
+}
 
-/** The active catalog's rule for `ruleId`, or `undefined` when it prices nothing by that key. */
-export function findRule(ruleId: string): CatalogRule | undefined {
-  return RULES_BY_ID.get(ruleId);
+/** The catalog that prices an award reported at `now`. */
+export function catalogAt(now: Date, v5EffectiveFrom: Date | null): CatalogFile {
+  return v5EffectiveFrom !== null && now.getTime() >= v5EffectiveFrom.getTime()
+    ? NEXT_CATALOG
+    : BASELINE_CATALOG;
+}
+
+export function findRule(catalog: CatalogFile, ruleId: string): CatalogRule | undefined {
+  return catalog.rules.find((rule) => rule.ruleId === ruleId);
 }
 
 /**
@@ -97,5 +158,9 @@ export function toWireRule(rule: CatalogRule): ReputationRule {
     reportableBy: rule.reportableBy,
     requiresDecision: requiresDecision(rule),
     ...(rule.limits ? { limits: rule.limits } : {}),
+    ...(rule.context ? { context: rule.context } : {}),
+    ...(rule.expiresAfterMonths ? { expiresAfterMonths: rule.expiresAfterMonths } : {}),
+    ...(rule.attestations ? { attestations: rule.attestations } : {}),
+    ...(rule.evidence ? { evidence: rule.evidence } : {}),
   });
 }

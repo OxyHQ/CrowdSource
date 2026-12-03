@@ -8,6 +8,7 @@ import {
   jsonb,
   numeric,
   pgTable,
+  primaryKey,
   smallint,
   text,
   uniqueIndex,
@@ -16,6 +17,7 @@ import {
 
 import {
   REPUTATION_CATEGORIES,
+  REPUTATION_CONTEXTS,
   REPUTATION_EVIDENCE_KINDS,
   REPUTATION_TARGET_ENTITY_TYPES,
   REPUTATION_TRANSACTION_STATUSES,
@@ -44,6 +46,25 @@ const points = (name: string) => numeric(name, { precision: 12, scale: 2, mode: 
  */
 export const REPUTATION_ORIGINS = ['crowdsource', 'oxy_import'] as const;
 export type ReputationOrigin = (typeof REPUTATION_ORIGINS)[number];
+
+/**
+ * Why a reversal was written.
+ *
+ *  - `decision`     — a jury decision (or an appeal of one) undid it.
+ *  - `resolved`     — the reporting application restored a deduction (a debt paid).
+ *  - `collusion`    — the reciprocity check: gains that were mutual back-scratching.
+ *  - `tenant_fraud` — a fraud finding against the source that minted it.
+ *
+ * Only `collusion` and `tenant_fraud` may take points away without a decision: they
+ * remove points that were never earned, rather than deducting for conduct.
+ */
+export const REPUTATION_REVERSAL_BASES = [
+  'decision',
+  'resolved',
+  'collusion',
+  'tenant_fraud',
+] as const;
+export type ReputationReversalBasis = (typeof REPUTATION_REVERSAL_BASES)[number];
 
 /**
  * The reputation tables: one ledger and one derived balance per PERSON.
@@ -187,6 +208,14 @@ export const reputationTransactions = pgTable(
     legacyApplicationId: text('legacy_application_id'),
     legacyCredentialId: text('legacy_credential_id'),
 
+    /** The case the decision decided: the binding the ledger checked. An id, never content. */
+    caseId: text('case_id'),
+    /** The legal conditions the reporting application attested for a deduction. */
+    attestations: text('attestations').array(),
+    /** When the row stops counting. Set from the catalog at write time; NULL never expires. */
+    expiresAt: timestamptz(),
+    reversalBasis: text('reversal_basis', { enum: REPUTATION_REVERSAL_BASES }),
+
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -263,10 +292,18 @@ export const reputationTransactions = pgTable(
       'reputation_transactions_import_batch_check',
       sql`(${t.origin} = 'oxy_import') = (${t.importBatch} is not null)`,
     ),
-    // No subtraction without a decision. See the header.
+    // Pair rules count each unordered pair once per window.
+    index('reputation_transactions_pair_idx')
+      .on(t.userId, t.createdByUserId, t.ruleId, t.createdAt.desc())
+      .where(sql`${t.createdByUserId} is not null`),
+    // No subtraction without a decision. See the header and the reversal bases.
     check(
       'reputation_transactions_deduction_decision_check',
-      sql`${t.points} >= 0 or ${t.decisionId} is not null or ${t.origin} = 'oxy_import'`,
+      sql`${t.points} >= 0 or ${t.decisionId} is not null or ${t.origin} = 'oxy_import' or (${t.reversedTransactionId} is not null and ${t.reversalBasis} in ('collusion', 'tenant_fraud'))`,
+    ),
+    check(
+      'reputation_transactions_reversal_basis_check',
+      sql`${t.reversalBasis} is null or (${t.reversedTransactionId} is not null and ${t.reversalBasis} in (${sql.raw(inList(REPUTATION_REVERSAL_BASES))}))`,
     ),
     // One event moves at most 50 points.
     check(
@@ -329,6 +366,8 @@ export const reputationBalances = pgTable(
     reliabilityAbuseScore: doublePrecision('reliability_abuse_score').notNull().default(0),
 
     lastTransactionId: text('last_transaction_id'),
+    /** The earliest `expires_at` still counted: past it, a read derives afresh. */
+    nextExpiryAt: timestamptz(),
     recalculatedAt: timestamptz().notNull(),
 
     createdAt: createdAt(),
@@ -365,6 +404,17 @@ export const reputationSubjects = pgTable(
     userId: text('user_id').primaryKey(),
     verified: boolean('verified').notNull().default(false),
     verifiedSource: text('verified_source', { enum: ['oxy_import', 'ledger'] }),
+    /**
+     * No deduction may be written against this person (under-14 protection). The
+     * hook Oxy's age signal plugs into; nothing sets it yet.
+     */
+    noDeductions: boolean('no_deductions').notNull().default(false),
+    /**
+     * Known to live OUTSIDE the EEA. Absent knowledge is treated as inside it: while
+     * the Art. 27 representative or the DPIA gate is unrecorded, nobody not known to
+     * be outside the EEA is scored. The hook Oxy's residency signal plugs into.
+     */
+    outsideEea: boolean('outside_eea').notNull().default(false),
     importBatch: text('import_batch'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -392,14 +442,122 @@ export const reputationSettings = pgTable(
     id: text('id').primaryKey(),
     /** Whether the ledger answers: writes, and the reads of what was written. */
     ledgerEnabled: boolean('ledger_enabled').notNull().default(false),
+    /** Whether scoring is visible: a person's own pages and every read by a service. */
+    active: boolean('active').notNull().default(false),
+    /** The day catalog v5 takes effect. NULL: v4 prices everything. */
+    nextCatalogEffectiveFrom: timestamptz(),
+    // ── the legal gates, each recorded by a named person ──
+    /** The newest catalog version Legal has approved. */
+    catalogReviewedVersion: integer('catalog_reviewed_version'),
+    /** The published version of the terms, privacy, API terms with DPA and integrator docs. */
+    legalDocsPublishedVersion: text('legal_docs_published_version'),
+    art27RepresentativeAppointedAt: timestamptz(),
+    dpiaClosedAt: timestamptz(),
     /** Who last changed a switch. */
     updatedBy: text('updated_by').notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [check('reputation_settings_singleton_check', sql`${t.id} = 'reputation'`)],
+  (t) => [
+    check('reputation_settings_singleton_check', sql`${t.id} = 'reputation'`),
+    // Scoring cannot be on without the ledger and EVERY legal gate, whatever wrote the row.
+    check(
+      'reputation_settings_active_gates_check',
+      sql`not ${t.active} or (${t.ledgerEnabled} and ${t.catalogReviewedVersion} is not null and ${t.legalDocsPublishedVersion} is not null and ${t.art27RepresentativeAppointedAt} is not null and ${t.dpiaClosedAt} is not null)`,
+    ),
+  ],
 );
 
+/**
+ * The computed weight of one source for one category (`sourceWeight.ts`). A source is
+ * the OPERATOR: every application of one organization is one source. Absent, a source
+ * is worth the catalog's new-source weight.
+ */
+export const reputationSourceWeights = pgTable(
+  'reputation_source_weights',
+  {
+    sourceGroupId: text('source_group_id').notNull(),
+    context: text('context', { enum: REPUTATION_CONTEXTS }).notNull(),
+    weight: doublePrecision('weight').notNull(),
+    weightVersion: integer('weight_version').notNull(),
+    upheld: integer('upheld').notNull(),
+    reviewed: integer('reviewed').notNull(),
+    verifiedUsers: integer('verified_users').notNull(),
+    ageMonths: integer('age_months').notNull(),
+    /** Set by a fraud finding: the weight is 0 and no recompute may raise it. */
+    fraudAt: timestamptz(),
+    computedAt: timestamptz().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sourceGroupId, t.context] }),
+    check(
+      'reputation_source_weights_context_check',
+      sql`${t.context} in (${sql.raw(inList(REPUTATION_CONTEXTS))})`,
+    ),
+    check('reputation_source_weights_weight_check', sql`${t.weight} >= 0 and ${t.weight} <= 1.5`),
+  ],
+);
+
+/** Something a person must look at: counts only, never material. */
+export const reputationFlags = pgTable(
+  'reputation_flags',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind', { enum: ['reciprocity', 'tenant_fraud'] }).notNull(),
+    subjectUserId: text('subject_user_id'),
+    sourceGroupId: text('source_group_id'),
+    /** Counts about the finding. Never an id of a counterparty's row or any text. */
+    detail: jsonb('detail').notNull(),
+    status: text('status', { enum: ['open', 'closed'] })
+      .notNull()
+      .default('open'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('reputation_flags_status_idx').on(t.status, t.createdAt),
+    check('reputation_flags_kind_check', sql`${t.kind} in ('reciprocity', 'tenant_fraud')`),
+    check('reputation_flags_status_check', sql`${t.status} in ('open', 'closed')`),
+  ],
+);
+
+/** A person's consent for one third-party application, for stated purposes. */
+export const reputationConsents = pgTable(
+  'reputation_consents',
+  {
+    userId: text('user_id').notNull(),
+    applicationId: text('application_id').notNull(),
+    purposes: text('purposes').array().notNull(),
+    grantedAt: timestamptz().notNull(),
+    revokedAt: timestamptz(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.applicationId] })],
+);
+
+/**
+ * The signed API terms and DPA an Oxy administrator records for a third-party
+ * application, with the purposes it declared. No reputation credential is issued
+ * without one. The signer is a person acting for a company; their name and email are
+ * the record of who bound it.
+ */
+export const reputationTenantTerms = pgTable('reputation_tenant_terms', {
+  applicationId: text('application_id').primaryKey(),
+  apiTermsVersion: text('api_terms_version').notNull(),
+  dpaVersion: text('dpa_version').notNull(),
+  signedAt: timestamptz().notNull(),
+  signerName: text('signer_name').notNull(),
+  signerEmail: text('signer_email').notNull(),
+  purposes: text('purposes').array().notNull(),
+  recordedByOxyUserId: text('recorded_by_oxy_user_id').notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export type ReputationSourceWeightRow = typeof reputationSourceWeights.$inferSelect;
 export type ReputationTransactionRow = typeof reputationTransactions.$inferSelect;
 export type ReputationBalanceRow = typeof reputationBalances.$inferSelect;
 export type ReputationSubjectRow = typeof reputationSubjects.$inferSelect;

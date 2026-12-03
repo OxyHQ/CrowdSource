@@ -135,12 +135,20 @@ on the actors), so it was done rather than left as an unerased copy of personal 
 
 Named so none of it reads as done.
 
-- The decision-to-effect engine, strikes and standing (conduct axis), and the civic modules.
-- The generic catalog, source weights, decays and the collusion checks (phase 2).
-- The consent grant that opens the third-party read.
-- The appeals surface, the 12-month expiry of negatives (a property of the next catalog) and
-  the floor that keeps reputation from blocking essential services.
+- The decision-to-effect engine, strikes and standing (conduct axis), and Oxy's civic
+  modules.
+- The appeals surface for reputation.
 - The SDK (`@crowdsource.you/core`) and the consumers' move onto it; the Oxy-side removal.
+
+## Phase 2
+
+The generic catalog v5, `sw-v1` source weights, the decays, the red-team rules, the legal
+validator, purpose restrictions, consent, the switches and legal gates and gated key
+issuance are described in [`../reputation/`](../reputation/README.md).
+
+Two statements above are superseded by it: a decision is now bound to its case **and** to
+the person the case names, and a third party can read with signed terms, a declared purpose
+and the person's consent.
 
 ## The cutover
 

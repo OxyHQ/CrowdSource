@@ -134,6 +134,14 @@ The same holds for the reports' `payload_hash` and the cases' `content_hash`,
 which are digests over what was delivered. These records are kept for the
 reasons in the table, not claimed to be anonymous.
 
+## Reputation
+
+The person's own ledger rows, balance, verification fact, consents and integrity flags are
+**deleted**. Their id on someone else's row (as the actor or reviewer) is detached, and
+where they were the staff member who recorded a reputation switch or a tenant's signed
+terms, the record stays with their id replaced. A signer's name and email on those terms
+are a contract record of the company and are not keyed to an Oxy account.
+
 ## Not covered yet
 
 - **Case retention.** `cases.retention_days` is recorded but nothing sweeps a

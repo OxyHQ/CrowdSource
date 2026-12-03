@@ -28,6 +28,8 @@ export interface LedgerLine {
   readonly sourceActionType: string | null;
   readonly reversedTransactionId: string | null;
   readonly createdAt: Date;
+  /** When the row stops counting; absent or null never does. */
+  readonly expiresAt?: Date | null;
 }
 
 /** Every column a recomputation sets. A snapshot is written whole. */
@@ -51,6 +53,7 @@ export interface BalanceSnapshot {
   reliabilityReportAccuracyScore: number;
   reliabilityAbuseScore: number;
   lastTransactionId: string | null;
+  nextExpiryAt: Date | null;
   recalculatedAt: Date;
 }
 
@@ -82,6 +85,7 @@ export function deriveBalance(
   let rejectedReports = 0;
   let reportAbuseCount = 0;
   let last: LedgerLine | undefined;
+  let nextExpiryAt: Date | null = null;
 
   const breakdown: Record<'content' | 'social' | 'trust' | 'moderation' | 'physical', number> = {
     content: 0,
@@ -92,6 +96,12 @@ export function deriveBalance(
   };
 
   for (const line of lines) {
+    // An expired deduction stops counting, and so does its compensation (a
+    // reversal carries the same expiry), so the pair never nets to a gain.
+    if (line.expiresAt && line.expiresAt.getTime() <= now.getTime()) continue;
+    if (line.expiresAt && (!nextExpiryAt || line.expiresAt < nextExpiryAt)) {
+      nextExpiryAt = line.expiresAt;
+    }
     const centi = toCenti(line.points);
     total += centi;
     if (centi > 0) positive += centi;
@@ -141,6 +151,7 @@ export function deriveBalance(
     reliabilityReportAccuracyScore: reliability.reportAccuracyScore,
     reliabilityAbuseScore: reliability.abuseScore,
     lastTransactionId: last?.id ?? null,
+    nextExpiryAt,
     recalculatedAt: now,
   };
 }

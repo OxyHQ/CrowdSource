@@ -138,6 +138,9 @@ Every Trust & Safety route appends one row. All five of them:
 | `staff.metrics.read` | `GET /v1/trust-safety/metrics` |
 | `staff.deadletter.read` | `GET /v1/trust-safety/deliveries/dead-letter` |
 | `staff.standing.changed` | `POST /v1/trust-safety/applications/{id}/standing` |
+| `staff.reputation.settings.changed` | `POST /v1/trust-safety/reputation/settings`, or `reputation-settings set` |
+| `staff.reputation.terms.recorded` | `POST /v1/trust-safety/applications/{id}/reputation-terms` |
+| `staff.reputation.fraud.recorded` | `POST /v1/trust-safety/applications/{id}/reputation-fraud` |
 
 A row names the operator, **the roles they held at the time**, and at most one
 application id. The roles are copied rather than joined, and that is the field
@@ -229,7 +232,7 @@ audit-collection: audit_events
 staff-audit-collection: staff_audit_events
 audit-actions: report.ingress.accepted, report.ingress.replayed, report.ingress.rejected, report.receipt.read, case.read, decision.read, appeal.filed, appeal.filed.replayed, community_note.written, community_note.withdrawn, community_note.assignments.issued, community_note.rated, console.credential.issued, console.credential.revoked, console.webhook.secret.rotated, console.delivery.replayed, console.application.created, evidence.withheld, evidence.restored
 audit-reasons: schema_invalid, application_mismatch, unsafe_resource_url, policy_unknown, payload_conflict, evidence_unverified, file_trashed, file_blocked, file_deleted, file_private, file_unavailable, file_unreferenceable
-staff-audit-actions: staff.applications.read, staff.escalated.read, staff.metrics.read, staff.deadletter.read, staff.standing.changed
+staff-audit-actions: staff.applications.read, staff.escalated.read, staff.metrics.read, staff.deadletter.read, staff.standing.changed, staff.reputation.settings.changed, staff.reputation.terms.recorded, staff.reputation.fraud.recorded
 staff-roles: policy, appeals, evidence, security
 console-seats: owner, admin, developer, viewer
 ```

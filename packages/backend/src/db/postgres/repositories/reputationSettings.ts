@@ -1,38 +1,84 @@
 import { eq } from 'drizzle-orm';
 
+import { staffAuditEvents } from '../schema/console';
 import { reputationSettings } from '../schema/reputation';
-import type { PgHandle } from '../withTenant';
+import type { PgHandle, PgTransactionHandle } from '../withTenant';
 
 /**
- * The reputation switches. One row, and NO row means everything is off: the default
- * is here, in code, so nothing has to be seeded for a deployment to be dark.
+ * The reputation switches and legal-gate records. One row, and NO row means
+ * everything is off: the default is here, in code, so nothing has to be seeded for
+ * a deployment to be dark. What may be written is decided by
+ * `modules/reputation/gates.ts`; the database refuses an active ledger with a
+ * missing gate whatever wrote it.
  */
 
 export interface ReputationSettings {
   readonly ledgerEnabled: boolean;
+  readonly active: boolean;
+  readonly nextCatalogEffectiveFrom: Date | null;
+  readonly catalogReviewedVersion: number | null;
+  readonly legalDocsPublishedVersion: string | null;
+  readonly art27RepresentativeAppointedAt: Date | null;
+  readonly dpiaClosedAt: Date | null;
 }
+
+export const SETTINGS_OFF: ReputationSettings = Object.freeze({
+  ledgerEnabled: false,
+  active: false,
+  nextCatalogEffectiveFrom: null,
+  catalogReviewedVersion: null,
+  legalDocsPublishedVersion: null,
+  art27RepresentativeAppointedAt: null,
+  dpiaClosedAt: null,
+});
 
 const ID = 'reputation';
 
 export async function readReputationSettings(db: PgHandle): Promise<ReputationSettings> {
   const [row] = await db
-    .select({ ledgerEnabled: reputationSettings.ledgerEnabled })
+    .select()
     .from(reputationSettings)
     .where(eq(reputationSettings.id, ID))
     .limit(1);
-  return { ledgerEnabled: row?.ledgerEnabled ?? false };
+  if (!row) return SETTINGS_OFF;
+  return {
+    ledgerEnabled: row.ledgerEnabled,
+    active: row.active,
+    nextCatalogEffectiveFrom: row.nextCatalogEffectiveFrom,
+    catalogReviewedVersion: row.catalogReviewedVersion,
+    legalDocsPublishedVersion: row.legalDocsPublishedVersion,
+    art27RepresentativeAppointedAt: row.art27RepresentativeAppointedAt,
+    dpiaClosedAt: row.dpiaClosedAt,
+  };
 }
 
 export async function writeReputationSettings(
   db: PgHandle,
   settings: ReputationSettings & { readonly updatedBy: string },
 ): Promise<void> {
-  const columns = { ledgerEnabled: settings.ledgerEnabled, updatedBy: settings.updatedBy };
   await db
     .insert(reputationSettings)
-    .values({ id: ID, ...columns })
+    .values({ id: ID, ...settings })
     .onConflictDoUpdate({
       target: reputationSettings.id,
-      set: { ...columns, updatedAt: new Date() },
+      set: { ...settings, updatedAt: new Date() },
     });
+}
+
+/** The audit row of a privileged reputation change, in the SAME transaction as the change. */
+export async function insertReputationStaffAudit(
+  tx: PgTransactionHandle,
+  entry: {
+    readonly staffAuditId: string;
+    readonly action:
+      | 'staff.reputation.settings.changed'
+      | 'staff.reputation.terms.recorded'
+      | 'staff.reputation.fraud.recorded';
+    readonly actorOxyUserId: string;
+    readonly roles: string[];
+    readonly applicationId: string | null;
+    readonly occurredAt: Date;
+  },
+): Promise<void> {
+  await tx.insert(staffAuditEvents).values(entry);
 }

@@ -165,6 +165,18 @@ describe('reports and case reports', () => {
     ).toBe(0);
   });
 
+  it('lists the delivered envelopes of one case, and none of a sibling\u2019s', async () => {
+    const envelopes = await withTenant(database.db, alpha, async (tx) =>
+      reportRepository.listEnvelopesForCase(tx, 'case_alpha'),
+    );
+    expect(envelopes).toEqual([{ kind: 'test' }]);
+    expect(
+      await withTenant(database.db, alpha, async (tx) =>
+        reportRepository.listEnvelopesForCase(tx, 'case_sibling'),
+      ),
+    ).toEqual([]);
+  });
+
   it('updates a report status and lists recent reports', async () => {
     expect(
       await withTenant(database.db, alpha, async (tx) =>

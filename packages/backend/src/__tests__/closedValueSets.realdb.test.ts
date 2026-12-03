@@ -621,10 +621,10 @@ describe('every mapped value set is enforced by the database', () => {
     expect(
       constraints.length,
       `${constraints.length} constrained-column rows found; the schema's CHECKs ` +
-        'number in the tens (52 after 0017). A number in the ' +
-        'hundreds means the contype filter stopped selecting CHECK constraints ' +
+        'number around a hundred (52 after 0017, about 100 with the reputation ledger). ' +
+        'Several hundred means the contype filter stopped selecting CHECK constraints ' +
         'specifically and is now counting NOT NULL, which PostgreSQL 17 also ' +
         'records here.',
-    ).toBeLessThan(100);
+    ).toBeLessThan(200);
   });
 });

@@ -131,6 +131,81 @@ export const ReputationInfluenceContextSchema = z.enum(REPUTATION_INFLUENCE_CONT
 export type ReputationInfluenceContext = z.infer<typeof ReputationInfluenceContextSchema>;
 
 /**
+ * The fixed severity tiers of the generic catalog: 0.01, 1, 10 and 50 points. The
+ * only magnitudes a generic rule may carry, so no application can be priced
+ * differently for the same action.
+ */
+export const REPUTATION_SEVERITY_TIERS = ['minimal', 'minor', 'serious', 'very_serious'] as const;
+export const ReputationSeverityTierSchema = z.enum(REPUTATION_SEVERITY_TIERS);
+export type ReputationSeverityTier = z.infer<typeof ReputationSeverityTierSchema>;
+
+/**
+ * The generic categories of the catalog. A rule lives in exactly one, and a source
+ * is weighted per category: a tenant trusted for content is not thereby trusted for
+ * in-person attestations.
+ */
+export const REPUTATION_CONTEXTS = [
+  'content',
+  'community',
+  'dealings',
+  'in_person',
+  'moderation',
+] as const;
+export const ReputationContextSchema = z.enum(REPUTATION_CONTEXTS);
+export type ReputationContext = z.infer<typeof ReputationContextSchema>;
+
+/**
+ * Facts a reporting application attests when a deduction rests on a legal
+ * condition (an agreement default needs a certain, due, undisputed debt and prior
+ * notice). They are claims the application is liable for, and the ledger records
+ * that they were made; they carry no text.
+ */
+export const REPUTATION_ATTESTATIONS = [
+  'debt_certain',
+  'debt_due',
+  'debt_undisputed',
+  'prior_notice_given',
+] as const;
+export const ReputationAttestationSchema = z.enum(REPUTATION_ATTESTATIONS);
+export type ReputationAttestation = z.infer<typeof ReputationAttestationSchema>;
+
+/** Why points that were deducted come back. */
+export const REPUTATION_RESTORATION_REASONS = [
+  'obligation_settled',
+  'decision_overturned',
+  'appeal_upheld',
+  'reported_in_error',
+] as const;
+export const ReputationRestorationReasonSchema = z.enum(REPUTATION_RESTORATION_REASONS);
+export type ReputationRestorationReason = z.infer<typeof ReputationRestorationReasonSchema>;
+
+/**
+ * What a third party says it will use reputation for. Declared per tenant, stored,
+ * and checked on every read. The prohibited set is a list of purposes the API terms
+ * forbid whatever else is declared: a reputation figure must not decide credit,
+ * employment, insurance, immigration or policing. Housing is deliberately NOT here.
+ */
+export const REPUTATION_PURPOSES = [
+  'housing',
+  'marketplace_trust',
+  'community_moderation',
+  'event_participation',
+  'social_features',
+  'service_eligibility',
+] as const;
+export const ReputationPurposeSchema = z.enum(REPUTATION_PURPOSES);
+export type ReputationPurpose = z.infer<typeof ReputationPurposeSchema>;
+
+export const REPUTATION_PROHIBITED_PURPOSES = [
+  'credit',
+  'employment',
+  'insurance',
+  'immigration',
+  'policing',
+] as const;
+export type ReputationProhibitedPurpose = (typeof REPUTATION_PROHIBITED_PURPOSES)[number];
+
+/**
  * Who may report an action to the ledger.
  *
  *  - `first_party` — an Oxy service. Reaching the ledger means holding the
@@ -213,6 +288,19 @@ export const ReputationRuleSchema = z.looseObject({
    */
   requiresDecision: z.boolean(),
   limits: ReputationRuleLimitsSchema.optional(),
+  /** The generic category, in a generic catalog. */
+  context: ReputationContextSchema.optional(),
+  /** Months after which a deduction stops counting. Never applied to rows already written. */
+  expiresAfterMonths: z.number().int().positive().optional(),
+  /** What the report must attest for a deduction to stand. */
+  attestations: z.array(ReputationAttestationSchema).optional(),
+  /** Proof the rule needs: the kinds accepted, and whether a counterparty's word alone counts. */
+  evidence: z
+    .looseObject({
+      kinds: z.array(ReputationEvidenceKindSchema),
+      counterpartyAloneCounts: z.boolean(),
+    })
+    .optional(),
 });
 export type ReputationRule = z.infer<typeof ReputationRuleSchema>;
 
@@ -258,6 +346,21 @@ export const ReputationTransactionSchema = z.looseObject({
   decisionId: z.string().optional(),
   /** What the application attached. A reference, never the material. */
   evidence: ReputationEvidenceSchema.optional(),
+  /** The case the decision decided. An id, never its content. */
+  caseId: z.string().optional(),
+  /** When a deduction stops counting, if its catalog says so. */
+  expiresAt: TimestampSchema.optional(),
+  /** Why a reversal was written. */
+  reversalBasis: z.string().optional(),
+  /** How the figure was reached, so a row explains itself without recomputation. */
+  factors: z
+    .looseObject({
+      sourceWeight: z.number(),
+      sourceWeightVersion: z.number().int().nonnegative(),
+      dailyDecay: z.number(),
+      perSourceDecay: z.number(),
+    })
+    .optional(),
   /** Until when the person can appeal a deduction: 30 days from the row. */
   appealableUntil: TimestampSchema.optional(),
   createdAt: TimestampSchema,
@@ -322,6 +425,18 @@ export const ReputationBalanceSummarySchema = z.looseObject({
   total: ReputationPointsSchema,
   trustTier: TrustTierSchema,
 });
+
+/**
+ * What a SERVICE read of a person returns. `reviewableByJury` is always `true`: any
+ * adverse decision a reader takes about a person on the strength of this figure
+ * must offer that person a jury review, and the flag is the hook the reader's own
+ * flow keys on. The API terms say so; this makes it impossible to read the figure
+ * without being told.
+ */
+export const ReputationSubjectReadSchema = ReputationBalanceSummarySchema.extend({
+  reviewableByJury: z.literal(true),
+});
+export type ReputationSubjectRead = z.infer<typeof ReputationSubjectReadSchema>;
 export type ReputationBalanceSummary = z.infer<typeof ReputationBalanceSummarySchema>;
 
 /** The subject's own view of their balance. */
@@ -372,7 +487,14 @@ export const ReputationAwardSchema = z.strictObject({
   sourceEventId: ExternalIdSchema,
   evidence: ReputationEvidenceSchema,
   actorId: IdentifierSchema.optional(),
+  /**
+   * The jury decision behind a deduction, and the case it decided. BOTH are
+   * checked against the caller's own records: the decision must be of that case,
+   * and that case must name this person in the role the rule is about.
+   */
   decisionId: IdentifierSchema.optional(),
+  caseId: IdentifierSchema.optional(),
+  attestations: z.array(ReputationAttestationSchema).max(8).optional(),
   sourceActionType: IdentifierSchema.optional(),
   targetEntityId: ExternalIdSchema.optional(),
   targetEntityType: ReputationTargetEntityTypeSchema.optional(),
@@ -389,3 +511,51 @@ export type ReputationAwardResult = z.infer<typeof ReputationAwardResultSchema>;
 
 /** The page bounds a ledger read accepts. */
 export const REPUTATION_PAGE_LIMITS = Object.freeze({ DEFAULT: 50, MAX: 100 } as const);
+
+/* -------------------------------------------------------------------------- */
+/*  Restoring points                                                          */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Taking back a deduction the same application reported. It can only RESTORE:
+ * the row it names must be a deduction, and the application must be the one that
+ * reported it. There is no route that takes points away without a decision.
+ */
+export const ReputationRestorationSchema = z.strictObject({
+  /** The `sourceEventId` of the deduction being undone. */
+  sourceEventId: ExternalIdSchema,
+  reason: ReputationRestorationReasonSchema,
+});
+export type ReputationRestoration = z.infer<typeof ReputationRestorationSchema>;
+
+/* -------------------------------------------------------------------------- */
+/*  Consent, and the API terms                                                */
+/* -------------------------------------------------------------------------- */
+
+/** A person's consent for one third-party application to read their summary, for stated purposes. */
+export const ReputationConsentGrantSchema = z.strictObject({
+  purposes: z.array(ReputationPurposeSchema).min(1).max(REPUTATION_PURPOSES.length),
+});
+export type ReputationConsentGrant = z.infer<typeof ReputationConsentGrantSchema>;
+
+export const ReputationConsentSchema = z.looseObject({
+  applicationId: z.string(),
+  purposes: z.array(ReputationPurposeSchema),
+  grantedAt: TimestampSchema,
+});
+export type ReputationConsent = z.infer<typeof ReputationConsentSchema>;
+
+/**
+ * The signed agreement an Oxy administrator records for a third-party tenant, and the
+ * purposes it declared. Issuing that tenant a reputation credential is refused until
+ * one exists.
+ */
+export const ReputationTermsSchema = z.strictObject({
+  apiTermsVersion: z.string().min(1).max(64),
+  dpaVersion: z.string().min(1).max(64),
+  signedAt: TimestampSchema,
+  signerName: z.string().trim().min(1).max(200),
+  signerEmail: z.email().max(320),
+  purposes: z.array(ReputationPurposeSchema).min(1).max(REPUTATION_PURPOSES.length),
+});
+export type ReputationTerms = z.infer<typeof ReputationTermsSchema>;

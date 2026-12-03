@@ -5,6 +5,8 @@ import { duplicateKeyViolation } from '../../db/transaction';
 import { ApiError } from '../../http/apiError';
 import { newPublicId } from '../../utils/identifiers';
 import { createApplicationTrust } from '../trust/applicationTrust.service';
+import { getPostgresDatabase } from '../../db/postgres/database';
+import { findTenantTerms } from '../../db/postgres/repositories/reputationTrust';
 import { hashCredentialSecret } from './credential.service';
 import { type ApplicationScope, isPrivilegedScope, isApplicationScope } from './scopes';
 import {
@@ -174,6 +176,19 @@ export async function issueApplicationCredential(input: {
     }
   }
   const grantedScopes: ApplicationScope[] = scopes.filter(isApplicationScope);
+  // Reputation credentials are for third parties bound by signed API terms and a
+  // DPA, recorded by an Oxy administrator (`docs/reputation/integration.md`).
+  // First-party services use their workload identity and hold no credential.
+  if (
+    grantedScopes.some((scope) => scope.startsWith('crowdsource:reputation:')) &&
+    !(await findTenantTerms(getPostgresDatabase(), input.applicationId))
+  ) {
+    throw new ApiError(
+      'forbidden',
+      'A reputation credential needs the signed API terms and data processing agreement on record.',
+      { reason: 'terms_required' },
+    );
+  }
 
   const credentialId = newPublicId('credential');
   // 256 bits from the CSPRNG. This is why the stored digest is a plain SHA-256

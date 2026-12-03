@@ -5,7 +5,7 @@ import type postgres from 'postgres';
 
 import { deriveBalance, type LedgerLine } from '../balance';
 import { toCenti } from '../points';
-import { ACTIVE_CATALOG, LEGACY_CATALOG_VERSION } from '../catalog';
+import { BASELINE_CATALOG, LEGACY_CATALOG_VERSION } from '../catalog';
 import {
   canonicalLine,
   digestOfRows,
@@ -305,7 +305,7 @@ export function inspectExport(
 ): Findings {
   const blocking: string[] = [];
   const unmapped: Record<string, number> = {};
-  const catalog = new Map(ACTIVE_CATALOG.rules.map((rule) => [rule.ruleId, rule]));
+  const catalog = new Map(BASELINE_CATALOG.rules.map((rule) => [rule.ruleId, rule]));
   let pointsDifferFromCatalog = 0;
   const unpricedRules = new Set<string>();
   let reversals = 0;
@@ -463,7 +463,8 @@ export async function recomputeBalances(
     >`
       select id, user_id, points::float8 as points, rule_id as "ruleId", category, status,
              source_action_type as "sourceActionType",
-             reversed_transaction_id as "reversedTransactionId", created_at
+             reversed_transaction_id as "reversedTransactionId", created_at,
+             expires_at as "expiresAt"
       from reputation_transactions where user_id = any(${slice})`;
     const verified = new Set(
       (
@@ -487,7 +488,7 @@ export async function recomputeBalances(
           influence_moderation_weight, influence_ranking_feedback_weight,
           reliability_accurate_reports, reliability_rejected_reports,
           reliability_report_accuracy_score, reliability_abuse_score, last_transaction_id,
-          recalculated_at
+          next_expiry_at, recalculated_at
         ) values (
           ${userId}, ${snapshot.total}, ${snapshot.positive}, ${snapshot.negative},
           ${snapshot.breakdownContent}, ${snapshot.breakdownSocial}, ${snapshot.breakdownTrust},
@@ -496,7 +497,8 @@ export async function recomputeBalances(
           ${snapshot.influenceReportWeight}, ${snapshot.influenceModerationWeight},
           ${snapshot.influenceRankingFeedbackWeight}, ${snapshot.reliabilityAccurateReports},
           ${snapshot.reliabilityRejectedReports}, ${snapshot.reliabilityReportAccuracyScore},
-          ${snapshot.reliabilityAbuseScore}, ${snapshot.lastTransactionId}, ${snapshot.recalculatedAt}
+          ${snapshot.reliabilityAbuseScore}, ${snapshot.lastTransactionId}, ${snapshot.nextExpiryAt},
+          ${snapshot.recalculatedAt}
         )
         on conflict (user_id) do update set
           total = excluded.total, positive = excluded.positive, negative = excluded.negative,
@@ -513,6 +515,7 @@ export async function recomputeBalances(
           reliability_report_accuracy_score = excluded.reliability_report_accuracy_score,
           reliability_abuse_score = excluded.reliability_abuse_score,
           last_transaction_id = excluded.last_transaction_id,
+          next_expiry_at = excluded.next_expiry_at,
           recalculated_at = excluded.recalculated_at, updated_at = now()`;
       written += 1;
     }

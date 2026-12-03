@@ -81,6 +81,9 @@ export const STAFF_AUDIT_ACTIONS = [
   'staff.metrics.read',
   'staff.deadletter.read',
   'staff.standing.changed',
+  'staff.reputation.settings.changed',
+  'staff.reputation.terms.recorded',
+  'staff.reputation.fraud.recorded',
 ] as const;
 
 export const APPLICATION_STANDINGS = ['sandbox', 'trusted', 'restricted'] as const;

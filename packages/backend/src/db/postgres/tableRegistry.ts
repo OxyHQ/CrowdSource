@@ -247,6 +247,25 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
       'src/modules/sortition/sortition.service.ts#seatedIncumbents',
     ],
   },
+  reputation_source_weights: {
+    kind: 'no_tenant_dimension',
+    shape: 'neither',
+    why: 'The weight of a SOURCE (an operator, however many applications), computed from the ledger across all of them; not a tenant’s data and never returned to one.',
+    readers: [
+      'src/db/postgres/repositories/reputationTrust.ts#findSourceWeight',
+      'src/db/postgres/repositories/reputationTrust.ts#listSourceWeights',
+      'src/db/postgres/repositories/reputationTrust.ts#upsertSourceWeight',
+    ],
+  },
+  reputation_flags: {
+    kind: 'no_tenant_dimension',
+    shape: 'neither',
+    why: 'Integrity findings about a person or a source for a human to look at; an Oxy Trust & Safety record, never a tenant’s.',
+    readers: [
+      'src/db/postgres/repositories/reputation.ts#eraseReputationSubject',
+      'src/db/postgres/repositories/reputationTrust.ts#insertFlag',
+    ],
+  },
   reputation_balances: {
     kind: 'no_tenant_dimension',
     shape: 'neither',
@@ -262,6 +281,7 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
     shape: 'neither',
     why: 'The service’s own reputation switches, one row for the whole deployment; no tenant owns them and no tenant reads them.',
     readers: [
+      'src/db/postgres/repositories/reputation.ts#eraseReputationSubject',
       'src/db/postgres/repositories/reputationSettings.ts#readReputationSettings',
       'src/db/postgres/repositories/reputationSettings.ts#writeReputationSettings',
     ],
@@ -274,6 +294,8 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
       'src/db/postgres/repositories/reputation.ts#eraseReputationSubject',
       'src/db/postgres/repositories/reputation.ts#findSubject',
       'src/db/postgres/repositories/reputation.ts#setVerifiedFromLedger',
+      'src/db/postgres/repositories/reputation.ts#verifiedAmong',
+      'src/db/postgres/repositories/reputation.ts#verifiedUsersOfSourceSince',
     ],
   },
   account_erasures: {
@@ -431,6 +453,16 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
     why: 'One ledger for every person across every application: a row is about a PERSON, and application_id names who reported it (NULL on a row moved from Oxy that no CrowdSource application is bound to), not an owner. What an application may read of it is decided by modules/reputation/access.ts, and there is no repository that takes an application’s own handle.',
     readers: [
       'src/db/postgres/repositories/reputation.ts#countByApplicationSince',
+      'src/db/postgres/repositories/reputation.ts#verifiedUsersOfSourceSince',
+      'src/db/postgres/repositories/reputation.ts#sumPositiveFromSource',
+      'src/db/postgres/repositories/reputation.ts#sumDeductions',
+      'src/db/postgres/repositories/reputation.ts#liveGainsOfSource',
+      'src/db/postgres/repositories/reputation.ts#firstSeenAt',
+      'src/db/postgres/repositories/reputation.ts#dependentsOf',
+      'src/db/postgres/repositories/reputation.ts#countPayingOnTarget',
+      'src/db/postgres/repositories/reputation.ts#countPairPaying',
+      'src/db/postgres/repositories/reputation.ts#attendeesOf',
+      'src/db/postgres/repositories/reputation.ts#actorEdgesSince',
       'src/db/postgres/repositories/reputation.ts#countByUserAndSourceSince',
       'src/db/postgres/repositories/reputation.ts#countPaying',
       'src/db/postgres/repositories/reputation.ts#eraseReputationSubject',
@@ -443,6 +475,28 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
       'src/db/postgres/repositories/reputation.ts#ledgerLinesOf',
       'src/db/postgres/repositories/reputation.ts#markReversed',
       'src/db/postgres/repositories/reputation.ts#pageTransactions',
+    ],
+  },
+  reputation_consents: {
+    kind: 'tenant_attributed_not_tenant_owned',
+    shape: 'application_only',
+    why: 'A PERSON’s consent for one application: the person is the owner and application_id names whom they consented to.',
+    readers: [
+      'src/db/postgres/repositories/reputation.ts#eraseReputationSubject',
+      'src/db/postgres/repositories/reputationTrust.ts#findConsent',
+      'src/db/postgres/repositories/reputationTrust.ts#listConsents',
+      'src/db/postgres/repositories/reputationTrust.ts#revokeConsent',
+      'src/db/postgres/repositories/reputationTrust.ts#upsertConsent',
+    ],
+  },
+  reputation_tenant_terms: {
+    kind: 'tenant_attributed_not_tenant_owned',
+    shape: 'application_only',
+    why: 'The signed terms an Oxy administrator records ABOUT an application; written by staff and read to gate issuance and reads, never by the tenant.',
+    readers: [
+      'src/db/postgres/repositories/reputation.ts#eraseReputationSubject',
+      'src/db/postgres/repositories/reputationTrust.ts#findTenantTerms',
+      'src/db/postgres/repositories/reputationTrust.ts#upsertTenantTerms',
     ],
   },
   reviewer_relations: {

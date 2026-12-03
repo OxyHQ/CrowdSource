@@ -6,13 +6,14 @@ import {
 } from '@crowdsource.you/contracts';
 
 import {
-  ACTIVE_CATALOG,
+  BASELINE_CATALOG,
   CATALOGS,
-  LEGACY_CATALOG_VERSION,
   findRule,
+  LEGACY_CATALOG_VERSION,
   requiresDecision,
   toWireRule,
   validateCatalog,
+  type CatalogFile,
 } from '../modules/reputation/catalog';
 import { CatalogRuleSchema, CatalogSchema } from '../modules/reputation/catalog/catalogSchema';
 import { deriveBalance, type LedgerLine } from '../modules/reputation/balance';
@@ -59,20 +60,20 @@ const EXPECTED_V4: Record<string, (number | string | boolean)[]> = {
 describe('catalog v4', () => {
   it('prices exactly what Oxy Trust priced, and nothing else', () => {
     const actual: Record<string, (number | string | boolean)[]> = Object.fromEntries(
-      ACTIVE_CATALOG.rules.map((r) => [r.ruleId, [r.points, r.category, r.oncePerUser]]),
+      BASELINE_CATALOG.rules.map((r) => [r.ruleId, [r.points, r.category, r.oncePerUser]]),
     );
     expect(actual).toEqual(EXPECTED_V4);
-    expect(ACTIVE_CATALOG.version).toBe(4);
-    expect(LEGACY_CATALOG_VERSION).toBe(ACTIVE_CATALOG.version);
+    expect(BASELINE_CATALOG.version).toBe(4);
+    expect(LEGACY_CATALOG_VERSION).toBe(BASELINE_CATALOG.version);
   });
 
-  it('has exactly one active catalog, and it validates', () => {
-    expect(CATALOGS.filter((catalog) => catalog.status === 'active')).toHaveLength(1);
+  it('has v4 as the one active baseline, and every catalog validates', () => {
+    expect(CATALOGS.filter((catalog) => catalog.status === 'active')).toEqual([BASELINE_CATALOG]);
     for (const catalog of CATALOGS) expect(validateCatalog(catalog)).toEqual([]);
   });
 
   it('needs a human decision for every deduction, and a deduction is never automatic', () => {
-    for (const rule of ACTIVE_CATALOG.rules) {
+    for (const rule of BASELINE_CATALOG.rules) {
       if (rule.points < 0) {
         expect(requiresDecision(rule), rule.ruleId).toBe(true);
         expect(rule.automatic, rule.ruleId).toBe(false);
@@ -80,18 +81,18 @@ describe('catalog v4', () => {
       }
     }
     // A gain a jury produced is not objectively verifiable from signed evidence.
-    expect(requiresDecision(findRule('peer_validated') as never)).toBe(true);
-    expect(requiresDecision(findRule('lease_signed') as never)).toBe(false);
+    expect(requiresDecision(findRule(BASELINE_CATALOG, 'peer_validated') as never)).toBe(true);
+    expect(requiresDecision(findRule(BASELINE_CATALOG, 'lease_signed') as never)).toBe(false);
   });
 
   it('makes every rule reportable by a first-party service only', () => {
-    expect(new Set(ACTIVE_CATALOG.rules.map((rule) => rule.reportableBy))).toEqual(
+    expect(new Set(BASELINE_CATALOG.rules.map((rule) => rule.reportableBy))).toEqual(
       new Set(['first_party']),
     );
   });
 
   it('carries the endorsement limits Oxy enforced by counting, as ledger limits', () => {
-    expect(findRule('endorsement_received')?.limits).toEqual({
+    expect(findRule(BASELINE_CATALOG, 'endorsement_received')?.limits).toEqual({
       perPersonLifetime: 10,
       perActorPerDay: 300,
       oncePerActorPerPerson: true,
@@ -99,30 +100,33 @@ describe('catalog v4', () => {
   });
 
   it('serves every rule through the published contract', () => {
-    for (const rule of ACTIVE_CATALOG.rules) {
+    for (const rule of BASELINE_CATALOG.rules) {
       expect(() => ReputationRuleSchema.parse(toWireRule(rule))).not.toThrow();
     }
   });
 
   it('refuses a catalog that could price a commercial relationship or move more than 50', () => {
-    const rule = ACTIVE_CATALOG.rules[0];
+    const rule = BASELINE_CATALOG.rules[0];
     expect(() => CatalogRuleSchema.parse({ ...rule, paysOxy: true })).toThrow();
     expect(() => CatalogRuleSchema.parse({ ...rule, isFirstParty: true })).toThrow();
-    expect(() => CatalogSchema.parse({ ...ACTIVE_CATALOG, formula: 'generic' })).toThrow();
+    expect(validateCatalog({ ...BASELINE_CATALOG, formula: 'generic' }).join()).toContain(
+      '`generic`',
+    );
 
-    const tooBig = CatalogSchema.parse({
-      ...ACTIVE_CATALOG,
+    const parse = (raw: unknown) => CatalogSchema.parse(raw) as CatalogFile;
+    const tooBig = parse({
+      ...BASELINE_CATALOG,
       rules: [{ ...rule, ruleId: 'too_big', points: 60 }],
     });
     expect(validateCatalog(tooBig).join()).toContain('more than 50');
 
-    const automaticDeduction = CatalogSchema.parse({
-      ...ACTIVE_CATALOG,
+    const automaticDeduction = parse({
+      ...BASELINE_CATALOG,
       rules: [{ ...rule, ruleId: 'auto_cut', points: -1, category: 'penalty', automatic: true }],
     });
     expect(validateCatalog(automaticDeduction).join()).toContain('never be automatic');
 
-    const twice = CatalogSchema.parse({ ...ACTIVE_CATALOG, rules: [rule, rule] });
+    const twice = parse({ ...BASELINE_CATALOG, rules: [rule, rule] });
     expect(validateCatalog(twice).join()).toContain('listed twice');
   });
 });

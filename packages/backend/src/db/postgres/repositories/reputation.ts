@@ -1,8 +1,26 @@
-import { and, count, desc, eq, gt, isNull, or, sql } from 'drizzle-orm';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 
 import {
   reputationBalances,
+  reputationConsents,
+  reputationFlags,
+  reputationSettings,
   reputationSubjects,
+  reputationTenantTerms,
   reputationTransactions,
   type ReputationBalanceRow,
   type ReputationSubjectRow,
@@ -145,6 +163,266 @@ export async function countPaying(db: PgHandle, filter: PayingCountFilter): Prom
   return row?.total ?? 0;
 }
 
+/** Positive points one person got from one source since `since`: what per-source decay reads. */
+export async function sumPositiveFromSource(
+  db: PgHandle,
+  userId: string,
+  sourceGroupId: string,
+  since: Date,
+): Promise<number> {
+  const [row] = await db
+    .select({
+      total: sql<string>`coalesce(sum(${reputationTransactions.points}), 0)`,
+    })
+    .from(reputationTransactions)
+    .where(
+      and(
+        eq(reputationTransactions.userId, userId),
+        eq(reputationTransactions.sourceGroupId, sourceGroupId),
+        eq(reputationTransactions.status, 'active'),
+        gt(reputationTransactions.points, 0),
+        isNull(reputationTransactions.reversedTransactionId),
+        gt(reputationTransactions.createdAt, since),
+      ),
+    );
+  return Number(row?.total ?? 0);
+}
+
+/** Paying awards of a rule between two people, EITHER way round, since `since`. */
+export async function countPairPaying(
+  db: PgHandle,
+  ruleId: string,
+  first: string,
+  second: string,
+  since: Date,
+): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(reputationTransactions)
+    .where(
+      and(
+        eq(reputationTransactions.ruleId, ruleId),
+        gt(reputationTransactions.points, 0),
+        isNull(reputationTransactions.reversedTransactionId),
+        gt(reputationTransactions.createdAt, since),
+        or(
+          and(
+            eq(reputationTransactions.userId, first),
+            eq(reputationTransactions.createdByUserId, second),
+          ),
+          and(
+            eq(reputationTransactions.userId, second),
+            eq(reputationTransactions.createdByUserId, first),
+          ),
+        ),
+      ),
+    );
+  return row?.total ?? 0;
+}
+
+/** Paying awards of a rule to a person about one entity, ever. */
+export async function countPayingOnTarget(
+  db: PgHandle,
+  ruleId: string,
+  userId: string,
+  targetEntityId: string,
+): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(reputationTransactions)
+    .where(
+      and(
+        eq(reputationTransactions.ruleId, ruleId),
+        eq(reputationTransactions.userId, userId),
+        eq(reputationTransactions.targetEntityId, targetEntityId),
+        gt(reputationTransactions.points, 0),
+        isNull(reputationTransactions.reversedTransactionId),
+      ),
+    );
+  return row?.total ?? 0;
+}
+
+/** Points a person has LOST under a rule since `since`, as a positive figure. */
+export async function sumDeductions(
+  db: PgHandle,
+  userId: string,
+  ruleId: string,
+  since: Date,
+): Promise<number> {
+  const [row] = await db
+    .select({ total: sql<string>`coalesce(-sum(${reputationTransactions.points}), 0)` })
+    .from(reputationTransactions)
+    .where(
+      and(
+        eq(reputationTransactions.userId, userId),
+        eq(reputationTransactions.ruleId, ruleId),
+        eq(reputationTransactions.status, 'active'),
+        lt(reputationTransactions.points, 0),
+        isNull(reputationTransactions.reversedTransactionId),
+        gt(reputationTransactions.createdAt, since),
+      ),
+    );
+  return Number(row?.total ?? 0);
+}
+
+/** When this person first appears in the ledger or as a known subject, or null. */
+export async function firstSeenAt(db: PgHandle, userId: string): Promise<Date | null> {
+  const [row] = (await db.execute<{ first: string | null }>(sql`
+    select least(
+      (select min(created_at) from reputation_transactions where user_id = ${userId}),
+      (select min(created_at) from reputation_subjects where user_id = ${userId})
+    ) as first`)) as unknown as { first: string | null }[];
+  return row?.first ? new Date(row.first) : null;
+}
+
+/** Who attended an event, as attested by its organizer. */
+export async function attendeesOf(
+  db: PgHandle,
+  attendanceRuleId: string,
+  eventId: string,
+  organizerId: string,
+): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ userId: reputationTransactions.userId })
+    .from(reputationTransactions)
+    .where(
+      and(
+        eq(reputationTransactions.ruleId, attendanceRuleId),
+        eq(reputationTransactions.targetEntityId, eventId),
+        eq(reputationTransactions.createdByUserId, organizerId),
+        eq(reputationTransactions.status, 'active'),
+        isNull(reputationTransactions.reversedTransactionId),
+      ),
+    );
+  return rows.map((row) => row.userId);
+}
+
+/**
+ * Which of `others` is NOT independent of `person`: any gain either gave the other
+ * since `since`, other than the attendance being checked (a reciprocal partner), or a
+ * vouch between them at any time (a voucher or vouchee).
+ */
+export async function dependentsOf(
+  db: PgHandle,
+  person: string,
+  others: readonly string[],
+  since: Date,
+  exceptRuleId: string,
+): Promise<Set<string>> {
+  if (others.length === 0) return new Set();
+  const rows = await db
+    .select({
+      userId: reputationTransactions.userId,
+      actorId: reputationTransactions.createdByUserId,
+    })
+    .from(reputationTransactions)
+    .where(
+      and(
+        gt(reputationTransactions.points, 0),
+        isNull(reputationTransactions.reversedTransactionId),
+        or(
+          and(
+            eq(reputationTransactions.userId, person),
+            inArray(reputationTransactions.createdByUserId, [...others]),
+          ),
+          and(
+            eq(reputationTransactions.createdByUserId, person),
+            inArray(reputationTransactions.userId, [...others]),
+          ),
+        ),
+        or(
+          and(
+            gt(reputationTransactions.createdAt, since),
+            ne(reputationTransactions.ruleId, exceptRuleId),
+          ),
+          inArray(reputationTransactions.ruleId, ['vouched_in_person', 'personhood_vouched']),
+        ),
+      ),
+    );
+  return new Set(rows.map((row) => (row.userId === person ? (row.actorId as string) : row.userId)));
+}
+
+/** Verified people among `userIds`. */
+export async function verifiedAmong(
+  db: PgHandle,
+  userIds: readonly string[],
+): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const rows = await db
+    .select({ userId: reputationSubjects.userId })
+    .from(reputationSubjects)
+    .where(
+      and(eq(reputationSubjects.verified, true), inArray(reputationSubjects.userId, [...userIds])),
+    );
+  return new Set(rows.map((row) => row.userId));
+}
+
+/** Every gain somebody caused since `since`: the edges of the reciprocity graph. */
+export async function actorEdgesSince(
+  db: PgHandle,
+  since: Date,
+  minRulesVersion: number,
+): Promise<{ id: string; userId: string; actorId: string; points: number }[]> {
+  const rows = await db
+    .select({
+      id: reputationTransactions.id,
+      userId: reputationTransactions.userId,
+      actorId: reputationTransactions.createdByUserId,
+      points: reputationTransactions.points,
+    })
+    .from(reputationTransactions)
+    .where(
+      and(
+        eq(reputationTransactions.status, 'active'),
+        gt(reputationTransactions.points, 0),
+        isNull(reputationTransactions.reversedTransactionId),
+        isNotNull(reputationTransactions.createdByUserId),
+        gt(reputationTransactions.createdAt, since),
+        gte(reputationTransactions.rulesVersion, minRulesVersion),
+      ),
+    );
+  return rows.map((row) => ({ ...row, actorId: row.actorId as string }));
+}
+
+/** Verified people a source gave a live row to since `since`: its verified active users. */
+export async function verifiedUsersOfSourceSince(
+  db: PgHandle,
+  sourceGroupId: string,
+  since: Date,
+): Promise<number> {
+  const [row] = await db
+    .select({ total: sql<number>`count(distinct ${reputationTransactions.userId})::int` })
+    .from(reputationTransactions)
+    .innerJoin(reputationSubjects, eq(reputationSubjects.userId, reputationTransactions.userId))
+    .where(
+      and(
+        eq(reputationTransactions.sourceGroupId, sourceGroupId),
+        eq(reputationTransactions.status, 'active'),
+        eq(reputationSubjects.verified, true),
+        gt(reputationTransactions.createdAt, since),
+      ),
+    );
+  return row?.total ?? 0;
+}
+
+/** Live gains of one source, newest last: what a fraud finding reverses. */
+export async function liveGainsOfSource(
+  db: PgHandle,
+  sourceGroupId: string,
+): Promise<{ id: string }[]> {
+  return db
+    .select({ id: reputationTransactions.id })
+    .from(reputationTransactions)
+    .where(
+      and(
+        eq(reputationTransactions.sourceGroupId, sourceGroupId),
+        eq(reputationTransactions.status, 'active'),
+        gt(reputationTransactions.points, 0),
+        isNull(reputationTransactions.reversedTransactionId),
+      ),
+    );
+}
+
 /** Rows one application reported since `since`: the velocity an anomaly alert reads. */
 export async function countByApplicationSince(
   db: PgHandle,
@@ -251,6 +529,7 @@ export async function ledgerLinesOf(db: PgHandle, userId: string): Promise<Ledge
       sourceActionType: reputationTransactions.sourceActionType,
       reversedTransactionId: reputationTransactions.reversedTransactionId,
       createdAt: reputationTransactions.createdAt,
+      expiresAt: reputationTransactions.expiresAt,
     })
     .from(reputationTransactions)
     .where(eq(reputationTransactions.userId, userId));
@@ -357,6 +636,9 @@ export interface ReputationErasureCounts {
   readonly actorsDetached: number;
   readonly balancesDeleted: number;
   readonly subjectsDeleted: number;
+  readonly consentsDeleted: number;
+  readonly flagsDeleted: number;
+  readonly recordersReplaced: number;
 }
 
 /**
@@ -371,8 +653,21 @@ export interface ReputationErasureCounts {
 export async function eraseReputationSubject(
   tx: PgTransactionHandle,
   userId: string,
+  /** What replaces the id of a staff member who recorded a switch or signed terms. */
+  standIn: string,
 ): Promise<ReputationErasureCounts> {
   requireTransaction(tx);
+  // The record of a switch or of signed terms stays; who recorded it is replaced.
+  const settingsBy = await tx
+    .update(reputationSettings)
+    .set({ updatedBy: standIn })
+    .where(eq(reputationSettings.updatedBy, userId))
+    .returning({ id: reputationSettings.id });
+  const termsBy = await tx
+    .update(reputationTenantTerms)
+    .set({ recordedByOxyUserId: standIn })
+    .where(eq(reputationTenantTerms.recordedByOxyUserId, userId))
+    .returning({ applicationId: reputationTenantTerms.applicationId });
   const created = await tx
     .update(reputationTransactions)
     .set({ createdByUserId: null })
@@ -395,10 +690,21 @@ export async function eraseReputationSubject(
     .delete(reputationSubjects)
     .where(eq(reputationSubjects.userId, userId))
     .returning({ userId: reputationSubjects.userId });
+  const consents = await tx
+    .delete(reputationConsents)
+    .where(eq(reputationConsents.userId, userId))
+    .returning({ userId: reputationConsents.userId });
+  const flags = await tx
+    .delete(reputationFlags)
+    .where(eq(reputationFlags.subjectUserId, userId))
+    .returning({ id: reputationFlags.id });
   return {
     transactionsDeleted: transactions.length,
     actorsDetached: created.length + reviewed.length,
     balancesDeleted: balances.length,
     subjectsDeleted: subjects.length,
+    consentsDeleted: consents.length,
+    flagsDeleted: flags.length,
+    recordersReplaced: settingsBy.length + termsBy.length,
   };
 }
