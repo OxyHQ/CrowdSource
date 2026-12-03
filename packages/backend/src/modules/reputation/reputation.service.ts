@@ -39,6 +39,7 @@ import {
   findBindingBefore,
   reverseEffectOfTransaction,
 } from '../../db/postgres/repositories/reputationConduct';
+import { eraseCivicOfPerson } from '../../db/postgres/repositories/reputationCivic';
 import { isUniqueViolation } from '@oxy.so/db';
 
 import { getPostgresDatabase } from '../../db/postgres/database';
@@ -732,8 +733,16 @@ export async function eraseReputation(
   tx: PgTransactionHandle,
   userId: string,
   standIn: string,
-): Promise<ReputationErasureCounts & { effectsDeleted: number; bindingsDeleted: number }> {
+): Promise<
+  ReputationErasureCounts & {
+    effectsDeleted: number;
+    bindingsDeleted: number;
+    vouchesDeleted: number;
+    civicHistoryDeleted: number;
+  }
+> {
   // Before the ledger rows: deleting those would cascade the effects away uncounted.
   const conduct = await eraseConductOfPerson(tx, userId);
-  return { ...(await eraseReputationSubject(tx, userId, standIn)), ...conduct };
+  const civic = await eraseCivicOfPerson(tx, userId);
+  return { ...(await eraseReputationSubject(tx, userId, standIn)), ...conduct, ...civic };
 }

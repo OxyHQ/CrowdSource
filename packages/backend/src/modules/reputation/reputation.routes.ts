@@ -11,6 +11,7 @@ import {
   IdentifierSchema,
   ReputationIdentitySignalsSchema,
   ReputationConductSchema,
+  ReputationVouchSchema,
   ReputationInfluenceResultSchema,
   ReputationRulesResponseSchema,
   ReputationTransactionPageSchema,
@@ -50,6 +51,7 @@ import {
   toSummary,
 } from './reputation.service';
 import { conductOf, registerSessionBinding } from './conduct/effects.service';
+import { recordVouch } from './civic/vouches.service';
 
 /**
  * The reputation API.
@@ -235,6 +237,24 @@ reputationRouter.put(
     const userId = IdentifierSchema.safeParse(request.params.userId);
     if (!userId.success) throw new ApiError('not_found', 'No such person.');
     await ingestIdentitySignals(serviceCredentialCaller(request), userId.data, signals);
+    response.status(204).end();
+  },
+);
+
+/**
+ * Oxy's identity service reporting a signed, staked vouch it verified. The graph is
+ * what a personhood audit's cascade walks. Accepted from the identity source alone,
+ * and kept whether or not the ledger is on, so no vouch is missed.
+ */
+reputationRouter.put(
+  '/reputation/vouches/:vouchId',
+  requireServiceCredential('crowdsource:reputation:write'),
+  awardLimiter,
+  async (request, response) => {
+    const vouch = parseOrThrow(ReputationVouchSchema, request.body, 'The vouch is not valid.');
+    const vouchId = IdentifierSchema.safeParse(request.params.vouchId);
+    if (!vouchId.success) throw new ApiError('not_found', 'No such vouch.');
+    await recordVouch(serviceCredentialCaller(request), vouchId.data, vouch);
     response.status(204).end();
   },
 );

@@ -281,6 +281,23 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
       'src/db/postgres/repositories/reputationConduct.ts#eraseConductOfPerson',
     ],
   },
+  reputation_vouches: {
+    kind: 'no_tenant_dimension',
+    shape: 'neither',
+    why: 'The vouch graph between PEOPLE, reported by the identity source and walked by the ledger; no tenant reads it.',
+    readers: [
+      'src/db/postgres/repositories/reputationCivic.ts#upsertVouch',
+      'src/db/postgres/repositories/reputationCivic.ts#vouchesLiveAt',
+      'src/db/postgres/repositories/reputationCivic.ts#slashVouches',
+      'src/db/postgres/repositories/reputationCivic.ts#eraseCivicOfPerson',
+    ],
+  },
+  reputation_civic_history: {
+    kind: 'no_tenant_dimension',
+    shape: 'neither',
+    why: 'Oxy’s retired civic jury, moved verbatim; nothing serves it and only the cutover and erasure touch it.',
+    readers: ['src/db/postgres/repositories/reputationCivic.ts#eraseCivicOfPerson'],
+  },
   reputation_flags: {
     kind: 'no_tenant_dimension',
     shape: 'neither',
@@ -497,6 +514,8 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
     why: 'One ledger for every person across every application: a row is about a PERSON, and application_id names who reported it (NULL on a row moved from Oxy that no CrowdSource application is bound to), not an owner. What an application may read of it is decided by modules/reputation/access.ts, and there is no repository that takes an application’s own handle.',
     readers: [
       'src/db/postgres/repositories/reputation.ts#countByApplicationSince',
+      'src/db/postgres/repositories/reputationCivic.ts#liveCascadeRowsOfCase',
+      'src/db/postgres/repositories/reputationCivic.ts#cascadeLossSince',
       'src/db/postgres/repositories/reputation.ts#verifiedUsersOfSourceSince',
       'src/db/postgres/repositories/reputation.ts#sumPositiveFromSource',
       'src/db/postgres/repositories/reputation.ts#sumDeductions',

@@ -58,31 +58,45 @@ const isRecord = (value: unknown): value is Json =>
 const list = (value: unknown): Json[] => (Array.isArray(value) ? value.filter(isRecord) : []);
 
 /**
- * Whether the case names `userId` in `role`, from its snapshot and the reports on
- * it. A binding counts only as `oxy_user` with its proof naming the person: an
+ * The people a case names in `role`, from its snapshot and the reports on it. A
+ * binding counts only as `oxy_user` with its proof naming the account: an
  * application's own opaque principal id is not an Oxy account.
  */
+export function personsInRole(
+  snapshot: unknown,
+  envelopes: readonly unknown[],
+  role: 'author' | 'reporter',
+): string[] {
+  const contentRefs = new Set(
+    list(isRecord(snapshot) ? snapshot.principals : undefined).map((p) => p.principalRef),
+  );
+  const people = new Set<string>();
+  for (const envelope of envelopes) {
+    if (!isRecord(envelope)) continue;
+    const reporters = new Set(list(envelope.allegations).map((a) => a.reporterPrincipalRef));
+    for (const binding of list(envelope.principalBindings)) {
+      if (
+        binding.type === 'oxy_user' &&
+        typeof binding.bindingProofId === 'string' &&
+        (role === 'author'
+          ? contentRefs.has(binding.principalRef)
+          : reporters.has(binding.principalRef))
+      ) {
+        people.add(binding.bindingProofId);
+      }
+    }
+  }
+  return [...people];
+}
+
+/** Whether the case names `userId` in `role`. */
 export function caseNamesPerson(
   snapshot: unknown,
   envelopes: readonly unknown[],
   userId: string,
   role: 'author' | 'reporter',
 ): boolean {
-  const contentRefs = new Set(
-    list(isRecord(snapshot) ? snapshot.principals : undefined).map((p) => p.principalRef),
-  );
-  return envelopes.some((envelope) => {
-    if (!isRecord(envelope)) return false;
-    const reporters = new Set(list(envelope.allegations).map((a) => a.reporterPrincipalRef));
-    return list(envelope.principalBindings).some(
-      (binding) =>
-        binding.type === 'oxy_user' &&
-        binding.bindingProofId === userId &&
-        (role === 'author'
-          ? contentRefs.has(binding.principalRef)
-          : reporters.has(binding.principalRef)),
-    );
-  });
+  return personsInRole(snapshot, envelopes, role).includes(userId);
 }
 
 const refuse = (message: string, details?: Record<string, string | number>): never => {

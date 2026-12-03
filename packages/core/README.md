@@ -129,6 +129,7 @@ await crowdsource.reputation.report({
   `restore()` gives one back.
 - `balanceOf(userId)` returns `total`, `trustTier` and `reviewableByJury`. A third party
   names a `purpose` and needs the person's consent.
+- Oxy's identity service alone also has `reportVouch()` and `reportIdentitySignals()`.
 - The service limits the rate per application; a `429` is retried after the time it names.
 - **Reputation is switched off for now** and answers `503`, which is `retryable`: keep the
   event queued.

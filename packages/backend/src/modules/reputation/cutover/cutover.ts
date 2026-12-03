@@ -9,7 +9,6 @@ import { BASELINE_CATALOG, LEGACY_CATALOG_VERSION } from '../catalog';
 import { deriveConduct, type StrikeLine } from '../conduct/standing';
 import {
   conductDifferences,
-  digestOfDocuments,
   effectDocument,
   importConduct,
   inspectConduct,
@@ -17,9 +16,17 @@ import {
   readSourceConduct,
   rollbackConduct,
   type ConductExport,
-  type Document,
   type SourceFacts,
 } from './conduct';
+import {
+  civicDifferences,
+  importCivic,
+  inspectCivic,
+  readSourceCivic,
+  rollbackCivic,
+  type CivicExport,
+} from './civic';
+import { digestOfDocuments, type Document } from './documents';
 import {
   canonicalLine,
   digestOfRows,
@@ -60,13 +67,16 @@ type Sql = postgres.Sql;
 /** Either the connection or a transaction on it: every read and write below works on both. */
 type Queryable = postgres.Sql | postgres.TransactionSql;
 
-const FORMAT = 'crowdsource.reputation-cutover/2';
+const FORMAT = 'crowdsource.reputation-cutover/3';
 const TRANSACTIONS_FILE = 'reputation_transactions.ndjson';
 const VERIFIED_FILE = 'verified_subjects.ndjson';
 const BALANCES_FILE = 'reputation_balances.ndjson';
 const BINDINGS_FILE = 'identity_bindings.ndjson';
 const EFFECTS_FILE = 'moderation_effects.ndjson';
 const SOURCE_FILE = 'conduct_source.json';
+const VOUCHES_FILE = 'personhood_vouches.ndjson';
+const CIVIC_HISTORY_FILE = 'civic_history.ndjson';
+const CIVIC_SOURCE_FILE = 'civic_source.json';
 const MANIFEST_FILE = 'manifest.json';
 const CHUNK = 500;
 /** A mismatch report lists at most this many ids, so one bad run is not a wall of text. */
@@ -98,7 +108,11 @@ export interface Manifest {
     readonly subjects: number;
     readonly bindings: number;
     readonly effects: number;
+    readonly vouches: number;
+    readonly civicHistory: number;
   };
+  readonly vouchesDigest: string;
+  readonly civicHistoryDigest: string;
   /** Digests over the moved bindings and effects, as PostgreSQL renders them. */
   readonly bindingsDigest: string;
   readonly effectsDigest: string;
@@ -140,11 +154,12 @@ export async function exportFromSource(
   outDir: string,
   now: Date = new Date(),
 ): Promise<Manifest> {
-  const { rows, verified, balances, conduct } = await source.begin(
+  const { rows, verified, balances, conduct, civic } = await source.begin(
     'isolation level repeatable read read only',
     async (tx) => {
       // First: it pins the session to UTC, which the documents are rendered in.
       const conductRows = await readSourceConduct(tx);
+      const civicRows = await readSourceCivic(tx);
       const ledger = await SOURCE_ROWS(tx);
       const people = [...new Set(ledger.map((row) => row.user_id))];
       // Verification is Oxy's statement about the account, and the tier's second
@@ -161,7 +176,13 @@ export async function exportFromSource(
              breakdown_physical::text, breakdown_penalties::text, trust_tier,
              conduct_active_risk::text
       from reputation_balances order by user_id`;
-      return { rows: ledger, verified: verifiedRows, balances: balanceRows, conduct: conductRows };
+      return {
+        rows: ledger,
+        verified: verifiedRows,
+        balances: balanceRows,
+        conduct: conductRows,
+        civic: civicRows,
+      };
     },
   );
 
@@ -173,6 +194,9 @@ export async function exportFromSource(
     [BINDINGS_FILE]: ndjson(conduct.bindings),
     [EFFECTS_FILE]: ndjson(conduct.effects),
     [SOURCE_FILE]: `${JSON.stringify(conduct.source)}\n`,
+    [VOUCHES_FILE]: ndjson(civic.vouches),
+    [CIVIC_HISTORY_FILE]: ndjson(civic.history),
+    [CIVIC_SOURCE_FILE]: `${JSON.stringify({ openValidationRequests: civic.openValidationRequests })}\n`,
   };
   for (const [name, body] of Object.entries(bodies)) {
     await writeFile(path.join(outDir, name), body, { mode: 0o600 });
@@ -194,7 +218,11 @@ export async function exportFromSource(
       subjects: new Set(rows.map((row) => row.user_id)).size,
       bindings: conduct.bindings.length,
       effects: conduct.effects.length,
+      vouches: civic.vouches.length,
+      civicHistory: civic.history.length,
     },
+    vouchesDigest: digestOfDocuments(civic.vouches),
+    civicHistoryDigest: digestOfDocuments(civic.history),
     bindingsDigest: digestOfDocuments(conduct.bindings),
     effectsDigest: digestOfDocuments(conduct.effects),
     pointsSumCenti,
@@ -220,6 +248,7 @@ export interface Export {
   readonly verified: readonly string[];
   readonly balances: readonly SourceBalance[];
   readonly conduct: ConductExport;
+  readonly civic: CivicExport;
 }
 
 async function readLines<T>(directory: string, name: string): Promise<T[]> {
@@ -256,6 +285,15 @@ export async function readExport(directory: string): Promise<Export> {
     source: JSON.parse(await readFile(path.join(directory, SOURCE_FILE), 'utf8')) as SourceFacts,
   };
 
+  const civicSource = JSON.parse(
+    await readFile(path.join(directory, CIVIC_SOURCE_FILE), 'utf8'),
+  ) as { openValidationRequests: number };
+  const civic: CivicExport = {
+    vouches: await readLines<Document>(directory, VOUCHES_FILE),
+    history: await readLines<Document>(directory, CIVIC_HISTORY_FILE),
+    openValidationRequests: civicSource.openValidationRequests,
+  };
+
   const problems: string[] = [];
   if (rows.length !== manifest.counts.transactions) problems.push('transaction count');
   if (verified.length !== manifest.counts.verifiedSubjects) problems.push('verified count');
@@ -270,10 +308,22 @@ export async function readExport(directory: string): Promise<Export> {
     problems.push('binding digest');
   }
   if (digestOfDocuments(conduct.effects) !== manifest.effectsDigest) problems.push('effect digest');
+  if (
+    civic.vouches.length !== manifest.counts.vouches ||
+    digestOfDocuments(civic.vouches) !== manifest.vouchesDigest
+  ) {
+    problems.push('vouches');
+  }
+  if (
+    civic.history.length !== manifest.counts.civicHistory ||
+    digestOfDocuments(civic.history) !== manifest.civicHistoryDigest
+  ) {
+    problems.push('civic history');
+  }
   if (problems.length > 0) {
     throw new Error(`The export disagrees with its manifest: ${problems.join(', ')}.`);
   }
-  return { manifest, rows, verified, balances, conduct };
+  return { manifest, rows, verified, balances, conduct, civic };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -381,11 +431,13 @@ export function inspectExport(
     }
   }
   const conduct = inspectConduct(exported.conduct, ids);
+  const civic = inspectCivic(exported.civic);
   return {
-    blocking: [...blocking, ...conduct.blocking],
+    blocking: [...blocking, ...conduct.blocking, ...civic.blocking],
     unmappedApplications: unmapped,
     info: {
       ...conduct.info,
+      ...civic.info,
       reversals,
       /** Deductions Oxy wrote before the jury rule: moved as they are, never re-judged. */
       legacyDeductions,
@@ -420,6 +472,7 @@ export interface ImportReport {
   readonly balancesRecomputed: number;
   /** Bindings and effects this run inserted. */
   readonly conduct: { readonly bindings: number; readonly effects: number };
+  readonly civic: { readonly vouches: number; readonly history: number };
   readonly findings: Findings;
   readonly verification: { readonly digestMatches: boolean; readonly countMatches: boolean };
 }
@@ -632,6 +685,12 @@ export async function importExport(
   }
   const fresh = exported.rows.filter((row) => !existing.has(row.id));
   const conductBefore = await conductDifferences(target, exported.conduct);
+  const civicBefore = await civicDifferences(target, exported.civic);
+  if (civicBefore.divergent.length > 0) {
+    refuse(
+      `${civicBefore.divergent.length} civic rows already in the target differ from the export (${civicBefore.divergent.slice(0, REPORT_LIMIT).join(', ')}). Nothing was written.`,
+    );
+  }
   if (conductBefore.divergent.length > 0) {
     refuse(
       `${conductBefore.divergent.length} bindings or effects already in the target differ from the export (${conductBefore.divergent.slice(0, REPORT_LIMIT).join(', ')}). Nothing was written.`,
@@ -649,6 +708,7 @@ export async function importExport(
       verifiedSubjects: 0,
       balancesRecomputed: 0,
       conduct: { bindings: 0, effects: 0 },
+      civic: { vouches: 0, history: 0 },
       findings,
       verification: { digestMatches: true, countMatches: true },
     };
@@ -703,6 +763,15 @@ export async function importExport(
       );
     }
 
+    const civic = await importCivic(tx, exported.civic, options.batch);
+    const civicAfter = await civicDifferences(tx, exported.civic);
+    const civicWrong = [...civicAfter.missing, ...civicAfter.divergent];
+    if (civicWrong.length > 0) {
+      throw new Error(
+        `The import did not reproduce the civic rows (${civicWrong.slice(0, REPORT_LIMIT).join(', ')}); rolled back.`,
+      );
+    }
+
     const people = [...new Set(exported.rows.map((row) => row.user_id))];
     const balancesRecomputed = await recomputeBalances(tx, people, now);
 
@@ -736,6 +805,7 @@ export async function importExport(
       verifiedSubjects,
       balancesRecomputed,
       conduct,
+      civic,
       findings,
       verification: { digestMatches, countMatches },
     };
@@ -764,6 +834,7 @@ export interface ReconcileReport {
   };
   /** Bindings and effects: nothing missing, changed or mapped wrong. */
   readonly conduct: { readonly expected: number; readonly mismatchedIds: readonly string[] };
+  readonly civic: { readonly expected: number; readonly mismatchedIds: readonly string[] };
   /** The target's committed balances, for people with no row this service wrote since. */
   readonly target: { readonly compared: number; readonly mismatches: readonly string[] };
   readonly verifiedSubjects: { readonly expected: number; readonly found: number };
@@ -886,7 +957,11 @@ export async function reconcile(target: Sql, exported: Export): Promise<Reconcil
     ...(await mappingMismatches(target, exported.conduct)),
   ];
 
+  const civicFound = await civicDifferences(target, exported.civic);
+  const civicWrong = [...civicFound.missing, ...civicFound.divergent];
+
   const ok =
+    civicWrong.length === 0 &&
     conductWrong.length === 0 &&
     found.length === exported.rows.length &&
     digestMatches &&
@@ -912,6 +987,10 @@ export async function reconcile(target: Sql, exported: Export): Promise<Reconcil
       expected: exported.conduct.bindings.length + exported.conduct.effects.length,
       mismatchedIds: conductWrong.slice(0, REPORT_LIMIT),
     },
+    civic: {
+      expected: exported.civic.vouches.length + exported.civic.history.length,
+      mismatchedIds: civicWrong.slice(0, REPORT_LIMIT),
+    },
     target: { compared, mismatches: targetMismatches.slice(0, REPORT_LIMIT) },
     verifiedSubjects: { expected: exported.verified.length, found: verifiedFound?.total ?? 0 },
   };
@@ -930,6 +1009,8 @@ export interface RollbackReport {
   readonly balancesDeleted: number;
   readonly bindings: number;
   readonly effects: number;
+  readonly vouches: number;
+  readonly civicHistory: number;
 }
 
 /**
@@ -975,10 +1056,12 @@ export async function rollbackBatch(
         balancesRecomputed: 0,
         balancesDeleted: 0,
         ...(await rollbackConduct(tx, batch, false)),
+        ...(await rollbackCivic(tx, batch, false)),
       };
     }
 
     const conduct = await rollbackConduct(tx, batch, true);
+    const civic = await rollbackCivic(tx, batch, true);
     // Reversals reference originals, and the foreign key cascades, so deleting the
     // batch in one statement removes both halves of a pair.
     await tx`delete from reputation_transactions where import_batch = ${batch}`;
@@ -1007,6 +1090,7 @@ export async function rollbackBatch(
       balancesRecomputed,
       balancesDeleted: deleted.length,
       ...conduct,
+      ...civic,
     };
   });
 }

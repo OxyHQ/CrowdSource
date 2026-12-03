@@ -105,6 +105,25 @@ const SOURCE_DDL = `
     reversal_reason text, created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()
   );
+  create table personhood_vouches (
+    id text primary key, voucher_user_id text not null, subject_user_id text not null,
+    stake_amount integer not null, record_id text not null, status text not null,
+    created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+  );
+  create table validation_requests (
+    id text primary key, subject_user_id text not null, status text not null,
+    candidate_snapshot jsonb not null default '[]'
+  );
+  create table validation_request_validators (
+    request_id text not null, user_id text not null, position integer not null
+  );
+  create table validation_votes (
+    id text primary key, request_id text not null, validator_user_id text not null,
+    verdict text not null
+  );
+  create table validator_affinities (
+    validator_a text not null, validator_b text not null, co_vote_count integer not null
+  );
   create table reporter_reputation_profiles (id text primary key);
   create table reviewer_reputation_profiles (id text primary key);
   create table application_moderation_trust (
@@ -166,7 +185,17 @@ async function seedSource(): Promise<void> {
        '${id('b1')}', '${OXY_APP}', 'cred_1', 'conduct_penalty', 'applied', 3, 3, 'medium',
        'harassment', 1, 1, 'key_${run}', '${id('t5')}', '${id('s1')}', null, 'u', 'a', 'oxy.2026.1',
        'sha256:x', '2026-08-01 00:00:00.000009+00', null, null);
-    insert into application_moderation_trust values ('${OXY_APP}', true);`);
+    insert into application_moderation_trust values ('${OXY_APP}', true);
+    insert into personhood_vouches values
+      ('${id('v1')}', '${id('alice')}', '${id('bob')}', 10, 'rec_1', 'active',
+       '2026-06-01 00:00:00.000003+00', '2026-06-01 00:00:00+00'),
+      ('${id('v2')}', '${id('carol')}', '${id('bob')}', 20, 'rec_2', 'withdrawn',
+       '2026-06-01 00:00:00+00', '2026-07-01 00:00:00+00');
+    insert into validation_requests values
+      ('${id('r1')}', '${id('alice')}', 'expired', '[{"userId": "${id('candidate')}", "weight": 1}]');
+    insert into validation_request_validators values ('${id('r1')}', '${id('bob')}', 0);
+    insert into validation_votes values ('${id('vv1')}', '${id('r1')}', '${id('bob')}', 'valid');
+    insert into validator_affinities values ('${id('bob')}', '${id('carol')}', 2);`);
 }
 
 beforeAll(async () => {
@@ -193,6 +222,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
   for (const table of [
+    'reputation_vouches',
+    'reputation_civic_history',
     'reputation_conduct_effects',
     'reputation_identity_bindings',
     'reputation_transactions',
@@ -222,6 +253,8 @@ describe('the export', () => {
       subjects: 3,
       bindings: 2,
       effects: 1,
+      vouches: 2,
+      civicHistory: 2,
     });
     expect(manifest.effectsDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(manifest.pointsSumCenti).toBe((2 + 10 - 12 + 12 + 3 + 3) * 100);
@@ -233,9 +266,12 @@ describe('the export', () => {
     });
     expect(manifest.canonicalDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(Object.keys(manifest.files).sort()).toEqual([
+      'civic_history.ndjson',
+      'civic_source.json',
       'conduct_source.json',
       'identity_bindings.ndjson',
       'moderation_effects.ndjson',
+      'personhood_vouches.ndjson',
       'reputation_balances.ndjson',
       'reputation_transactions.ndjson',
       'verified_subjects.ndjson',
@@ -679,6 +715,61 @@ describe('bindings and consequences', () => {
   });
 });
 
+describe('the civic data', () => {
+  it('moves the vouch graph and the retired jury’s history, verbatim', async () => {
+    const vouches = await target<{ stake: number; status: string; ended_at: Date | null }[]>`
+      select stake, status, ended_at from reputation_vouches
+      where vouch_id in (${id('v1')}, ${id('v2')}) order by vouch_id`;
+    expect(vouches.map((v) => [v.stake, v.status, v.ended_at === null])).toEqual([
+      [10, 'active', true],
+      [20, 'withdrawn', false],
+    ]);
+    const [request] = await target<{ user_ids: string[]; verdict: string }[]>`
+      select user_ids, doc->'body'->'votes'->0->>'verdict' as verdict
+      from reputation_civic_history where id = ${id('r1')}`;
+    expect(request?.verdict).toBe('valid');
+    expect(request?.user_ids.sort()).toEqual([id('alice'), id('bob'), id('candidate')]);
+    const report = await reconcile(target, await readExport(directory));
+    expect(report.civic).toEqual({ expected: 4, mismatchedIds: [] });
+  });
+
+  it('refuses an open validation request, a changed row and an altered export', async () => {
+    const exported = await readExport(directory);
+    expect(
+      inspectExport(
+        { ...exported, civic: { ...exported.civic, openValidationRequests: 1 } },
+        new Map(),
+      ).blocking,
+    ).toContain('1 civic validation requests are still open in Oxy');
+
+    await target`update reputation_vouches set legacy = jsonb_set(legacy, '{record_id}', '"x"')
+      where vouch_id = ${id('v1')}`;
+    expect((await reconcile(target, exported)).civic.mismatchedIds).toEqual([id('v1')]);
+    await expect(
+      importExport(target, exported, {
+        batch: batch('again'),
+        dryRun: false,
+        allowUnmappedApplications: true,
+      }),
+    ).rejects.toThrow('civic rows already in the target differ');
+    await target`update reputation_vouches set legacy = jsonb_set(legacy, '{record_id}', '"rec_1"')
+      where vouch_id = ${id('v1')}`;
+
+    const manifestPath = path.join(directory, 'manifest.json');
+    const original = await readFile(manifestPath, 'utf8');
+    await writeFile(
+      manifestPath,
+      JSON.stringify({
+        ...(JSON.parse(original) as object),
+        vouchesDigest: 'sha256:0',
+        civicHistoryDigest: 'sha256:0',
+      }),
+    );
+    await expect(readExport(directory)).rejects.toThrow('vouches, civic history');
+    await writeFile(manifestPath, original);
+  });
+});
+
 describe('the way back', () => {
   it('refuses to remove a batch a row this service wrote now depends on', async () => {
     const dependant = id('native_reversal');
@@ -707,6 +798,8 @@ describe('the way back', () => {
       balancesDeleted: 0,
       bindings: 2,
       effects: 1,
+      vouches: 2,
+      civicHistory: 2,
     });
     expect(await count('reputation_transactions')).toBe(6);
   });

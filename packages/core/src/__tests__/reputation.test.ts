@@ -171,6 +171,27 @@ describe('the rest of the surface', () => {
     ]);
   });
 
+  it('reports a vouch by its id, and refuses a vouch for oneself', async () => {
+    const { crowdsource, calls } = client(noContent());
+    const vouch = {
+      voucherUserId: 'user_a',
+      subjectUserId: 'user_b',
+      stake: 10,
+      status: 'active' as const,
+      vouchedAt: '2026-12-03T00:00:00.000Z',
+    };
+    await crowdsource.reputation.reportVouch('vouch_1', vouch);
+    expect(calls[0]).toMatchObject({
+      method: 'PUT',
+      url: 'https://api.crowdsource.oxy.so/v1/reputation/vouches/vouch_1',
+      body: vouch,
+    });
+    await expect(
+      crowdsource.reputation.reportVouch('vouch_2', { ...vouch, subjectUserId: 'user_a' }),
+    ).rejects.toThrow(CrowdSourceReputationInputError);
+    expect(calls).toHaveLength(1);
+  });
+
   it('binds an identity as the person, with the application read off the credential', async () => {
     const { crowdsource, calls } = client(noContent());
     await crowdsource.reputation.bindIdentity('the-persons-token');

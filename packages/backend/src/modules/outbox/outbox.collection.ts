@@ -58,6 +58,11 @@ export const OUTBOX_EVENT_TYPES = {
   /** A decision was published for a case revision (§10.6's `case.decided`). */
   caseDecided: 'case.decided',
   /**
+   * A case the identity source filed was decided: it has reputation consequences of
+   * its own (`modules/reputation/civic`). Written in the decision's transaction.
+   */
+  civicDecided: 'civic.decided',
+  /**
    * A later revision replaced a published decision (§9.8, §10.6).
    *
    * Separate from `case.decided` and emitted IN ADDITION to it, because §9.8

@@ -1,5 +1,6 @@
 import { registerCommunityNotesWorker } from '../communityNotes/communityNotes.worker';
 import { registerConsensusWorker } from '../consensus/consensus.worker';
+import { registerCivicWorker } from '../reputation/civic/civic.worker';
 import { registerSortitionWorkers } from '../sortition/sortition.worker';
 import { registerTriageWorker } from '../triage/triage.worker';
 import { registerWebhookFanout } from '../webhooks/fanout';
@@ -30,5 +31,6 @@ export function registerOutboxWorkers(): void {
   registerSortitionWorkers();
   registerConsensusWorker();
   registerCommunityNotesWorker();
+  registerCivicWorker();
   registerWebhookFanout();
 }

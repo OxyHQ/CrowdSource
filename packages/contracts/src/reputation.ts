@@ -626,3 +626,32 @@ export const ReputationIdentitySignalsSchema = z.strictObject({
   linkedUserIds: z.array(IdentifierSchema).max(50).optional(),
 });
 export type ReputationIdentitySignals = z.infer<typeof ReputationIdentitySignalsSchema>;
+
+/* -------------------------------------------------------------------------- */
+/*  Vouches                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * A signed, staked statement that a person is real, as Oxy's identity service
+ * recorded it. Reported by that service ONLY: it verifies the voucher's signature
+ * and independence, which this service cannot. The ledger keeps the graph so that
+ * when a jury finds the vouched person fake, it can take what each voucher staked.
+ */
+export const ReputationVouchSchema = z
+  .strictObject({
+    voucherUserId: IdentifierSchema,
+    subjectUserId: IdentifierSchema,
+    /** What the voucher put at risk, in points. */
+    stake: z.number().int().min(1).max(100),
+    status: z.enum(['active', 'withdrawn']),
+    vouchedAt: TimestampSchema,
+    /** When it was withdrawn. A vouch live at the offence still answers for it. */
+    endedAt: TimestampSchema.optional(),
+  })
+  .refine((vouch) => vouch.voucherUserId !== vouch.subjectUserId, {
+    message: 'nobody vouches for themselves',
+  })
+  .refine((vouch) => (vouch.status === 'withdrawn') === (vouch.endedAt !== undefined), {
+    message: 'a withdrawn vouch says when, and an active one has not ended',
+  });
+export type ReputationVouch = z.infer<typeof ReputationVouchSchema>;

@@ -6,6 +6,7 @@ import {
   ReputationRulesResponseSchema,
   ReputationSubjectReadSchema,
   ReputationTransactionSchema,
+  ReputationVouchSchema,
   type ReputationAward,
   type ReputationAwardResult,
   type ReputationIdentitySignals,
@@ -14,6 +15,7 @@ import {
   type ReputationRulesResponse,
   type ReputationSubjectRead,
   type ReputationTransaction,
+  type ReputationVouch,
 } from '@crowdsource.you/contracts';
 import type { z } from 'zod';
 
@@ -174,6 +176,25 @@ export class Reputation {
       path: `/v1/reputation/subjects/${encodeURIComponent(userId)}/identity-signals`,
       body,
       idempotencyKey: `reputation-signals.${digestOf(userId, JSON.stringify(body))}`,
+      signal: options.signal,
+    });
+  }
+
+  /**
+   * Oxy's identity service only: a signed, staked vouch it verified, or its
+   * withdrawal. Idempotent by `vouchId`.
+   */
+  async reportVouch(
+    vouchId: string,
+    vouch: ReputationVouch,
+    options: ReputationRequestOptions = {},
+  ): Promise<void> {
+    const body = this.input(ReputationVouchSchema, vouch, 'vouch');
+    await this.transport.request<unknown>({
+      method: 'PUT',
+      path: `/v1/reputation/vouches/${encodeURIComponent(vouchId)}`,
+      body,
+      idempotencyKey: `reputation-vouch.${digestOf(vouchId, JSON.stringify(body))}`,
       signal: options.signal,
     });
   }

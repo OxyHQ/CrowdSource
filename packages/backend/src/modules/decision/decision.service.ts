@@ -12,6 +12,7 @@ import { duplicateKeyViolation, withTransaction } from '../../db/transaction';
 import type { TenantContext } from '../../db/tenantScope';
 import { newPublicId } from '../../utils/identifiers';
 import { cases } from '../cases/case.collection';
+import { isIdentitySource } from '../reputation/civic/source';
 import { appendOutboxEvent, OUTBOX_EVENT_TYPES } from '../outbox/outbox.collection';
 import { decisions, type DecisionDocument, type DecisionJurySummary } from './decision.collection';
 
@@ -106,6 +107,7 @@ export type PublishOutcome =
 
 export async function publishDecision(input: PublishDecisionInput): Promise<PublishOutcome> {
   const decisionId = newPublicId('decision');
+  const civic = await isIdentitySource(input.context.applicationId);
 
   try {
     return await withTransaction<PublishOutcome>(async (session) => {
@@ -175,6 +177,14 @@ export async function publishDecision(input: PublishDecisionInput): Promise<Publ
         type: OUTBOX_EVENT_TYPES.caseDecided,
         payload: { caseId: input.caseId, decisionId },
       });
+
+      // A civic case (the identity source's) also moves reputation, as separate work.
+      if (civic) {
+        await appendOutboxEvent(input.context, session, {
+          type: OUTBOX_EVENT_TYPES.civicDecided,
+          payload: { caseId: input.caseId, decisionId },
+        });
+      }
 
       /**
        * §9.8's correction, IN ADDITION to `case.decided` and never instead of it.

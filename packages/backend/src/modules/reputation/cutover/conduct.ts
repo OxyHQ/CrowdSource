@@ -1,25 +1,21 @@
 import type postgres from 'postgres';
 
 import { CONDUCT_POLICY } from '../conduct/policy';
-import { sha256OfText } from './rows';
+import {
+  documentDifferences,
+  insertDocumentRows,
+  parseDocument,
+  type Document,
+  type DocumentTarget,
+  type Json,
+  type Queryable,
+} from './documents';
 
 /**
  * Oxy Trust's identity bindings and consequences, moved in the same snapshot and
- * batch as the ledger.
- *
- * Each Oxy row travels as the JSON PostgreSQL itself renders (`to_jsonb`, in UTC)
- * and is stored VERBATIM beside the mapped columns, so "nothing was lost" is a
- * comparison of two documents, and the mapped columns are checked against the
- * document they came from.
+ * batch as the ledger, as documents (`documents.ts`). The mapped columns are also
+ * checked against the document they came from.
  */
-
-type Queryable = postgres.Sql | postgres.TransactionSql;
-
-/** One source row: its id and the whole row as JSON text. */
-export interface Document {
-  readonly id: string;
-  readonly doc: string;
-}
 
 export interface ConductExport {
   readonly bindings: readonly Document[];
@@ -81,25 +77,12 @@ export async function readSourceConduct(tx: Queryable): Promise<ConductExport> {
   return { bindings, effects, source: { policies, ...counts } };
 }
 
-/** SHA-256 of the documents in id order, as PostgreSQL normalises them. */
-export function digestOfDocuments(documents: readonly Document[]): string {
-  return sha256OfText(
-    [...documents]
-      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-      .map((row) => `${row.id}\t${row.doc}\n`)
-      .join(''),
-  );
-}
-
-type Json = Record<string, unknown>;
-const parse = (doc: string): Json => JSON.parse(doc) as Json;
-
 export interface EffectDocument {
   readonly effect: Json;
   readonly strike: Json | null;
 }
 export const effectDocument = (row: Document): EffectDocument =>
-  parse(row.doc) as unknown as EffectDocument;
+  parseDocument(row) as unknown as EffectDocument;
 
 function samePolicy(stored: SourcePolicy): boolean {
   const rules = CONDUCT_POLICY.severityRisk.every((mine) =>
@@ -188,11 +171,9 @@ export function inspectConduct(
   };
 }
 
-const CHUNK = 500;
-
 /** The mapped target row for one source binding. */
 function bindingRow(row: Document, batch: string, applications: ReadonlyMap<string, string>) {
-  const source = parse(row.doc);
+  const source = parseDocument(row);
   return {
     id: row.id,
     application_id: applications.get(String(source.application_id)) ?? null,
@@ -245,13 +226,9 @@ function effectRow(row: Document, batch: string, applications: ReadonlyMap<strin
   };
 }
 
-const targetDocuments = {
-  bindings: (db: Queryable, ids: readonly string[]) => db<Document[]>`
-    select id, legacy::text as doc from reputation_identity_bindings
-    where id = any(${ids as string[]}) and legacy is not null`,
-  effects: (db: Queryable, ids: readonly string[]) => db<Document[]>`
-    select id, legacy::text as doc from reputation_conduct_effects
-    where id = any(${ids as string[]}) and legacy is not null`,
+const TARGETS: Record<'bindings' | 'effects', DocumentTarget> = {
+  bindings: { table: 'reputation_identity_bindings', idColumn: 'id', docColumn: 'legacy' },
+  effects: { table: 'reputation_conduct_effects', idColumn: 'id', docColumn: 'legacy' },
 };
 
 /** Ids whose stored document is missing or differs from the export's. */
@@ -259,26 +236,12 @@ export async function conductDifferences(
   db: Queryable,
   exported: ConductExport,
 ): Promise<{ missing: string[]; divergent: string[] }> {
-  const missing: string[] = [];
-  const divergent: string[] = [];
-  for (const kind of ['bindings', 'effects'] as const) {
-    const documents = exported[kind];
-    if (documents.length === 0) continue;
-    const stored = new Map(
-      (
-        await targetDocuments[kind](
-          db,
-          documents.map((row) => row.id),
-        )
-      ).map((row) => [row.id, row.doc]),
-    );
-    for (const row of documents) {
-      const found = stored.get(row.id);
-      if (found === undefined) missing.push(row.id);
-      else if (found !== row.doc) divergent.push(row.id);
-    }
-  }
-  return { missing, divergent };
+  const bindings = await documentDifferences(db, TARGETS.bindings, exported.bindings);
+  const effects = await documentDifferences(db, TARGETS.effects, exported.effects);
+  return {
+    missing: [...bindings.missing, ...effects.missing],
+    divergent: [...bindings.divergent, ...effects.divergent],
+  };
 }
 
 /**
@@ -312,27 +275,18 @@ export async function importConduct(
   batch: string,
   applications: ReadonlyMap<string, string>,
 ): Promise<{ bindings: number; effects: number }> {
-  const inserted = { bindings: 0, effects: 0 };
-  const plan = [
-    ['bindings', 'reputation_identity_bindings', bindingRow],
-    ['effects', 'reputation_conduct_effects', effectRow],
-  ] as const;
-  for (const [kind, table, mapped] of plan) {
-    for (let from = 0; from < exported[kind].length; from += CHUNK) {
-      const rows = exported[kind]
-        .slice(from, from + CHUNK)
-        .map((row) => mapped(row, batch, applications));
-      const columns = Object.keys(rows[0] as object).join(', ');
-      // As one JSON document, so timestamps keep their microseconds.
-      const written = await tx`
-        insert into ${tx(table)} (${tx.unsafe(columns)})
-        select ${tx.unsafe(columns)}
-        from jsonb_populate_recordset(null::${tx(table)}, ${tx.json(rows as never)})
-        on conflict (id) do nothing returning id`;
-      inserted[kind] += written.length;
-    }
-  }
-  return inserted;
+  return {
+    bindings: await insertDocumentRows(
+      tx,
+      TARGETS.bindings,
+      exported.bindings.map((row) => bindingRow(row, batch, applications)),
+    ),
+    effects: await insertDocumentRows(
+      tx,
+      TARGETS.effects,
+      exported.effects.map((row) => effectRow(row, batch, applications)),
+    ),
+  };
 }
 
 export async function rollbackConduct(
