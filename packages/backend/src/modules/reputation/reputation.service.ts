@@ -72,7 +72,7 @@ import {
 } from './catalog';
 import { priceAward, type PricingContext } from './formula';
 import { eligiblePeople, requireRegionEligible } from './region';
-import { DAY_MS, judgeAward, lockKeysFor, type StopKind } from './ledgerRules';
+import { DAY_MS, findCounterparts, judgeAward, lockKeysFor, type StopKind } from './ledgerRules';
 import { deriveBalance } from './balance';
 import {
   ANOMALY_APPLICATION_ROWS_PER_HOUR,
@@ -297,7 +297,8 @@ export async function awardReputation(
       }
     }
 
-    const locks = lockKeysFor(rule, award, organizationId, weighted);
+    const counterparts = await findCounterparts(tx, rule, award);
+    const locks = lockKeysFor(rule, award, counterparts, organizationId, weighted);
     // One incident, one consequence, whatever rule names it; and the repetition count
     // reads this person's strikes, so their deductions queue.
     if (decision) locks.push(`conduct:${award.userId}`);
@@ -308,7 +309,7 @@ export async function awardReputation(
       if (earned) return { transaction: earned, created: false };
     }
 
-    const verdict = await judgeAward(tx, rule, award, now);
+    const verdict = await judgeAward(tx, rule, award, counterparts, now);
     const priced = verdict.stop
       ? { points: 0, sourceWeight: 1, sourceWeightVersion: 0, dailyDecay: 1, perSourceDecay: 1 }
       : priceAward(

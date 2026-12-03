@@ -348,6 +348,70 @@ describe('authenticating with an Oxy service token', () => {
     expect(identityCalls).toBe(1);
   });
 
+  it('asks again after a failed lookup, waiting longer each time', async () => {
+    vi.useFakeTimers();
+    try {
+      let identityCalls = 0;
+      const fetchImpl = (async () => {
+        identityCalls += 1;
+        return identityCalls < 3
+          ? new Response('{}', { status: 503 })
+          : identityResponse('app_resolved');
+      }) as unknown as typeof fetch;
+      const crowdsource = new CrowdSource({
+        oxyToken: () => 'header.payload.signature',
+        fetch: fetchImpl,
+        maxAttempts: 1,
+      });
+      const ask = async (): Promise<string> => await crowdsource.applicationId;
+
+      await expect(ask()).rejects.toThrow();
+      // Within the wait the failure is answered again, without a request.
+      vi.advanceTimersByTime(999);
+      await expect(ask()).rejects.toThrow();
+      expect(identityCalls).toBe(1);
+
+      vi.advanceTimersByTime(1);
+      await expect(ask()).rejects.toThrow();
+      expect(identityCalls).toBe(2);
+
+      vi.advanceTimersByTime(1_999);
+      await expect(ask()).rejects.toThrow();
+      expect(identityCalls).toBe(2);
+
+      vi.advanceTimersByTime(1);
+      await expect(ask()).resolves.toBe('app_resolved');
+      vi.advanceTimersByTime(60_000);
+      await expect(ask()).resolves.toBe('app_resolved');
+      expect(identityCalls).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never waits more than 30s between lookups', async () => {
+    vi.useFakeTimers();
+    try {
+      let identityCalls = 0;
+      const crowdsource = new CrowdSource({
+        oxyToken: () => 'header.payload.signature',
+        fetch: (async () => {
+          identityCalls += 1;
+          return new Response('{}', { status: 503 });
+        }) as unknown as typeof fetch,
+        maxAttempts: 1,
+      });
+      const ask = async (): Promise<string> => await crowdsource.applicationId;
+      for (let failure = 0; failure < 8; failure += 1) {
+        await expect(ask()).rejects.toThrow();
+        vi.advanceTimersByTime(30_000);
+      }
+      expect(identityCalls).toBe(8);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('prefers the token when a deployment still holds a key, so removing it is cleanup', () => {
     const crowdsource = new CrowdSource({
       serviceKey: 'app_1:cred_1:secret',

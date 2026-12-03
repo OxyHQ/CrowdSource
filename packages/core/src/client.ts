@@ -93,7 +93,8 @@ export class CrowdSource {
    *
    * Read off the credential when there is one. With an Oxy token there is
    * nothing to read it off — the mapping lives in CrowdSource — so it resolves
-   * on first use from `GET /v1/applications/me` and is remembered.
+   * on first use from `GET /v1/applications/me` and is remembered. A lookup that
+   * fails is asked again, after a short wait.
    */
   readonly applicationId: string | Promise<string>;
 
@@ -177,14 +178,23 @@ export class CrowdSource {
   }
 }
 
+/** How long a failed identity lookup is answered with its failure; doubles per failure. */
+const IDENTITY_RETRY_BASE_DELAY_MS = 1_000;
+const IDENTITY_RETRY_DELAY_CEILING_MS = 30_000;
+
 /**
- * Asks CrowdSource which application this client is, once.
+ * Asks CrowdSource which application this client is, until it answers.
  *
  * Only the Oxy-token path needs this: a service key carries the id inside it.
- * The promise is created at construction and awaited wherever the id is used,
- * so the lookup happens at most once per client and never blocks a caller that
- * does not need it (community notes never do; a report does, because its
- * envelope names the application and the server refuses one that disagrees).
+ * The id is awaited wherever it is used, so a successful lookup happens once per
+ * client and never blocks a caller that does not need it (community notes never
+ * do; a report does, because its envelope names the application and the server
+ * refuses one that disagrees).
+ *
+ * Only the answer is remembered. A failure is served to whoever asks during a
+ * short, growing wait, so a burst of reports does not become a burst of lookups,
+ * and the next one after it asks again: an outage at the first report must not
+ * outlive the outage.
  *
  * A failure is not swallowed into a placeholder id. An envelope carrying the
  * wrong application is refused by the server anyway, and a client that invented
@@ -192,12 +202,24 @@ export class CrowdSource {
  * every report.
  */
 function lazyApplicationId(transport: Transport): Promise<string> {
-  let pending: Promise<string> | null = null;
-  const resolve = () => (pending ??= askApplicationId(transport));
+  let lookup: Promise<string> | null = null;
+  let failures = 0;
+  let retryAt = Number.POSITIVE_INFINITY;
+  const resolve = (): Promise<string> => {
+    if (lookup === null || Date.now() >= retryAt) {
+      retryAt = Number.POSITIVE_INFINITY;
+      lookup = askApplicationId(transport);
+      lookup.catch(() => {
+        const wait = IDENTITY_RETRY_BASE_DELAY_MS * 2 ** failures;
+        failures += 1;
+        retryAt = Date.now() + Math.min(wait, IDENTITY_RETRY_DELAY_CEILING_MS);
+      });
+    }
+    return lookup;
+  };
   // A thenable rather than a promise: nothing is requested until somebody
   // awaits it, so a client that only reads community notes — which never name
-  // an application — makes no identity call at all. Awaiting it twice still
-  // makes one.
+  // an application — makes no identity call at all.
   return {
     // biome-ignore lint/suspicious/noThenProperty: a lazy thenable is the point, see above
     then: (onFulfilled, onRejected) => resolve().then(onFulfilled, onRejected),

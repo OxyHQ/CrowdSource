@@ -592,8 +592,9 @@ export const reputationTenantTerms = pgTable('reputation_tenant_terms', {
 /**
  * Two accounts that belong to the same person, as Oxy's identity service reports
  * it. Stored both ways round. The hook linked-account detection plugs into: today it
- * is read where independence matters (a linked actor is a self-claim; a linked
- * attendee is not independent).
+ * is read through `modules/reputation/person.ts`, where independence matters (a
+ * linked actor is a self-claim, a linked attendee is not independent, and the pair
+ * cap counts the person).
  */
 export const reputationAccountLinks = pgTable(
   'reputation_account_links',

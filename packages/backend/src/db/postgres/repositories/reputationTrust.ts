@@ -224,23 +224,16 @@ export async function replaceAccountLinks(
   );
 }
 
-/** Which of `others` are linked to `userId`. */
-export async function linkedAmong(
+/** The accounts reported as linked to any of `userIds`. */
+export async function findLinkedUserIds(
   db: PgHandle,
-  userId: string,
-  others: readonly string[],
-): Promise<Set<string>> {
-  if (others.length === 0) return new Set();
+  userIds: readonly string[],
+): Promise<string[]> {
   const rows = await db
-    .select({ linkedUserId: reputationAccountLinks.linkedUserId })
+    .selectDistinct({ linkedUserId: reputationAccountLinks.linkedUserId })
     .from(reputationAccountLinks)
-    .where(
-      and(
-        eq(reputationAccountLinks.userId, userId),
-        inArray(reputationAccountLinks.linkedUserId, [...others]),
-      ),
-    );
-  return new Set(rows.map((row) => row.linkedUserId));
+    .where(inArray(reputationAccountLinks.userId, [...userIds]));
+  return rows.map((row) => row.linkedUserId);
 }
 
 /** Set the two identity bits on a person; an omitted one is left as it is. */

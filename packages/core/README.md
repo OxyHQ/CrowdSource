@@ -216,7 +216,8 @@ The central finite legacy workload bridge is temporary; CrowdSource does not
 infer own authority from branding or legacy token tiers.
 
 `applicationId` resolves through `GET /v1/applications/me`; callers cannot choose
-the tenant. `CROWDSOURCE_SERVICE_KEY` remains the external integration path.
+the tenant. Only the answer is kept: a failed lookup is repeated by the next call
+after a wait that doubles from 1s to 30s. `CROWDSOURCE_SERVICE_KEY` remains the external integration path.
 `OXY_SERVICE_API_KEY` and `OXY_SERVICE_API_SECRET` do not configure own access.
 
 ## The service key

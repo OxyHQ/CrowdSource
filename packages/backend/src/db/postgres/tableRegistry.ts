@@ -313,7 +313,7 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
     why: 'Which accounts belong to one PERSON, reported by Oxy’s identity service; a person belongs to no application.',
     readers: [
       'src/db/postgres/repositories/reputation.ts#eraseReputationSubject',
-      'src/db/postgres/repositories/reputationTrust.ts#linkedAmong',
+      'src/db/postgres/repositories/reputationTrust.ts#findLinkedUserIds',
       'src/db/postgres/repositories/reputationTrust.ts#replaceAccountLinks',
     ],
   },

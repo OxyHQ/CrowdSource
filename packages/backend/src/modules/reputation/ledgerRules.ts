@@ -12,10 +12,10 @@ import {
   sumDeductions,
   verifiedAmong,
 } from '../../db/postgres/repositories/reputation';
-import { linkedAmong } from '../../db/postgres/repositories/reputationTrust';
 import type { PgTransactionHandle } from '../../db/postgres/withTenant';
 import type { CatalogRule } from './catalog/catalogSchema';
 import { pairPeriod, pairWindowStart } from './catalog/pairWindow';
+import { accountsOfPerson } from './person';
 import { fromCenti, toCenti } from './points';
 
 /**
@@ -98,6 +98,28 @@ async function deductionVerdict(
   return room === 0 ? stop('deduction_cap') : { stop: null, deductionRoom: room };
 }
 
+/** The two sides of a positive award that names an actor, each as a whole person. */
+export interface Counterparts {
+  readonly actorId: string;
+  readonly actorAccounts: readonly string[];
+  readonly subjectAccounts: readonly string[];
+}
+
+/** `null` where nothing asks: no actor, or a deduction, which no pair bounds. */
+export async function findCounterparts(
+  tx: PgTransactionHandle,
+  rule: CatalogRule,
+  award: ReputationAward,
+): Promise<Counterparts | null> {
+  const { actorId } = award;
+  if (actorId === undefined || rule.points < 0) return null;
+  return {
+    actorId,
+    actorAccounts: await accountsOfPerson(tx, actorId),
+    subjectAccounts: await accountsOfPerson(tx, award.userId),
+  };
+}
+
 /** Whether an organized event had enough verified attendees independent of the organizer. */
 async function enoughIndependentAttendees(
   tx: PgTransactionHandle,
@@ -120,14 +142,15 @@ async function enoughIndependentAttendees(
     requirement.attendanceRuleId,
   );
   // An organizer's own other accounts are not independent of them either.
-  const linked = await linkedAmong(tx, award.userId, verified);
-  return verified.filter((id) => !dependents.has(id) && !linked.has(id)).length >= requirement.min;
+  const own = new Set(await accountsOfPerson(tx, award.userId));
+  return verified.filter((id) => !dependents.has(id) && !own.has(id)).length >= requirement.min;
 }
 
 export async function judgeAward(
   tx: PgTransactionHandle,
   rule: CatalogRule,
   award: ReputationAward,
+  counterparts: Counterparts | null,
   now: Date,
 ): Promise<Verdict> {
   // A deduction is bounded by the jury, the per-rule cap and the 50-point cap, and
@@ -136,12 +159,7 @@ export async function judgeAward(
 
   // A person cannot vouch for, endorse or attest themselves into points.
   // Neither can another account of theirs.
-  if (award.actorId !== undefined) {
-    const own =
-      award.actorId === award.userId ||
-      (await linkedAmong(tx, award.userId, [award.actorId])).size > 0;
-    if (own) return stop('self_claim');
-  }
+  if (counterparts?.subjectAccounts.includes(counterparts.actorId)) return stop('self_claim');
   if (
     rule.evidence &&
     !rule.evidence.counterpartyAloneCounts &&
@@ -172,10 +190,11 @@ export async function judgeAward(
   ) {
     return stop('oncePerTarget');
   }
-  if (award.actorId !== undefined) {
+  if (counterparts) {
+    const { actorId, actorAccounts, subjectAccounts } = counterparts;
     if (
       limits.perActorPerDay !== undefined &&
-      (await countPaying(tx, { ruleId: rule.ruleId, actorId: award.actorId, since: dayAgo })) >=
+      (await countPaying(tx, { ruleId: rule.ruleId, actorId, since: dayAgo })) >=
         limits.perActorPerDay
     ) {
       return stop('perActorPerDay');
@@ -184,7 +203,7 @@ export async function judgeAward(
       limits.oncePerActorPerPerson &&
       (await countPaying(tx, {
         ruleId: rule.ruleId,
-        actorId: award.actorId,
+        actorId,
         userId: award.userId,
       })) > 0
     ) {
@@ -192,14 +211,14 @@ export async function judgeAward(
     }
     if (rule.pair) {
       const since = pairWindowStart(rule.pair, now);
-      if ((await countPairPaying(tx, rule.ruleId, award.userId, award.actorId, since)) > 0) {
+      if ((await countPairPaying(tx, rule.ruleId, subjectAccounts, actorAccounts, since)) > 0) {
         const reason = `These two people have already been counted for this action in the last ${pairPeriod(rule.pair)}.`;
         return { stop: { kind: 'pair', reason }, deductionRoom: null };
       }
     }
     if (rule.actor) {
-      const tier = (await findBalance(tx, award.actorId))?.trustTier ?? 'new';
-      const seen = await firstSeenAt(tx, award.actorId);
+      const tier = (await findBalance(tx, actorId))?.trustTier ?? 'new';
+      const seen = await firstSeenAt(tx, actorId);
       const tenured =
         seen !== null && now.getTime() - seen.getTime() >= rule.actor.minTenureDays * DAY_MS;
       if ((rule.actor.excludeTiers as readonly string[]).includes(tier) || !tenured) {
@@ -218,6 +237,7 @@ export async function judgeAward(
 export function lockKeysFor(
   rule: CatalogRule,
   award: ReputationAward,
+  counterparts: Counterparts | null,
   sourceGroupId: string,
   weighted: boolean,
 ): string[] {
@@ -237,8 +257,13 @@ export function lockKeysFor(
       keys.push(`actor:${award.actorId}:${rule.ruleId}`);
       keys.push(`pair:${award.actorId}:${award.userId}:${rule.ruleId}`);
     }
-    if (rule.pair)
-      keys.push(`pair:${[award.actorId, award.userId].sort().join(':')}:${rule.ruleId}`);
+  }
+  // The pair is two PEOPLE: awards through any of their accounts queue on one key.
+  if (rule.pair && counterparts) {
+    const people = [counterparts.actorAccounts, counterparts.subjectAccounts]
+      .map((accounts) => [...accounts].sort()[0])
+      .sort();
+    keys.push(`pair:${people.join(':')}:${rule.ruleId}`);
   }
   // The decays read what this person already got, so concurrent awards must queue.
   if (weighted) {
