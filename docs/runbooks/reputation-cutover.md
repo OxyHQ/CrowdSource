@@ -104,7 +104,8 @@ a separate change, after the move is verified in production and every consumer h
 The import writes about people, so the [region gate](../reputation/activation.md#the-region-gate)
 applies to it. While the EU/EEA is closed, it **refuses the whole export** if anybody it
 names has not been reported as living outside the EEA; a dry run prints how many
-(`notRegionEligible`). Rows are never left out, because the move must reconcile by count and
+(`notRegionEligible`), and the [production workflow](./reputation-cutover-production.md) ends
+`refused` there. Rows are never left out, because the move must reconcile by count and
 SHA-256. So an export with people inside the EEA moves only after the EU/EEA is enabled.
 
 ## Turning it on

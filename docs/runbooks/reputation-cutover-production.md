@@ -45,7 +45,8 @@ CloudWatch, log group `/oxy/ecs`, stream
 `crowdsource-reputation-cutover/crowdsource/<task id>`. A refusal names the stream.
 
 A run ends `ok`, `refused` (exit 2: something blocks, an application is unbound, the
-source ledger is empty, or the reconcile does not match; an import that committed and
+[region gate](./reputation-cutover.md#the-region-gate) holds somebody, the source ledger is
+empty, or the reconcile does not match; an import that committed and
 then failed to reconcile is undone with `rollback`) or `failed` (exit 1: the summary
 gives the stage and, if there is one, the database or network error code).
 
@@ -78,5 +79,7 @@ gives the stage and, if there is one, the database or network error code).
 4. Verify in production. Turning the ledger on is
    [its own act](./reputation-cutover.md#turning-it-on).
 
-If a rule on who may be processed refuses the import, the run ends `failed` at stage
-`import` with nothing written, and the reason is in the task log.
+While the EU/EEA is closed and the export names anybody not known to live outside it, both
+`rehearse` and `import` end `refused` after the dry run, with nothing written; the summary's
+`notRegionEligible` says how many people
+([region gate](./reputation-cutover.md#the-region-gate)).
