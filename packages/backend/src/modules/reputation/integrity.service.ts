@@ -19,7 +19,7 @@ import { ApiError } from '../../http/apiError';
 import { newPublicId } from '../../utils/identifiers';
 import { revokeCredential, listApplicationCredentials } from '../tenancy/provisioning.service';
 import { applications, organizations } from '../tenancy/tenancy.collections';
-import { NEXT_CATALOG } from './catalog';
+import { FIRST_GENERIC_CATALOG_VERSION, NEXT_CATALOG } from './catalog';
 import { detectRings } from './reciprocity';
 import { reverseWithin } from './reputation.service';
 import { computeSourceWeight, smoothSourceWeight } from './sourceWeight';
@@ -179,7 +179,7 @@ export async function sweepReciprocity(
   const generic = NEXT_CATALOG.generic;
   if (!generic) throw new Error('The collusion sweep belongs to the generic catalog.');
   const since = new Date(now.getTime() - generic.reciprocity.windowDays * DAY_MS);
-  const edges = await actorEdgesSince(getPostgresDatabase(), since, NEXT_CATALOG.version);
+  const edges = await actorEdgesSince(getPostgresDatabase(), since, FIRST_GENERIC_CATALOG_VERSION);
   const rings = detectRings(edges, generic.reciprocity);
   let gainsReversed = 0;
   for (const ring of rings) {

@@ -109,13 +109,13 @@ describe('the settings switch', () => {
     try {
       await clearSettings();
       expect((await post()).status).toBe(503);
-      expect((await read(tenant.token, person(), 'housing')).status).toBe(503);
+      expect((await read(tenant.token, person(), 'marketplace_trust')).status).toBe(503);
       expect((await mine(person())).status).toBe(503);
 
       // The ledger on and scoring off: writes reach their own checks, reads stay dark.
       await applySettings({ active: false });
       expect((await post()).status).toBe(403);
-      expect((await read(tenant.token, person(), 'housing')).status).toBe(503);
+      expect((await read(tenant.token, person(), 'marketplace_trust')).status).toBe(503);
       expect((await mine(person())).status).toBe(503);
 
       // The guard is first: nobody learns the state without a credential.
@@ -234,14 +234,14 @@ describe('reading a person’s reputation as a third party', () => {
     },
   );
 
-  it('needs a declared purpose and the person’s consent for it, and allows housing', async () => {
-    const tenant = await provisionWithTerms(['crowdsource:reputation:read'], ['housing']);
+  it('needs a declared purpose and the person’s consent for it, and allows what was declared', async () => {
+    const tenant = await provisionWithTerms(['crowdsource:reputation:read'], ['marketplace_trust']);
     const userId = person();
     const reason = async (purpose?: string) =>
       (await read(tenant.token, userId, purpose)).body.error?.details.reason;
     expect(await reason()).toBe('purpose_required');
-    expect(await reason('marketplace_trust')).toBe('purpose_not_declared');
-    expect(await reason('housing')).toBe('consent_required');
+    expect(await reason('community_moderation')).toBe('purpose_not_declared');
+    expect(await reason('marketplace_trust')).toBe('consent_required');
 
     const consent = (purposes: string[]) =>
       request(app)
@@ -249,11 +249,11 @@ describe('reading a person’s reputation as a third party', () => {
         .set('x-test-oxy-user', userId)
         .send({ purposes });
     // A person cannot be asked to consent to what the application never declared.
-    expect((await consent(['marketplace_trust'])).status).toBe(400);
+    expect((await consent(['community_moderation'])).status).toBe(400);
     expect((await consent(['credit'])).status).toBe(400);
-    expect((await consent(['housing'])).status).toBe(204);
+    expect((await consent(['marketplace_trust'])).status).toBe(204);
 
-    const allowed = await read(tenant.token, userId, 'housing');
+    const allowed = await read(tenant.token, userId, 'marketplace_trust');
     expect(allowed.status).toBe(200);
     expect(allowed.body).toEqual({ userId, total: 0, trustTier: 'new', reviewableByJury: true });
 
@@ -266,7 +266,7 @@ describe('reading a person’s reputation as a third party', () => {
       .delete(`/v1/me/reputation/consents/${tenant.applicationId}`)
       .set('x-test-oxy-user', userId);
     expect(withdrawn.status).toBe(204);
-    expect(await reason('housing')).toBe('consent_required');
+    expect(await reason('marketplace_trust')).toBe('consent_required');
   });
 
   it('does not let consent given to one application open another', async () => {
@@ -276,17 +276,58 @@ describe('reading a person’s reputation as a third party', () => {
     await request(app)
       .put(`/v1/me/reputation/consents/${first.applicationId}`)
       .set('x-test-oxy-user', userId)
-      .send({ purposes: ['housing'] });
-    expect((await read(other.token, userId, 'housing')).status).toBe(403);
-    expect((await read(first.token, userId, 'housing')).status).toBe(200);
+      .send({ purposes: ['marketplace_trust'] });
+    expect((await read(other.token, userId, 'marketplace_trust')).status).toBe(403);
+    expect((await read(first.token, userId, 'marketplace_trust')).status).toBe(200);
   });
 
   it('needs the read scope, and there is no anonymous read', async () => {
     const tenant = await provisionTenant(['crowdsource:reports:read']);
-    expect((await read(tenant.token, person(), 'housing')).status).toBe(403);
+    expect((await read(tenant.token, person(), 'marketplace_trust')).status).toBe(403);
     expect((await request(app).get(`/v1/reputation/subjects/${person()}/balance`)).status).toBe(
       401,
     );
+  });
+});
+
+describe('access to housing is never a third party’s purpose', () => {
+  const consent = (userId: string, applicationId: string, purposes: string[]) =>
+    request(app)
+      .put(`/v1/me/reputation/consents/${applicationId}`)
+      .set('x-test-oxy-user', userId)
+      .send({ purposes });
+
+  it('refuses a read naming it, even over terms and consent that already carry it', async () => {
+    const tenant = await provisionWithTerms(['crowdsource:reputation:read']);
+    const userId = person();
+    // Written straight to the tables: what a row stored before the prohibition would hold.
+    await getPostgresDatabase().execute(
+      sql`update reputation_tenant_terms set purposes = array['housing', 'marketplace_trust'] where application_id = ${tenant.applicationId}`,
+    );
+    await getPostgresDatabase().execute(
+      sql`insert into reputation_consents (user_id, application_id, purposes, granted_at) values (${userId}, ${tenant.applicationId}, array['housing', 'marketplace_trust'], now())`,
+    );
+
+    const response = await read(tenant.token, userId, 'housing');
+    expect(response.status).toBe(403);
+    expect(response.body.error.details.reason).toBe('purpose_prohibited');
+    expect(response.body).not.toHaveProperty('total');
+    // The same rows still open the purpose a third party may have.
+    expect((await read(tenant.token, userId, 'marketplace_trust')).status).toBe(200);
+  });
+
+  it('refuses a consent for it, alone or beside another purpose', async () => {
+    const tenant = await provisionWithTerms(['crowdsource:reputation:read']);
+    const userId = person();
+    for (const purposes of [['housing'], ['marketplace_trust', 'housing']]) {
+      const response = await consent(userId, tenant.applicationId, purposes);
+      expect(response.status).toBe(400);
+      expect(response.body.error.details.reason).toBe('purpose_prohibited');
+    }
+    const listed = await request(app)
+      .get('/v1/me/reputation/consents')
+      .set('x-test-oxy-user', userId);
+    expect(listed.body.items).toHaveLength(0);
   });
 });
 
@@ -443,6 +484,13 @@ describe('a first-party service over HTTP', () => {
     const prohibited = await read(token, person(), 'credit');
     expect(prohibited.status).toBe(403);
     expect((await read(token, person(), 'nonsense')).status).toBe(400);
+  });
+
+  it('reads for housing, which is open to Oxy’s own services and carries the jury review', async () => {
+    const userId = person();
+    const response = await read(await service(), userId, 'housing');
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ userId, total: 0, trustTier: 'new', reviewableByJury: true });
   });
 
   it('answers a person id it cannot be with a 404', async () => {

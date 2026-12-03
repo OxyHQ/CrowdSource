@@ -6,11 +6,13 @@ import { withTransaction } from '../../db/transaction';
 import { ApiError } from '../../http/apiError';
 import { newPublicId } from '../../utils/identifiers';
 import { applications } from '../tenancy/tenancy.collections';
+import { refuseThirdPartyPurposes } from './access';
 
 /**
  * Record the signed API terms and DPA of a third-party application, with the
  * purposes it declared. Only an Oxy administrator does this; it is what makes a
- * reputation credential issuable.
+ * reputation credential issuable. Terms exist for third parties alone, so a purpose
+ * reserved to Oxy's own services (`housing`) cannot be declared in them.
  */
 export async function recordTenantTerms(
   applicationId: string,
@@ -21,6 +23,7 @@ export async function recordTenantTerms(
   if (!(await applications.findOne({ applicationId }))) {
     throw new ApiError('not_found', 'No such application.');
   }
+  refuseThirdPartyPurposes(terms.purposes, 'invalid_request');
   await withTransaction(async (tx) => {
     await upsertTenantTerms(tx, {
       applicationId,

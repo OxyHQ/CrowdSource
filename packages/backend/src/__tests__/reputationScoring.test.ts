@@ -10,6 +10,7 @@ import {
   findRule,
   loadCatalog,
   NEXT_CATALOG,
+  RETIRED_CATALOG_V5,
   validateCatalog,
   type CatalogFile,
   type CatalogRule,
@@ -17,6 +18,7 @@ import {
 import { SourceWeightSchema } from '../modules/reputation/catalog/catalogSchema';
 import { catalogJson, catalogMarkdown } from '../modules/reputation/catalog/exportCatalog';
 import { legalProblems } from '../modules/reputation/catalog/legalValidator';
+import { pairWindowStart } from '../modules/reputation/catalog/pairWindow';
 import { priceAward } from '../modules/reputation/formula';
 import { scoringVisibleFor, settingsProblem } from '../modules/reputation/gates';
 import { detectRings, type Edge } from '../modules/reputation/reciprocity';
@@ -29,7 +31,7 @@ import { computeSourceWeight, smoothSourceWeight } from '../modules/reputation/s
  */
 
 const generic = NEXT_CATALOG.generic;
-if (!generic) throw new Error('v5 is the generic catalog.');
+if (!generic) throw new Error('v6 is the generic catalog.');
 const weights = generic.sourceWeight;
 const rule = (ruleId: string): CatalogRule => findRule(NEXT_CATALOG, ruleId) as CatalogRule;
 const context = { sourceWeight: 1, priorToday: 0, positiveFromSource: 0 };
@@ -166,9 +168,10 @@ describe('the catalogs and the legal rules', () => {
     rules: [{ ...rule('agreement_fulfilled'), ...over }],
   });
 
-  it('accepts v4 and v5 as they are', () => {
+  it('accepts v4, v6 and the retired v5 as they are', () => {
     expect(validateCatalog(BASELINE_CATALOG)).toEqual([]);
     expect(validateCatalog(NEXT_CATALOG)).toEqual([]);
+    expect(validateCatalog(RETIRED_CATALOG_V5)).toEqual([]);
     expect(NEXT_CATALOG.legalReview).toEqual({
       reviewed: true,
       reviewedBy: 'Legal',
@@ -240,18 +243,59 @@ describe('the catalogs and the legal rules', () => {
     expect(effectiveDateProblem(new Date('2027-01-02T00:00:00.000Z'))).toBeNull();
     const from = new Date('2027-01-02T00:00:00.000Z');
     expect(catalogAt(new Date('2027-01-01T00:00:00.000Z'), from).version).toBe(4);
-    expect(catalogAt(from, from).version).toBe(5);
+    expect(catalogAt(from, from).version).toBe(6);
     expect(catalogAt(new Date('2030-01-01T00:00:00.000Z'), null).version).toBe(4);
+  });
+
+  const PAIRED = [
+    'agreement_formalized',
+    'agreement_fulfilled',
+    'agreement_fulfilled_clean',
+    'interaction_attested',
+  ];
+
+  it('counts a pair once per rolling 12 months on agreements and counterpart attestations', () => {
+    const paired = NEXT_CATALOG.rules.filter((r) => r.pair);
+    expect(paired.map((r) => r.ruleId).sort()).toEqual(PAIRED);
+    for (const r of paired) expect(r.pair, r.ruleId).toEqual({ windowMonths: 12 });
+  });
+
+  it('refuses any other pair period in a catalog still in use', () => {
+    for (const pair of [{ windowDays: 90 }, { windowDays: 365 }, { windowMonths: 3 }]) {
+      expect(legalProblems(synthetic({ pair })).join()).toContain('rolling 12 months');
+    }
+    expect(legalProblems(synthetic({ pair: { windowMonths: 12 } }))).toEqual([]);
+  });
+
+  it('changes nothing from v5 but the pair period', () => {
+    const rulesWithoutPair = (catalog: CatalogFile) =>
+      catalog.rules.map(({ pair: _pair, ...rest }) => rest);
+    expect(rulesWithoutPair(NEXT_CATALOG)).toEqual(rulesWithoutPair(RETIRED_CATALOG_V5));
+    expect(NEXT_CATALOG.generic).toEqual(RETIRED_CATALOG_V5.generic);
+    expect(NEXT_CATALOG.announcedAt).toBe(RETIRED_CATALOG_V5.announcedAt as string);
+  });
+
+  it.each([
+    ['2027-03-01T12:00:00.000Z', '2026-03-01T12:00:00.000Z'],
+    // A span holding a leap day is still 12 months, not 365 days.
+    ['2028-03-01T00:00:00.000Z', '2027-03-01T00:00:00.000Z'],
+    // A day the earlier year lacks is its last day of that month, never the next one.
+    ['2028-02-29T23:00:00.000Z', '2027-02-28T23:00:00.000Z'],
+  ])('starts the rolling 12 months before %s at %s', (now, start) => {
+    expect(pairWindowStart({ windowMonths: 12 }, new Date(now)).toISOString()).toBe(start);
   });
 
   it('has a committed copy for Legal that is exactly what the code prices from', () => {
     const docs = path.resolve(__dirname, '../../../../docs/reputation');
     // Regenerate with `bun scripts/export-reputation-catalog.ts` in packages/backend.
-    expect(readFileSync(path.join(docs, 'catalog-v5.md'), 'utf8')).toBe(catalogMarkdown());
-    // The JSON is compared as data: the repository's formatter owns its layout.
-    expect(JSON.parse(readFileSync(path.join(docs, 'catalog-v5.json'), 'utf8'))).toEqual(
-      JSON.parse(catalogJson()),
-    );
+    for (const catalog of [NEXT_CATALOG, RETIRED_CATALOG_V5]) {
+      const file = path.join(docs, `catalog-v${catalog.version}`);
+      expect(readFileSync(`${file}.md`, 'utf8')).toBe(catalogMarkdown(catalog));
+      // The JSON is compared as data: the repository's formatter owns its layout.
+      expect(JSON.parse(readFileSync(`${file}.json`, 'utf8'))).toEqual(
+        JSON.parse(catalogJson(catalog)),
+      );
+    }
   });
 });
 
@@ -260,7 +304,7 @@ describe('the activation gates', () => {
     ...SETTINGS_OFF,
     ledgerEnabled: true,
     active: true,
-    catalogReviewedVersion: 5,
+    catalogReviewedVersion: 6,
     legalDocsPublishedVersion: '1.0',
     art27RepresentativeAppointedAt: new Date('2026-12-01'),
     dpiaClosedAt: new Date('2026-12-02'),
@@ -281,12 +325,13 @@ describe('the activation gates', () => {
     expect(settingsProblem({ ...complete, [gate]: missing })).toContain(gate);
   });
 
-  it('refuses to schedule v5 early or before its review is recorded', () => {
+  it('refuses to schedule v6 early or before its review is recorded', () => {
     const early = { ...complete, nextCatalogEffectiveFrom: new Date('2026-12-10T00:00:00.000Z') };
     expect(settingsProblem(early)).toContain('30 days');
     const unreviewed = {
       ...complete,
-      catalogReviewedVersion: 4,
+      // v5's review does not cover the version that replaced it.
+      catalogReviewedVersion: 5,
       nextCatalogEffectiveFrom: new Date('2027-02-01T00:00:00.000Z'),
     };
     expect(settingsProblem(unreviewed)).toContain('legal review');

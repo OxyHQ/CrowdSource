@@ -121,8 +121,9 @@ export class Reputation {
 
   /**
    * One person's summary: `total`, `trustTier` and `reviewableByJury`. A third party
-   * names the `purpose` it declared and needs that person's consent. Any adverse
-   * decision taken on the figure must offer the person a jury review.
+   * names the `purpose` it declared and needs that person's consent; `housing` is
+   * refused to every third party. Any adverse decision taken on the figure must offer
+   * the person a jury review.
    */
   async balanceOf(
     userId: string,

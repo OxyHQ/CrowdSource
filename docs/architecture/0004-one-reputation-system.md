@@ -145,7 +145,9 @@ Named so none of it reads as done.
 
 The generic catalog v5, `sw-v1` source weights, the decays, the red-team rules, the legal
 validator, purpose restrictions, consent, the switches and legal gates and gated key
-issuance are described in [`../reputation/`](../reputation/README.md).
+issuance are described in [`../reputation/`](../reputation/README.md). v6 has since
+superseded v5, before it took effect, to carry the published 12-month pair period, and
+`housing` is now a first-party purpose only.
 
 Two statements above are superseded by it: a decision is now bound to its case **and** to
 the person the case names, and a third party can read with signed terms, a declared purpose

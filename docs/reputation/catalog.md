@@ -9,7 +9,8 @@ has no catalog of its own. A ledger row keeps the version that priced it.
 | Version | State | What it is |
 | --- | --- | --- |
 | 4 | Active | Oxy Trust's rules, moved unchanged. Fixed points; no weighting or decay. |
-| 5 | Announced 2026-12-03, approved by Legal | The generic catalog below. Takes effect only on the date recorded in the [settings](gates.md), at least 30 days after the announcement, and never retroactively (except fraud and collusion reversals). |
+| 5 | Retired | The first generic catalog. Superseded by v6 before it took effect, so it priced nothing in production. Its 90-day pair period contradicted the published legal rules. Archived as [catalog-v5.md](catalog-v5.md). |
+| 6 | Announced 2026-12-03 | The generic catalog below: v5 with the published pair period, a rolling 12 months. Takes effect only on the date recorded in the [settings](gates.md), at least 30 days after the announcement, and never retroactively (except fraud and collusion reversals). Its recorded legal review is that of the published [catalog legal rules](../legal/catalog-legal-rules.md) v1.0, which state that period. |
 
 ## Categories and tiers
 
@@ -24,13 +25,13 @@ Generic actions in five categories: **content**, **community**, **dealings**,
 | very_serious | 50 |
 
 The full list, with caps, pair rules and evidence requirements, is
-[catalog-v5.md](catalog-v5.md). Regenerate it with
+[catalog-v6.md](catalog-v6.md). Regenerate it with
 `bun scripts/export-reputation-catalog.ts` in `packages/backend`; a test fails if the
 committed copy differs.
 
-## v4 to v5
+## v4 to v6
 
-| v4 | v5 |
+| v4 | v6 |
 | --- | --- |
 | `endorsement_received` +2 | `endorsement_received` +1 |
 | `real_life_attested` +25 | `interaction_attested` +10 |

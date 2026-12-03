@@ -318,7 +318,8 @@ an append-only ledger and a balance derived from it. The full description is in
   reported. No route takes points away without a decision.
 - `GET /v1/reputation/subjects/{userId}/balance` returns `total`, `trustTier` and
   `reviewableByJury`. A third party needs a declared `purpose` and the person's consent
-  ([purposes](../reputation/purposes-and-consent.md)). There is no anonymous read.
+  ([purposes](../reputation/purposes-and-consent.md)). `housing` is refused to every third
+  party. There is no anonymous read.
 - `PUT /v1/reputation/vouches/{vouchId}` is Oxy's identity service only
   ([civic](../reputation/civic.md)).
 - `PUT /v1/reputation/subjects/{userId}/identity-signals` is Oxy's identity service only

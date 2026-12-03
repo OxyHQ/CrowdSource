@@ -1,6 +1,6 @@
 {
   "version": 5,
-  "status": "proposed",
+  "status": "retired",
   "formula": "generic",
   "announcedAt": "2026-12-03T00:00:00.000Z",
   "legalReview": {
@@ -9,6 +9,7 @@
     "reviewedOn": "2026-12-03"
   },
   "notes": [
+    "Retired: superseded by v6 before taking effect. It never priced anything in production; its 90-day pair period contradicted the published legal rules.",
     "The generic catalog: generic actions with fixed severity tiers 0.01 / 1 / 10 / 50. An application reports which action happened and shows the evidence; it never sends a points value and has no catalog of its own.",
     "Takes effect only from the date recorded in the reputation settings (nextCatalogEffectiveFrom), at least 30 days after announcement, never retroactive except fraud and collusion reversals. A row keeps the version that priced it.",
     "Never about purchases, payments, subscriptions or Plus, donations, FairCoin holdings, municipal debts or fines, completing a public-service procedure, protected grounds, criminal, police or court data, opinions, health, private life, being reported, losing as a jury minority, exercising a right or not using a product.",
