@@ -38,15 +38,10 @@ function validate(value) {
       },
     },
   };
-  function admits(context, hold = 'false') {
-    return runInNewContext(
-      value.jobs.scope.if,
-      { github: context, vars: { OXY_1519_ROLLOUT_HOLD: hold } },
-      { timeout: 100 },
-    );
+  function admits(context) {
+    return runInNewContext(value.jobs.scope.if, { github: context }, { timeout: 100 });
   }
   assert.equal(admits(github), true);
-  assert.equal(admits(github, 'true'), false);
   // main moved on past the tested commit: admitted here, and the scope job's
   // `require-current-main.sh --decide` step decides whether it still releases.
   assert.equal(
@@ -92,5 +87,5 @@ Object.values(checkout.jobs)
   '${{ github.sha }}';
 assert.throws(() => validate(checkout));
 console.log(
-  `${expectedCheckouts} CI-tested-SHA checkouts; current/moved-on/manual/hold/foreign/failed CI controls, the gate and two mutations PASS`,
+  `${expectedCheckouts} CI-tested-SHA checkouts; current/moved-on/manual/foreign/failed CI controls, the gate and two mutations PASS`,
 );

@@ -96,7 +96,6 @@ echo "Migrations applied: ${table_count} tables owned by crowdsource_migrator."
 docker run -d --name "$server" --network host --read-only --cap-drop ALL \
   --security-opt no-new-privileges=true \
   --env NODE_ENV=production \
-  --env PORT=3000 \
   --env DATABASE_URL="postgres://crowdsource_app:${app_password}@127.0.0.1:${pg_port}/${database}" \
   "$image" >/dev/null
 

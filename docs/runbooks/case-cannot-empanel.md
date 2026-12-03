@@ -109,14 +109,15 @@ is more specialists in that family, never a wider fallback.
 
 ## 5. The sample window
 
-One draw samples up to `SORTITION_CANDIDATE_SAMPLE_SIZE` profiles (default 400)
+One draw samples up to `SORTITION_CANDIDATE_SAMPLE_SIZE` profiles (400, a constant in
+`packages/backend/src/config/index.ts`)
 from a random point on a uniform sampling key, wrapping around zero. The cost is
 bounded by the sample size, not by the population, and it is at most two queries.
 
 `sampledCount` on the draw tells you how many the index actually returned. **If
 `sampledCount` is much smaller than the configured sample size, the eligible
 population itself is smaller than the window** — the filter, not the sample
-size, is what is short. Raising `SORTITION_CANDIDATE_SAMPLE_SIZE` will not help;
+size, is what is short. Raising the sample size will not help;
 it buys a more representative pool per draw when there is a population to be
 representative of.
 
@@ -138,10 +139,8 @@ Then the draw is not being *asked for*. Check, in order:
 **No reviewer can currently sign in**, so the production jury pool cannot grow
 through the intended path.
 
-Verified rather than assumed: `EXPO_PUBLIC_OXY_CLIENT_ID` has no default in
-source (`packages/reviewer/config.ts:38`), and interactive sign-in cannot start
-without one. The production build supplies a client id
-(`.github/workflows/deploy-frontends.yml:85`); whether the Oxy application
+Verified rather than assumed: the client id is a constant in
+`packages/reviewer/config.ts`, so every build carries it. Whether the Oxy application
 behind it has `https://crowdsource.oxy.so` registered as a redirect surface is a
 fact about Oxy's identity layer and not verifiable from this repository. A local
 `bun run dev:reviewer` has no client id at all unless you export one.

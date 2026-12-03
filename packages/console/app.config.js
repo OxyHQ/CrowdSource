@@ -12,14 +12,6 @@ const pkg = require('./package.json');
  * already true.
  */
 module.exports = (_config) => {
-  const APP_ENV = process.env.EXPO_PUBLIC_ENV ?? 'development';
-  const VALID_APP_ENVS = ['development', 'production'];
-  if (!VALID_APP_ENVS.includes(APP_ENV)) {
-    throw new Error(
-      `Invalid EXPO_PUBLIC_ENV "${APP_ENV}". Expected one of: ${VALID_APP_ENVS.join(', ')}`,
-    );
-  }
-
   return {
     expo: {
       name: 'CrowdSource Console',

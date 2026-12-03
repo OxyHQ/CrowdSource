@@ -35,43 +35,58 @@ describe('config', () => {
     expect(config.isProduction).toBe(false);
     expect(config.port).toBe(3000);
     expect(config.logLevel).toBe('info');
+    expect(config.reviewer.minPersonhoodConfidence).toBe(0.5);
+    expect(config.sortition.candidateSampleSize).toBe(400);
   });
 
-  it('reads a supplied port and log level', async () => {
+  it('derives the log level from NODE_ENV', async () => {
+    expect((await loadConfigModule({ NODE_ENV: 'development' })).config.logLevel).toBe('debug');
+    expect((await loadConfigModule({ NODE_ENV: 'production' })).config.logLevel).toBe('info');
+  });
+
+  it('ignores variables that are constants now', async () => {
     const { config } = await loadConfigModule({
       NODE_ENV: 'production',
       PORT: '8080',
       LOG_LEVEL: 'warn',
+      OXY_FILE_RECONCILIATION: 'off',
+      REVIEWER_MIN_PERSONHOOD_CONFIDENCE: '0.9',
+      SORTITION_CANDIDATE_SAMPLE_SIZE: '5',
     });
 
     expect(config.isProduction).toBe(true);
-    expect(config.port).toBe(8080);
-    expect(config.logLevel).toBe('warn');
+    expect(config.port).toBe(3000);
+    expect(config.logLevel).toBe('info');
+    expect(config.oxy.fileReconciliation).toBe('apply');
+    expect(config.reviewer.minPersonhoodConfidence).toBe(0.5);
+    expect(config.sortition.candidateSampleSize).toBe(400);
   });
 
-  it('reconciles Oxy file references by default, and reads the webhook secret when set', async () => {
+  it('points production at Oxy without being told, and leaves other environments unconfigured', async () => {
+    unstubAllEnvs();
+    stubEnv('OXY_API_URL', '');
+    const production = await loadConfigModule({ NODE_ENV: 'production', OXY_API_URL: '' });
+    expect(production.config.oxy.apiUrl).toBe('https://api.oxy.so');
+
+    const test = await loadConfigModule({ NODE_ENV: 'test', OXY_API_URL: '' });
+    expect(test.config.oxy.apiUrl).toBeUndefined();
+
+    const seam = await loadConfigModule({ NODE_ENV: 'test', OXY_API_URL: 'http://127.0.0.1:9' });
+    expect(seam.config.oxy.apiUrl).toBe('http://127.0.0.1:9');
+  });
+
+  it('reconciles Oxy file references, and reads the webhook secret when set', async () => {
     const defaults = await loadConfigModule({ NODE_ENV: 'test' });
     expect(defaults.config.oxy.fileReconciliation).toBe('apply');
     expect(defaults.config.oxy.filesWebhookSecret).toBeUndefined();
 
-    const set = await loadConfigModule({
-      NODE_ENV: 'test',
-      OXY_FILE_RECONCILIATION: 'dry_run',
-      OXY_FILES_WEBHOOK_SECRET: 'whsec_x',
-    });
-    expect(set.config.oxy.fileReconciliation).toBe('dry_run');
+    const set = await loadConfigModule({ NODE_ENV: 'test', OXY_FILES_WEBHOOK_SECRET: 'whsec_x' });
     expect(set.config.oxy.filesWebhookSecret).toBe('whsec_x');
   });
 
-  it('refuses to boot with a reconciliation mode it does not know', async () => {
-    await expect(
-      loadConfigModule({ NODE_ENV: 'test', OXY_FILE_RECONCILIATION: 'sometimes' }),
-    ).rejects.toThrow(/Invalid environment configuration.*OXY_FILE_RECONCILIATION/s);
-  });
-
   it('names the offending field when a value is malformed', async () => {
-    await expect(loadConfigModule({ NODE_ENV: 'test', PORT: 'not-a-port' })).rejects.toThrow(
-      /Invalid environment configuration.*PORT/s,
+    await expect(loadConfigModule({ NODE_ENV: 'staging' })).rejects.toThrow(
+      /Invalid environment configuration.*NODE_ENV/s,
     );
   });
 

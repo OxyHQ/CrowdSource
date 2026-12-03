@@ -43,8 +43,8 @@ import { EVIDENCE_ENTITY_TYPE, oxyFilesClient } from './oxyFiles';
  * Once a night, under a lease on `oxy_file_reconciliations` (every task runs
  * the timer), the whole inventory — every (file, case) whose reference is held
  * or owed — is sent to `references.reconcile`: Oxy adds what it is missing and
- * removes what it holds that the inventory does not list. `OXY_FILE_RECONCILIATION`
- * is `apply` (default), `dry_run` (counts only) or `off`.
+ * removes what it holds that the inventory does not list. The mode is `apply` (the
+ * configured constant), `dry_run` (counts only) or `off`.
  */
 
 export const REFERENCE_BATCH_SIZE = 100;

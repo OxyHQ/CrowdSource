@@ -119,7 +119,7 @@ bun run dev:reviewer    # reviewer app, Expo
 bun run dev:console     # console, Expo web
 ```
 
-Copy `packages/backend/.env.example` and `packages/reviewer/.env.example` to `.env` for local configuration.
+Copy `packages/backend/.env.example` to `.env` for local configuration; the apps read no environment at run time.
 
 <details>
 <summary><b>Checks, builds and tests</b></summary>

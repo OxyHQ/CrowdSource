@@ -35,11 +35,11 @@ import { runBackendMigrations } from '../src/db/migrate';
 
 /**
  * The migrator's own logger: same structured output as the service, no shared
- * module. `LOG_LEVEL` is read directly rather than through `config` — one
- * variable with a default is not worth a dependency that can refuse to boot.
+ * module. The level is a constant rather than read through `config` — a
+ * dependency that can refuse to boot is not worth a log level.
  */
 const logger = pino({
-  level: process.env.LOG_LEVEL ?? 'info',
+  level: 'info',
   base: { service: 'crowdsource-migrate' },
 });
 

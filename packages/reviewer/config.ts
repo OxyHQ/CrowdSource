@@ -1,39 +1,30 @@
-// Base URLs (prod first → env → fallback)
+// Base URLs: production is a constant; anything else talks to a local backend.
+//
+// Nothing here reads the environment except `NODE_ENV`, which the bundler sets.
+// A value that is the same in every deployment is code (`docs/agent-rules.md`),
+// so there is no `EXPO_PUBLIC_*` variable to forget in a build.
 export const IS_DEVELOPMENT = process.env.NODE_ENV === 'development';
-
-export type RuntimeLogLevel = 'debug' | 'info' | 'log' | 'warn' | 'error';
-const VALID_LOG_LEVELS: readonly RuntimeLogLevel[] = ['debug', 'info', 'log', 'warn', 'error'];
-const configuredLogLevel = process.env.EXPO_PUBLIC_LOG_LEVEL;
-export const LOG_LEVEL: RuntimeLogLevel | undefined =
-  configuredLogLevel && VALID_LOG_LEVELS.includes(configuredLogLevel as RuntimeLogLevel)
-    ? (configuredLogLevel as RuntimeLogLevel)
-    : undefined;
-export const LOG_DEBUG_FILTER = process.env.EXPO_PUBLIC_LOG_DEBUG ?? '';
 
 export const API_URL =
   process.env.NODE_ENV === 'production'
     ? 'https://api.crowdsource.oxy.so'
-    : (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000');
+    : 'http://localhost:3000';
 
 export const OXY_BASE_URL =
-  process.env.EXPO_PUBLIC_OXY_BASE_URL ||
-  (process.env.NODE_ENV === 'production' ? 'https://api.oxy.so' : 'http://localhost:3001');
+  process.env.NODE_ENV === 'production' ? 'https://api.oxy.so' : 'http://localhost:3001';
 
 /**
- * CrowdSource's registered Oxy OAuth client id (ApplicationCredential publicKey),
- * required by @oxy.so/services for the cross-app device sign-in flow.
- *
- * Supplied per build: eas.json's `production` env for the native release, the
- * deploy's repository variable for the web. There is deliberately NO fallback:
- * a local build without `EXPO_PUBLIC_OXY_CLIENT_ID` cannot start interactive
- * sign-in rather than silently signing in as production; cold boot and anonymous
- * surfaces are unaffected.
+ * CrowdSource's registered Oxy client id (the ApplicationCredential publicKey,
+ * `oxy_dk_…`), required by @oxy.so/services for the cross-app device sign-in
+ * flow. Public by construction, and the same id `app.config.js` bakes into the
+ * Oxy Updates manifest URL and `publish-update.yml` publishes under. The
+ * reviewer app and the console are one product with one client id; each origin
+ * is its own registered redirect surface on it.
  */
-export const OXY_CLIENT_ID = process.env.EXPO_PUBLIC_OXY_CLIENT_ID;
+export const OXY_CLIENT_ID = 'oxy_dk_609770191a2478cda9dd190a338b1f7a827375634a589cb8';
 
 /** Registered OAuth redirect surface for this web origin (exact match). */
-export const OXY_AUTH_REDIRECT_URI =
-  process.env.EXPO_PUBLIC_OXY_AUTH_REDIRECT_URI ?? 'https://crowdsource.oxy.so';
+export const OXY_AUTH_REDIRECT_URI = 'https://crowdsource.oxy.so';
 
 /** Public web origin of the reviewer app. */
-export const WEB_BASE_URL = process.env.EXPO_PUBLIC_WEB_BASE_URL || 'https://crowdsource.oxy.so';
+export const WEB_BASE_URL = 'https://crowdsource.oxy.so';

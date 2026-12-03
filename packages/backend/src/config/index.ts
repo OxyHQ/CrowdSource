@@ -7,18 +7,20 @@ const optionalString = z.preprocess((value) => {
   return trimmed === '' ? undefined : trimmed;
 }, z.string().optional());
 
-/** PostgreSQL-only runtime configuration, validated once at import time. */
 /** What the nightly reconciliation of Oxy file references does (`docs/architecture/evidence-files.md`). */
 export const OXY_FILE_RECONCILIATION_MODES = ['apply', 'dry_run', 'off'] as const;
 
+/**
+ * The environment carries secrets and the one runtime switch (`NODE_ENV`), and
+ * nothing else. Everything below that used to be an environment variable is a
+ * pinned constant: a value that is the same in every deployment is code, and
+ * changing it is a reviewed change, not an edit to a task definition.
+ */
 const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   /** Required application-role connection; migrations use MIGRATOR_DATABASE_URL separately. */
   DATABASE_URL: z.string().min(1),
   WEBHOOK_SECRET_ENCRYPTION_KEY: optionalString,
-  OXY_API_URL: optionalString,
   /**
    * The signing secret Oxy returned when this service's file-events endpoint
    * was set (oxy ADR 0043 D9; `docs/architecture/evidence-files.md`). Optional
@@ -27,14 +29,35 @@ const environmentSchema = z.object({
    */
   OXY_FILES_WEBHOOK_SECRET: optionalString,
   /**
-   * The nightly reconciliation of this service's Oxy file references: `apply`
-   * (the default — what keeps Oxy's record of evidence in use exact),
-   * `dry_run` (counts only, nothing changes) or `off`.
+   * Development and test seam only: points the Oxy client at a local or stubbed
+   * issuer. Production never sets it; there the endpoint is `OXY_API_URL_PRODUCTION`.
    */
-  OXY_FILE_RECONCILIATION: z.enum(OXY_FILE_RECONCILIATION_MODES).default('apply'),
-  REVIEWER_MIN_PERSONHOOD_CONFIDENCE: z.coerce.number().min(0).max(1).default(0.5),
-  SORTITION_CANDIDATE_SAMPLE_SIZE: z.coerce.number().int().min(1).default(400),
+  OXY_API_URL: optionalString,
 });
+
+/** The port the container listens on (the image's `EXPOSE` and health check name it too). */
+export const PORT = 3000;
+
+/** Oxy's identity API in the one deployed environment. */
+export const OXY_API_URL_PRODUCTION = 'https://api.oxy.so';
+
+/**
+ * The nightly reconciliation of this service's Oxy file references: `apply`
+ * keeps Oxy's record of evidence in use exact. `dry_run` (counts only) and
+ * `off` remain valid arguments to the reconciliation function for operators
+ * running it by hand.
+ */
+const OXY_FILE_RECONCILIATION = 'apply' satisfies (typeof OXY_FILE_RECONCILIATION_MODES)[number];
+
+/**
+ * The lowest personhood score that may decide a real case (§8.2). The right
+ * value depends on how many real reviewers exist, which changes: change it here,
+ * in a reviewed commit, with the eligibility tests that pin it.
+ */
+const REVIEWER_MIN_PERSONHOOD_CONFIDENCE = 0.5;
+
+/** How many eligible candidates one sortition draw samples before it picks a panel. */
+const SORTITION_CANDIDATE_SAMPLE_SIZE = 400;
 
 function loadConfig() {
   const parsed = environmentSchema.safeParse(process.env);
@@ -46,20 +69,21 @@ function loadConfig() {
   }
 
   const environment = parsed.data;
+  const isProduction = environment.NODE_ENV === 'production';
   return {
     nodeEnv: environment.NODE_ENV,
-    isProduction: environment.NODE_ENV === 'production',
-    port: environment.PORT,
-    logLevel: environment.LOG_LEVEL,
+    isProduction,
+    port: PORT,
+    logLevel: environment.NODE_ENV === 'development' ? ('debug' as const) : ('info' as const),
     databaseUrl: environment.DATABASE_URL,
     webhookSecretEncryptionKey: environment.WEBHOOK_SECRET_ENCRYPTION_KEY,
     oxy: {
-      apiUrl: environment.OXY_API_URL,
+      apiUrl: environment.OXY_API_URL ?? (isProduction ? OXY_API_URL_PRODUCTION : undefined),
       filesWebhookSecret: environment.OXY_FILES_WEBHOOK_SECRET,
-      fileReconciliation: environment.OXY_FILE_RECONCILIATION,
+      fileReconciliation: OXY_FILE_RECONCILIATION as (typeof OXY_FILE_RECONCILIATION_MODES)[number],
     },
-    reviewer: { minPersonhoodConfidence: environment.REVIEWER_MIN_PERSONHOOD_CONFIDENCE },
-    sortition: { candidateSampleSize: environment.SORTITION_CANDIDATE_SAMPLE_SIZE },
+    reviewer: { minPersonhoodConfidence: REVIEWER_MIN_PERSONHOOD_CONFIDENCE },
+    sortition: { candidateSampleSize: SORTITION_CANDIDATE_SAMPLE_SIZE },
   } as const;
 }
 
