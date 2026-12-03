@@ -35,10 +35,9 @@ type AppConfig = {
 };
 
 function loadAppConfig(variant?: string): AppConfig['expo'] {
-  const saved = { variant: process.env.APP_VARIANT, env: process.env.EXPO_PUBLIC_ENV };
+  const saved = { variant: process.env.APP_VARIANT };
   if (variant === undefined) delete process.env.APP_VARIANT;
   else process.env.APP_VARIANT = variant;
-  process.env.EXPO_PUBLIC_ENV = 'production';
   try {
     jest.resetModules();
     const factory = require(path.join(__dirname, '..', '..', 'app.config.js')) as (
@@ -48,8 +47,6 @@ function loadAppConfig(variant?: string): AppConfig['expo'] {
   } finally {
     if (saved.variant === undefined) delete process.env.APP_VARIANT;
     else process.env.APP_VARIANT = saved.variant;
-    if (saved.env === undefined) delete process.env.EXPO_PUBLIC_ENV;
-    else process.env.EXPO_PUBLIC_ENV = saved.env;
   }
 }
 

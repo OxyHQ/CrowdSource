@@ -60,7 +60,9 @@ other packages import its built `dist` (why: [agent-rules](docs/agent-rules.md))
 - A console caller names a resource, never a tenant; `organizationId` is read off the stored row.
 - `packages/reviewer/app/_layout.tsx` alone swaps `(auth)` and `(app)`; one `OxyProvider`; no app-local auth routes or tokens.
 - Case material never reaches device storage, logs or analytics.
-- `EXPO_PUBLIC_OXY_CLIENT_ID` has no default; no OAuth client is registered yet.
+- The environment holds only real secrets and `NODE_ENV`; every other value that is the same in each deployment
+  (ports, limits, thresholds, endpoints, the public Oxy client id) is a constant in code. Adding a variable needs a
+  reason a constant cannot serve (why: [engineering rules](docs/architecture/engineering-rules.md)).
 - Reviewer and console deploy as Cloudflare Workers, never Pages; frontend hostnames get
   no hand-written DNS records and keep `workers_dev = false`.
 - Data cutovers are freeze, export, import, reconcile with count and SHA-256 comparison.

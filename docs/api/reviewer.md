@@ -29,10 +29,11 @@ which tells the asker that a case exists and that somebody was drawn for it.
 
 ## Session verification is unavailable when unconfigured
 
-Session routes need `OXY_API_URL`, which has **no default** and which the
-service boots without. A deployment that has not configured it answers `503`
-naming the capability on every session surface, rather than accepting sessions
-it cannot verify (`modules/identity/oxySession.ts`). The application API is
+Session routes need an Oxy API endpoint. Production uses `https://api.oxy.so`
+without being told; any other environment has none unless `OXY_API_URL` points
+at a local or stubbed issuer. An environment without one answers `503` naming
+the capability on every session surface, rather than accepting sessions it
+cannot verify (`modules/identity/oxySession.ts`). The application API is
 unaffected.
 
 ## Routes
@@ -163,9 +164,8 @@ second attempt, which measures attendance rather than judgement.
 ## Pending: nobody can sign in yet
 
 The reviewer app is `packages/reviewer` (Expo Router, web at
-`crowdsource.oxy.so`). Interactive sign-in needs `EXPO_PUBLIC_OXY_CLIENT_ID`,
-which has **no default in source** (`packages/reviewer/config.ts:38`) because
-hard-coding one would borrow another product's identity.
+`crowdsource.oxy.so`). Interactive sign-in uses CrowdSource's registered Oxy client id, a constant in
+`packages/reviewer/config.ts` (public by construction; there is no variable to set).
 
 Status, verified rather than assumed:
 

@@ -14,8 +14,8 @@
  * Oxy verification is the strongest but not the only one. An unverified person
  * who completed training and passed calibration reaches the default threshold;
  * an unverified person who did neither does not, and calibrates instead —
- * exactly what §8.2 describes. The threshold itself is configuration
- * (`REVIEWER_MIN_PERSONHOOD_CONFIDENCE`), because the right value depends on how
+ * exactly what §8.2 describes. The threshold itself is a pinned constant
+ * (`REVIEWER_MIN_PERSONHOOD_CONFIDENCE` in `config`), because the right value depends on how
  * many real reviewers exist, which changes.
  *
  * What this is NOT: a reputation. It never touches the weight of a vote, and it

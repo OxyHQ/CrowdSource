@@ -42,7 +42,6 @@ jobs:
       contents: read
       actions: read
     if: >-
-      vars.OXY_1519_ROLLOUT_HOLD != 'true' &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
        (github.event_name == 'workflow_run' &&
        github.event.workflow_run.conclusion == 'success' &&
@@ -72,7 +71,6 @@ jobs:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
           EXPECTED_CI_RUN_ID: ${{ inputs.ci_run_id }}
           EXPECTED_CI_WORKFLOW: .github/workflows/ci.yml
-          OXY_1519_ROLLOUT_HOLD: ${{ vars.OXY_1519_ROLLOUT_HOLD }}
         run: python3 .github/scripts/verify-manual-frontend.py
 
       # Holds (skips both Workers) only when a newer main commit has a CI run
@@ -95,7 +93,7 @@ jobs:
 
   deploy-frontend:
     needs: scope
-    if: vars.OXY_1519_ROLLOUT_HOLD != 'true' && needs.scope.outputs.reviewer == 'true'
+    if: needs.scope.outputs.reviewer == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 70
     environment: production
@@ -123,14 +121,9 @@ jobs:
       - name: Build reviewer
         run: bun run build:reviewer
         env:
+          # Every endpoint and the Oxy client id are constants in the app's
+          # `config.ts`; NODE_ENV is the only input the bundle takes.
           NODE_ENV: production
-          EXPO_PUBLIC_ENV: production
-          EXPO_PUBLIC_API_URL: https://api.crowdsource.oxy.so
-          # CrowdSource's registered Oxy application. A public routing
-          # identifier, not a credential — it is baked into a static bundle and
-          # is meaningless without the account holder completing sign-in — so it
-          # belongs here rather than in a secret.
-          EXPO_PUBLIC_OXY_CLIENT_ID: ${{ vars.EXPO_PUBLIC_OXY_CLIENT_ID }}
 
       - name: Validate static hosting contract
         run: bun .github/scripts/validate-frontend-static-output.mjs packages/reviewer/dist
@@ -239,7 +232,7 @@ jobs:
   # audiences — one of them staff.
   deploy-console:
     needs: scope
-    if: vars.OXY_1519_ROLLOUT_HOLD != 'true' && needs.scope.outputs.console == 'true'
+    if: needs.scope.outputs.console == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 70
     environment: production
@@ -267,16 +260,10 @@ jobs:
       - name: Build console
         run: bun run build:console
         env:
+          # The console shares the reviewer's Oxy application (one product, one
+          # client id); its redirect surface is registered per origin. All of it
+          # is constant in `config.ts`; NODE_ENV is the only input.
           NODE_ENV: production
-          EXPO_PUBLIC_ENV: production
-          EXPO_PUBLIC_API_URL: https://api.crowdsource.oxy.so
-          # The SAME registered Oxy application as the reviewer app: one product, one
-          # client id. The redirect surface differs per origin, so this host has to be
-          # registered as an additional redirect URI on that application before
-          # interactive sign-in works here.
-          EXPO_PUBLIC_OXY_CLIENT_ID: ${{ vars.EXPO_PUBLIC_OXY_CLIENT_ID }}
-          EXPO_PUBLIC_OXY_AUTH_REDIRECT_URI: https://console.crowdsource.oxy.so
-          EXPO_PUBLIC_WEB_BASE_URL: https://console.crowdsource.oxy.so
 
       - name: Validate static hosting contract
         run: bun .github/scripts/validate-frontend-static-output.mjs packages/console/dist

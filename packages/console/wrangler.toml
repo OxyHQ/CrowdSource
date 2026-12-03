@@ -4,8 +4,7 @@
 #
 # It matters more here than there. This is a STAFF surface, and a second
 # hostname serving it is a second place to try to sign in — one that is not the
-# origin `EXPO_PUBLIC_OXY_AUTH_REDIRECT_URI` and `EXPO_PUBLIC_WEB_BASE_URL` name
-# in `.github/workflows/deploy-frontends.yml`, and not a registered redirect URI
+# origin `OXY_AUTH_REDIRECT_URI` and `WEB_BASE_URL` name in `config.ts`, and not a registered redirect URI
 # of the Oxy application. `workers_dev = false` leaves
 # `console.crowdsource.oxy.so` as the only name that reaches this deployment.
 name = "crowdsource-console"

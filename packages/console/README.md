@@ -40,8 +40,9 @@ reasoning per field is in `caseExplorer.service.ts`.
 
 ONE `OxyProvider` from `@oxy.so/services`, web included, `webAuthMode="popup"`. No
 app-local auth routes, token providers or `Authorization` headers; the API client
-is `oxyServices.createLinkedClient({ baseURL })`. `EXPO_PUBLIC_OXY_CLIENT_ID` has
-no default in source — the value is supplied at build time.
+is `oxyServices.createLinkedClient({ baseURL })`. The Oxy client id is a
+constant in `config.ts` (public by construction); the console reads no environment
+but `NODE_ENV`.
 
 ## Not built here yet
 

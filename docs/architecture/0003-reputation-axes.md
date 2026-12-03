@@ -96,8 +96,8 @@ before it was written, and **the verified population is six accounts.** A gate s
 people can pass is not a threshold, it is a closed product, and it is the same
 failure mode as the empty `trusted` tier. So personhood is a score over several
 independent signals (account active, Oxy verification, training completed,
-calibration passed, sock-puppet suspicion), with the threshold as configuration
-(`REVIEWER_MIN_PERSONHOOD_CONFIDENCE`) because the right value depends on how many
+calibration passed, sock-puppet suspicion), with the threshold a pinned constant
+(`REVIEWER_MIN_PERSONHOOD_CONFIDENCE` in `src/config/index.ts`) because the right value depends on how many
 real reviewers exist, which changes.
 
 A flagged account scores zero regardless of every other signal. An unverified

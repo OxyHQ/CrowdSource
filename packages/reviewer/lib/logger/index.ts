@@ -2,7 +2,6 @@ import { add } from './logDump';
 import { consoleTransport } from './transports/console';
 import { sanitizeTransportEntry } from './sanitize';
 import { LogContext, LogLevel, type Metadata, type Transport } from './types';
-import { LOG_DEBUG_FILTER, LOG_LEVEL } from '@/config';
 
 const TRANSPORTS: Transport[] = __DEV__ ? [consoleTransport] : [];
 
@@ -29,9 +28,7 @@ export class Logger {
 
   static create(context?: string, metadata: Record<string, unknown> = {}) {
     const logger = new Logger({
-      level: LOG_LEVEL as LogLevel | undefined,
       context,
-      contextFilter: LOG_DEBUG_FILTER,
       metadata,
     });
     for (const transport of TRANSPORTS) {

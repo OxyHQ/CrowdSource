@@ -3,9 +3,9 @@ const pkg = require('./package.json');
 /**
  * CrowdSource's registered Oxy client id: the ApplicationCredential publicKey
  * (`oxy_dk_…`), public by construction. The binary's Oxy Updates manifest URL is
- * baked from it, so it is the same id the production build signs in with
- * (`EXPO_PUBLIC_OXY_CLIENT_ID` in eas.json's `production` env) and the one
- * `.github/workflows/publish-update.yml` publishes under.
+ * baked from it, so it is the same id the app signs in with (`OXY_CLIENT_ID` in
+ * `config.ts`) and the one `.github/workflows/publish-update.yml` publishes
+ * under.
  */
 const OXY_CLIENT_ID = 'oxy_dk_609770191a2478cda9dd190a338b1f7a827375634a589cb8';
 
@@ -20,14 +20,10 @@ module.exports = (_config) => {
    */
   const VERSION = pkg.version;
 
-  const APP_ENV = process.env.EXPO_PUBLIC_ENV ?? 'development';
-  const VALID_APP_ENVS = ['development', 'testflight', 'production'];
-  if (!VALID_APP_ENVS.includes(APP_ENV)) {
-    throw new Error(
-      `Invalid EXPO_PUBLIC_ENV "${APP_ENV}". Expected one of: ${VALID_APP_ENVS.join(', ')}`,
-    );
-  }
-  const IS_DEV = APP_ENV === 'development';
+  // `expo start` runs as `development`; `expo export` and release builds as
+  // `production`. That is the only environment signal there is, so nothing sets
+  // a second one.
+  const IS_DEV = process.env.NODE_ENV === 'development';
   const DEV_HOST = process.env.EXPO_PUBLIC_DEV_HOST?.trim();
   if (DEV_HOST && !/^[a-zA-Z0-9.-]+$/.test(DEV_HOST)) {
     throw new Error(

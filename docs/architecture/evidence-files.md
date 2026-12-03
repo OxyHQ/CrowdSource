@@ -87,8 +87,10 @@ not list (only references created before the run began, so nothing registered
 during it is undone), and answers `added`, `removed`, `unchanged`, `refused`,
 which are logged and stored on the row.
 
-`OXY_FILE_RECONCILIATION` is `apply` (default), `dry_run` (counts only, nothing
-changes — the first run on a new deployment can be read before it acts) or `off`.
+The nightly run is `apply` (a constant in `src/config/index.ts`). `dry_run`
+(counts only, nothing changes — a first run on a new deployment can be read before
+it acts) and `off` remain modes of the reconciliation function for an operator
+running it by hand.
 A failed run is retried at the next hourly check.
 
 ## 4. Events: what Oxy says about a file
@@ -138,7 +140,6 @@ never asks Oxy for bytes that were taken down.
 | | |
 | --- | --- |
 | `OXY_FILES_WEBHOOK_SECRET` | The secret Oxy returns ONCE when the endpoint is set. SSM `/oxy/crowdsource/OXY_FILES_WEBHOOK_SECRET`, named on the task definition. |
-| `OXY_FILE_RECONCILIATION` | `apply` (default), `dry_run`, `off`. |
 | Oxy scopes of CrowdSource's Oxy application | `files:read` (ownership at ingress) and `files:references:write` (references and reconciliation). Both staff-granted for a `first_party` application. |
 
 Setting the endpoint, in order — the task definition names the parameter, and a

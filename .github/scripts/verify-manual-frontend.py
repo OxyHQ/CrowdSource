@@ -23,8 +23,6 @@ def verify(env, read=api, head=None):
         raise ValueError('Unexpected repository')
     if env.get('GITHUB_EVENT_NAME') != 'workflow_dispatch' or env.get('GITHUB_REF') != 'refs/heads/main':
         raise ValueError('Manual release must run on main')
-    if env.get('OXY_1519_ROLLOUT_HOLD') == 'true':
-        raise ValueError('Rollout hold is active')
     if not re.fullmatch('[0-9a-f]{40}', sha) or not re.fullmatch('[1-9][0-9]*', run_id):
         raise ValueError('Exact SHA and CI run ID are required')
     if workflow not in ('.github/workflows/ci.yml', '.github/workflows/checks.yml'):

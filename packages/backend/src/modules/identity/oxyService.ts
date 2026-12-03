@@ -23,8 +23,8 @@ export const CROWDSOURCE_SERVICE_AUDIENCE = `oxy-service:${CROWDSOURCE_OXY_APPLI
  * verification, application permissions, calls as the person, account events
  * and files all go through it, authenticated as this workload.
  *
- * Built on first use rather than at import: `OXY_API_URL` has no default and the
- * application still boots without it (the application API with CrowdSource keys
+ * Built on first use rather than at import: outside production `OXY_API_URL` has no
+ * default and the application still boots without it (the application API with CrowdSource keys
  * does not need Oxy). A deployment that has not configured it answers `503` on
  * every surface that does — the capability is genuinely unavailable — rather than
  * pointing at a host nobody chose.

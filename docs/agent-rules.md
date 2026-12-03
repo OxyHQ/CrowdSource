@@ -112,8 +112,11 @@ report newly landed symbols as missing (`TS2305`) in files nobody touched.
   `ImageResolver`, never a per-app URL helper or an `avatarUrl` DTO field.
 - One `OxyProvider`, web and native alike. No app-local auth routes, token
   providers or `Authorization` headers.
-- `EXPO_PUBLIC_OXY_CLIENT_ID` has no default: no OAuth client is registered yet,
-  and hard-coding one would borrow another product's identity.
+- The Oxy client id (`oxy_dk_…`) is the ApplicationCredential public key, public by
+  construction: it is a constant in each app's `config.ts` and in `app.config.js`,
+  not a build variable. The apps read no environment but `NODE_ENV`.
+- The environment is secrets only. A value that is the same in every deployment is
+  a constant in code; the backend's `src/config/index.ts` names each one and why.
 
 ## Deployment
 
