@@ -129,7 +129,7 @@
     },
     "packages/core": {
       "name": "@crowdsource.you/core",
-      "version": "5.3.0",
+      "version": "5.3.1",
       "dependencies": {
         "zod": "^4.6.7",
       },

@@ -190,12 +190,15 @@ export async function sumPositiveFromSource(
   return Number(row?.total ?? 0);
 }
 
-/** Paying awards of a rule between two people, EITHER way round, since `since`. */
+/**
+ * Paying awards of a rule between two people, EITHER way round, since `since`. Each
+ * person is given as every account of theirs.
+ */
 export async function countPairPaying(
   db: PgHandle,
   ruleId: string,
-  first: string,
-  second: string,
+  first: readonly string[],
+  second: readonly string[],
   since: Date,
 ): Promise<number> {
   const [row] = await db
@@ -209,12 +212,12 @@ export async function countPairPaying(
         gt(reputationTransactions.createdAt, since),
         or(
           and(
-            eq(reputationTransactions.userId, first),
-            eq(reputationTransactions.createdByUserId, second),
+            inArray(reputationTransactions.userId, [...first]),
+            inArray(reputationTransactions.createdByUserId, [...second]),
           ),
           and(
-            eq(reputationTransactions.userId, second),
-            eq(reputationTransactions.createdByUserId, first),
+            inArray(reputationTransactions.userId, [...second]),
+            inArray(reputationTransactions.createdByUserId, [...first]),
           ),
         ),
       ),

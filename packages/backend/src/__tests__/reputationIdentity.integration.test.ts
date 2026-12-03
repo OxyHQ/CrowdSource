@@ -206,6 +206,45 @@ describe('linked accounts', () => {
     }
   });
 
+  it('are one person to the pair cap, whichever of their accounts is named', async () => {
+    const [alice, aliceSecond, aliceThird, bob, bobSecond] = Array.from({ length: 5 }, person) as [
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+    // Two of alice's accounts are linked only through the first one.
+    await put(identity.token, alice, { linkedUserIds: [aliceSecond, aliceThird] });
+    await put(identity.token, bob, { linkedUserIds: [bobSecond] });
+    const agree = async (userId: string, actorId: string) =>
+      (await report({ userId, actorId, ruleId: 'agreement_formalized' })).transaction;
+
+    expect((await agree(aliceSecond, bob)).points).toBeGreaterThan(0);
+    for (const [userId, actorId] of [
+      [alice, bob],
+      [aliceThird, bobSecond],
+      [bobSecond, aliceThird],
+    ] as const) {
+      const again = await agree(userId, actorId);
+      expect(again.points).toBe(0);
+      expect(again.reason).toContain('last 12 months');
+    }
+    const between = await agree(aliceSecond, aliceThird);
+    expect(between.reason).toContain('does not earn points');
+  });
+
+  it('pay a pair once when two of one person’s accounts are reported at once', async () => {
+    const [alice, aliceSecond, bob] = [person(), person(), person()] as [string, string, string];
+    await put(identity.token, alice, { linkedUserIds: [aliceSecond] });
+    const outcomes = await Promise.all(
+      [alice, aliceSecond].map((userId) =>
+        report({ userId, actorId: bob, ruleId: 'agreement_formalized' }),
+      ),
+    );
+    expect(outcomes.filter(({ transaction }) => transaction.points > 0)).toHaveLength(1);
+  });
+
   it('do not count as independent attendees of the organizer’s event', async () => {
     const organizer = person();
     const event = eventId();

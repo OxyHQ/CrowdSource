@@ -74,8 +74,9 @@ the ledger what only it knows:
 - An omitted field is left as it is; `linkedUserIds` replaces the whole set.
 - Accepted whether or not the ledger is on: these facts only protect.
 - Effects: under 14, no deduction applies; outside the EEA, the region gate admits the
-  person; a linked account is the same person (an award between them is a
-  self-claim, and they are not independent event attendees).
+  person; a linked account is the same person, also through a third one (an award
+  between them is a self-claim, they are not independent event attendees, and the
+  pair cap counts the person whichever account is used).
 
 No date of birth and no country is ever sent. `outsideEea` is `true` only for a person
 resident outside the EU 27, Iceland, Liechtenstein and Norway; the United Kingdom and

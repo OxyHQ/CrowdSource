@@ -14,7 +14,8 @@
 | Pointing a decision at the wrong person | The case must name the person (see [jury-and-appeals.md](jury-and-appeals.md)). |
 
 A person's linked accounts, when Oxy's identity service reports them, count as the same
-person: an award between them earns nothing and they are not independent attendees.
+person, also through a third one: an award between them earns nothing, they are not
+independent attendees, and the pair cap counts the person, not the account.
 
 Not covered yet: **detecting** linked accounts (only reported links count), and forged
 evidence beyond what an audit finds.

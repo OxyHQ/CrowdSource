@@ -55,6 +55,7 @@ const { planVouchCascade } = await import('../modules/reputation/civic/vouchCasc
 const { awardReputation, getBalance, getInfluence, listTransactions, reverseTransaction } =
   await import('../modules/reputation/reputation.service');
 const { changeReputationSettings } = await import('../modules/reputation/settings.service');
+const { accountsOfPerson } = await import('../modules/reputation/person');
 const { provisionTenant, startDatabase, stopDatabase } = await import('./support/tenants');
 const {
   applySettings,
@@ -280,6 +281,21 @@ describe('a person outside the EEA, while the EU/EEA is closed', () => {
     expect((await signal(userId, { linkedUserIds: [second] })).status).toBe(204);
     await registerSessionBinding(userId, product.tenant.applicationId);
     expect(await storedAbout(userId)).toBeGreaterThan(0);
+  });
+});
+
+describe('a person’s linked accounts, while the EU/EEA is closed', () => {
+  it('are followed no further than an account the gate refuses', async () => {
+    const [first, bridge, last] = [await outsider(), await outsider(), await outsider()];
+    expect((await signal(bridge, { linkedUserIds: [first, last] })).status).toBe(204);
+    const accounts = async () => (await accountsOfPerson(getPostgresDatabase(), first)).sort();
+    expect(await accounts()).toEqual([first, bridge, last].sort());
+
+    // Only the residency moves, so the links are still stored: the walk itself must stop.
+    await getPostgresDatabase().execute(
+      sql`update reputation_subjects set outside_eea = false where user_id = ${bridge}`,
+    );
+    expect(await accounts()).toEqual([first]);
   });
 });
 
