@@ -1,4 +1,4 @@
-import type { TrustTier } from '@crowdsource.you/contracts';
+import type { ConductStanding, TrustTier } from '@crowdsource.you/contracts';
 
 import {
   CONDUCT_ACTION_TYPES,
@@ -7,6 +7,7 @@ import {
   REPORT_REJECTED_ACTION,
 } from './constants';
 import { computeReliability, deriveInfluence, deriveTrustTier } from './derive';
+import { deriveConduct, type StrikeLine } from './conduct/standing';
 import { fromCenti, toCenti } from './points';
 
 /**
@@ -52,14 +53,18 @@ export interface BalanceSnapshot {
   reliabilityRejectedReports: number;
   reliabilityReportAccuracyScore: number;
   reliabilityAbuseScore: number;
+  conductStanding: ConductStanding;
+  conductActiveRisk: number;
+  conductActiveStrikes: number;
+  conductNextExpiryAt: Date | null;
   lastTransactionId: string | null;
   nextExpiryAt: Date | null;
   recalculatedAt: Date;
 }
 
 /**
- * The whole snapshot as a pure function of a person's ledger and verification
- * fact. Both the persisted cache and an on-the-fly read go through it, so they
+ * The whole snapshot as a pure function of a person's ledger, verification fact
+ * and conduct strikes. Both the persisted cache and an on-the-fly read go through it, so they
  * cannot disagree.
  *
  * Counting model:
@@ -76,6 +81,7 @@ export function deriveBalance(
   lines: readonly LedgerLine[],
   verified: boolean,
   now: Date,
+  strikes: readonly StrikeLine[] = [],
 ): BalanceSnapshot {
   let total = 0;
   let positive = 0;
@@ -122,12 +128,19 @@ export function deriveBalance(
     if (!last || line.createdAt.getTime() >= last.createdAt.getTime()) last = line;
   }
 
+  const conduct = deriveConduct(strikes, now);
+  // One expiry governs the cache: whichever of a row or a strike lapses first.
+  if (conduct.nextExpiryAt && (!nextExpiryAt || conduct.nextExpiryAt < nextExpiryAt)) {
+    nextExpiryAt = conduct.nextExpiryAt;
+  }
+
   const reliability = computeReliability({ accurateReports, rejectedReports, reportAbuseCount });
   const tier = deriveTrustTier({
     total: fromCenti(total),
     nonConductTotal: fromCenti(nonConductTotal),
     verified,
     reliability,
+    conductStanding: conduct.standing,
   });
   const influence = deriveInfluence(fromCenti(total), tier, reliability);
 
@@ -150,6 +163,10 @@ export function deriveBalance(
     reliabilityRejectedReports: reliability.rejectedReports,
     reliabilityReportAccuracyScore: reliability.reportAccuracyScore,
     reliabilityAbuseScore: reliability.abuseScore,
+    conductStanding: conduct.standing,
+    conductActiveRisk: conduct.activeRisk,
+    conductActiveStrikes: conduct.activeStrikes,
+    conductNextExpiryAt: conduct.nextExpiryAt,
     lastTransactionId: last?.id ?? null,
     nextExpiryAt,
     recalculatedAt: now,

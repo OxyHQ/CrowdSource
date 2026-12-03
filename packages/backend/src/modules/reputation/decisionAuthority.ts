@@ -5,6 +5,7 @@ import { getPostgresDatabase } from '../../db/postgres/database';
 import { withTenant } from '../../db/postgres/withTenant';
 import type { TenantContext } from '../../db/tenantScope';
 import { ApiError } from '../../http/apiError';
+import type { DecisionFacts } from './conduct/effects.service';
 import { DEDUCTION_JURY } from './constants';
 
 /**
@@ -88,10 +89,22 @@ const refuse = (message: string, details?: Record<string, string | number>): nev
   throw new ApiError('unprocessable_envelope', message, details);
 };
 
+/** When the reported action happened: the subject's own date, or the first report of it. */
+function actionTime(snapshot: unknown, firstReportedAt: Date): Date {
+  const subject = list(isRecord(snapshot) ? snapshot.resources : undefined).find(
+    (resource) => resource.role === 'subject',
+  );
+  const created = typeof subject?.createdAt === 'string' ? Date.parse(subject.createdAt) : NaN;
+  // Never later than the first report: nothing can be reported before it happened.
+  return Number.isNaN(created) || created > firstReportedAt.getTime()
+    ? firstReportedAt
+    : new Date(created);
+}
+
 export async function requireDecisionAbout(
   tenant: TenantContext,
   requirement: DecisionRequirement,
-): Promise<void> {
+): Promise<DecisionFacts & { readonly occurredAt: Date }> {
   const found = await withTenant(getPostgresDatabase(), tenant, async (tx) => {
     const decision = await findDecisionById(tx, requirement.decisionId);
     if (!decision || decision.caseId !== requirement.caseId)
@@ -127,10 +140,8 @@ export async function requireDecisionAbout(
   if (!decisive) {
     refuse('The decision’s outcome does not support this change.', { outcome: decision.outcome });
   }
-  if (!theCase) refuse('The decision is not about this case.');
-  else if (
-    !caseNamesPerson(theCase.contentSnapshot, envelopes, requirement.userId, requirement.role)
-  ) {
+  if (!theCase) return refuse('The decision is not about this case.');
+  if (!caseNamesPerson(theCase.contentSnapshot, envelopes, requirement.userId, requirement.role)) {
     refuse('The case does not name this person in the role this rule is about.', {
       role: requirement.role,
     });
@@ -148,4 +159,12 @@ export async function requireDecisionAbout(
       refuse('The jury confirmed nothing attributed to the author.');
     }
   }
+  return {
+    decisionId: requirement.decisionId,
+    caseId: requirement.caseId,
+    incidentId: theCase.incidentId ?? requirement.caseId,
+    revision: decision.revision,
+    findings: findings as unknown as DecisionFacts['findings'],
+    occurredAt: actionTime(theCase.contentSnapshot, theCase.firstReportedAt),
+  };
 }

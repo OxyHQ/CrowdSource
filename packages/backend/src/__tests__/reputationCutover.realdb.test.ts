@@ -63,7 +63,52 @@ const SOURCE_DDL = `
     negative integer not null, breakdown_content integer not null, breakdown_social integer not null,
     breakdown_trust integer not null, breakdown_moderation integer not null,
     breakdown_physical integer not null, breakdown_penalties integer not null,
-    trust_tier text not null
+    trust_tier text not null, conduct_active_risk double precision not null default 0
+  );
+  create table identity_bindings (
+    id text primary key, application_id text not null, user_id text not null,
+    local_principal_id text not null, binding_type text not null, status text not null,
+    verified_at timestamptz not null, credential_id text, revoked_at timestamptz,
+    created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+  );
+  create table moderation_policies (
+    id text primary key, policy_version text not null, repetition_multipliers double precision[] not null,
+    repetition_window_days integer not null, multi_finding_secondary_share double precision not null,
+    multi_finding_cap double precision not null
+  );
+  create table moderation_policy_severity_rules (
+    policy_id text not null, severity text not null, points double precision not null,
+    risk_points double precision not null, risk_expiry_days integer
+  );
+  create table moderation_policy_standing_thresholds (
+    policy_id text not null, standing text not null, min_risk double precision not null
+  );
+  create table conduct_strikes (
+    id text primary key, user_id text not null, incident_id text not null, decision_id text not null,
+    decision_revision integer not null, effect_type text not null, severity text not null,
+    risk_points double precision not null, family text not null, status text not null,
+    expires_at timestamptz, policy_version text not null, transaction_id text not null,
+    resolved_at timestamptz, created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  );
+  create table moderation_effects (
+    id text primary key, event_id text not null, incident_id text not null, case_id text not null,
+    decision_id text not null, decision_revision integer not null, principal_id text not null,
+    binding_id text not null, application_id text not null, credential_id text,
+    effect_type text not null, status text not null, points double precision not null,
+    active_risk double precision not null, severity text not null, family text not null,
+    repetition_multiplier double precision not null, multi_finding_multiplier double precision not null,
+    idempotency_key text not null, transaction_id text not null, strike_id text,
+    reversal_transaction_id text, policy_version_universal text not null,
+    policy_version_application text not null, policy_version_oxy_conduct text not null,
+    proof_hash text not null, applied_at timestamptz not null, reversed_at timestamptz,
+    reversal_reason text, created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  );
+  create table reporter_reputation_profiles (id text primary key);
+  create table reviewer_reputation_profiles (id text primary key);
+  create table application_moderation_trust (
+    application_id text primary key, global_reputation_effects_allowed boolean not null
   );`;
 
 /** Rows as Oxy would hold them: one verified person, one with a reversed deduction, one reporter. */
@@ -94,9 +139,34 @@ async function seedSource(): Promise<void> {
        'report_rejected', 'active', null, 'Voted with the majority', null, null, null, null,
        '2026-08-02 00:00:00+00', '2026-08-02 00:00:00+00');
     insert into reputation_balances values
-      ('${id('alice')}', 12, 12, 0, 0, 2, 10, 0, 0, 0, 'verified'),
-      ('${id('bob')}', 0, 12, -12, 0, 0, 0, 0, 0, 12, 'new'),
-      ('${id('carol')}', 6, 6, 0, 0, 0, 6, 0, 0, 0, 'new');`);
+      ('${id('alice')}', 12, 12, 0, 0, 2, 10, 0, 0, 0, 'verified', 0),
+      ('${id('bob')}', 0, 12, -12, 0, 0, 0, 0, 0, 12, 'new', 0),
+      ('${id('carol')}', 6, 6, 0, 0, 0, 6, 0, 0, 0, 'new', 3);
+
+    insert into identity_bindings
+      (id, application_id, user_id, local_principal_id, binding_type, status, verified_at, revoked_at)
+    values
+      ('${id('b1')}', '${OXY_APP}', '${id('carol')}', 'local_1', 'oauth_grant', 'active',
+       '2026-05-01 10:00:00.000007+00', null),
+      ('${id('b2')}', '${UNBOUND_APP}', '${id('bob')}', 'local_2', 'session_proof', 'revoked',
+       '2026-05-02 10:00:00+00', '2026-05-03 10:00:00+00');
+    insert into moderation_policies values
+      ('${id('p1')}', 'oxy.2026.1', '{1,1.5,2,2.5}', 365, 0.25, 1.5);
+    insert into moderation_policy_severity_rules values
+      ('${id('p1')}', 'low', -2, 1, 30), ('${id('p1')}', 'medium', -8, 3, 90),
+      ('${id('p1')}', 'high', -20, 8, 180), ('${id('p1')}', 'critical', -50, 20, null);
+    insert into moderation_policy_standing_thresholds values
+      ('${id('p1')}', 'restricted', 20), ('${id('p1')}', 'limited', 8),
+      ('${id('p1')}', 'watch', 1), ('${id('p1')}', 'good', 0);
+    insert into conduct_strikes values
+      ('${id('s1')}', '${id('carol')}', 'inc_${run}', 'dec_${run}', 1, 'conduct_penalty', 'medium', 3,
+       'harassment', 'active', '2099-01-01 00:00:00+00', 'oxy.2026.1', '${id('t5')}', null);
+    insert into moderation_effects values
+      ('${id('e1')}', 'evt_${run}', 'inc_${run}', 'case_${run}', 'dec_${run}', 1, '${id('carol')}',
+       '${id('b1')}', '${OXY_APP}', 'cred_1', 'conduct_penalty', 'applied', 3, 3, 'medium',
+       'harassment', 1, 1, 'key_${run}', '${id('t5')}', '${id('s1')}', null, 'u', 'a', 'oxy.2026.1',
+       'sha256:x', '2026-08-01 00:00:00.000009+00', null, null);
+    insert into application_moderation_trust values ('${OXY_APP}', true);`);
 }
 
 beforeAll(async () => {
@@ -122,9 +192,13 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
-  await target.unsafe(
-    `delete from reputation_transactions where import_batch like 'cutover-test-${run}%'`,
-  );
+  for (const table of [
+    'reputation_conduct_effects',
+    'reputation_identity_bindings',
+    'reputation_transactions',
+  ]) {
+    await target.unsafe(`delete from ${table} where import_batch like 'cutover-test-${run}%'`);
+  }
   await source.end();
   await target.end();
   await dropTestDatabase(sourceUrl);
@@ -146,7 +220,10 @@ describe('the export', () => {
       verifiedSubjects: 1,
       balances: 3,
       subjects: 3,
+      bindings: 2,
+      effects: 1,
     });
+    expect(manifest.effectsDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(manifest.pointsSumCenti).toBe((2 + 10 - 12 + 12 + 3 + 3) * 100);
     expect(manifest.byRule).toEqual({
       endorsement_received: 1,
@@ -156,6 +233,9 @@ describe('the export', () => {
     });
     expect(manifest.canonicalDigest).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(Object.keys(manifest.files).sort()).toEqual([
+      'conduct_source.json',
+      'identity_bindings.ndjson',
+      'moderation_effects.ndjson',
       'reputation_balances.ndjson',
       'reputation_transactions.ndjson',
       'verified_subjects.ndjson',
@@ -460,6 +540,145 @@ describe('reconciliation', () => {
   });
 });
 
+describe('bindings and consequences', () => {
+  const standingOf = async (user: string) =>
+    (
+      await target<{ conduct_standing: string; conduct_active_risk: number }[]>`
+        select conduct_standing, conduct_active_risk from reputation_balances where user_id = ${user}`
+    )[0];
+
+  it('moves them with the ledger, keeps Oxy’s rows verbatim and derives the standing', async () => {
+    const [effect] = await target<
+      { user_id: string; strike_status: string; application_id: string; proof: string }[]
+    >`select user_id, strike_status, application_id, legacy->'effect'->>'proof_hash' as proof
+      from reputation_conduct_effects where id = ${id('e1')}`;
+    expect(effect).toEqual({
+      user_id: id('carol'),
+      strike_status: 'active',
+      application_id: boundApplicationId,
+      proof: 'sha256:x',
+    });
+    const bindings = await target<{ status: string; application_id: string | null }[]>`
+      select status, application_id from reputation_identity_bindings
+      where id in (${id('b1')}, ${id('b2')}) order by id`;
+    expect([...bindings]).toEqual([
+      { status: 'active', application_id: boundApplicationId },
+      { status: 'revoked', application_id: null },
+    ]);
+    expect(await standingOf(id('carol'))).toEqual({
+      conduct_standing: 'watch',
+      conduct_active_risk: 3,
+    });
+    const report = await reconcile(target, await readExport(directory));
+    expect(report.conduct).toEqual({ expected: 3, mismatchedIds: [] });
+    expect(report.derivation.conductRiskDifferences).toBe(0);
+  });
+
+  it('catches a moved row whose columns no longer say what Oxy’s did', async () => {
+    const exported = await readExport(directory);
+    await target`update reputation_conduct_effects set active_risk = 20 where id = ${id('e1')}`;
+    const report = await reconcile(target, exported);
+    expect(report.ok).toBe(false);
+    expect(report.conduct.mismatchedIds).toContain(id('e1'));
+    await target`update reputation_conduct_effects set active_risk = 3 where id = ${id('e1')}`;
+
+    await target`update reputation_identity_bindings
+      set legacy = jsonb_set(legacy, '{local_principal_id}', '"changed"') where id = ${id('b1')}`;
+    await expect(
+      importExport(target, exported, {
+        batch: batch('again'),
+        dryRun: false,
+        allowUnmappedApplications: true,
+      }),
+    ).rejects.toThrow('differ from the export');
+    await target`update reputation_identity_bindings
+      set legacy = jsonb_set(legacy, '{local_principal_id}', '"local_1"') where id = ${id('b1')}`;
+  });
+
+  it('is refused when the effects are not the ones the manifest counted', async () => {
+    const manifestPath = path.join(directory, 'manifest.json');
+    const original = await readFile(manifestPath, 'utf8');
+    const manifest = JSON.parse(original) as { effectsDigest: string; bindingsDigest: string };
+    await writeFile(
+      manifestPath,
+      JSON.stringify({ ...manifest, effectsDigest: 'sha256:0', bindingsDigest: 'sha256:0' }),
+    );
+    await expect(readExport(directory)).rejects.toThrow('binding digest, effect digest');
+    await writeFile(manifestPath, original);
+  });
+
+  it('rolls everything back when a column does not survive the move', async () => {
+    const exported = await readExport(directory);
+    await rollbackBatch(target, batch('main'), true);
+    const [effect] = exported.conduct.effects;
+    const doc = JSON.parse(effect?.doc as string) as { effect: Record<string, unknown> };
+    // A third decimal that `numeric(12,2)` cannot hold.
+    doc.effect.points = 3.005;
+    await expect(
+      importExport(
+        target,
+        {
+          ...exported,
+          conduct: {
+            ...exported.conduct,
+            effects: [{ id: id('e1'), doc: JSON.stringify(doc) }],
+          },
+        },
+        { batch: batch('main'), dryRun: false, allowUnmappedApplications: true },
+      ),
+    ).rejects.toThrow('rolled back');
+    expect(await count('reputation_transactions')).toBe(0);
+    expect(await count('reputation_conduct_effects')).toBe(0);
+    await importExport(target, exported, {
+      batch: batch('main'),
+      dryRun: false,
+      allowUnmappedApplications: true,
+    });
+  });
+
+  it('refuses a source this service cannot take as it is', async () => {
+    const exported = await readExport(directory);
+    const [effect] = exported.conduct.effects;
+    const doc = JSON.parse(effect?.doc as string) as {
+      effect: Record<string, unknown>;
+      strike: Record<string, unknown>;
+    };
+    doc.effect.transaction_id = 'missing';
+    doc.effect.reversal_transaction_id = 'missing_too';
+    doc.effect.policy_version_oxy_conduct = 'oxy.2099.1';
+    doc.strike.risk_points = 99;
+    const findings = inspectExport(
+      {
+        ...exported,
+        conduct: {
+          ...exported.conduct,
+          effects: [{ id: 'bad', doc: JSON.stringify(doc) }],
+          source: {
+            ...exported.conduct.source,
+            orphanStrikes: 1,
+            reviewerProfiles: 2,
+            policies: exported.conduct.source.policies.map((policy) => ({
+              ...policy,
+              multi_finding_cap: 9,
+            })),
+          },
+        },
+      },
+      new Map(),
+    );
+    expect(findings.blocking).toEqual([
+      'policy oxy.2026.1: differs from the policy this service applies',
+      '1 strikes belong to no effect',
+      'reporter or reviewer reputation profiles hold rows, and nothing here takes them',
+      'effect bad: its ledger row is not in the export',
+      'effect bad: its reversal row is not in the export',
+      'effect bad: decided under another conduct policy',
+      'effect bad: disagrees with its strike',
+    ]);
+    expect(findings.info.applicationsAllowedGlobalEffectsInSource).toBe(1);
+  });
+});
+
 describe('the way back', () => {
   it('refuses to remove a batch a row this service wrote now depends on', async () => {
     const dependant = id('native_reversal');
@@ -486,6 +705,8 @@ describe('the way back', () => {
       subjects: 1,
       balancesRecomputed: 0,
       balancesDeleted: 0,
+      bindings: 2,
+      effects: 1,
     });
     expect(await count('reputation_transactions')).toBe(6);
   });

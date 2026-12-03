@@ -451,6 +451,55 @@ export const ReputationBalanceSchema = ReputationBalanceSummarySchema.extend({
 });
 export type ReputationBalance = z.infer<typeof ReputationBalanceSchema>;
 
+/* -------------------------------------------------------------------------- */
+/*  Conduct: strikes and standing                                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * What a person's ACTIVE conduct risk means. Its own axis: points earned never
+ * cancel it, and it lapses with the risk. Shown to the person and to nobody else.
+ */
+export const CONDUCT_STANDINGS = ['good', 'watch', 'limited', 'restricted'] as const;
+export const ConductStandingSchema = z.enum(CONDUCT_STANDINGS);
+export type ConductStanding = z.infer<typeof ConductStandingSchema>;
+
+/** Which axis a decision's consequence landed on. */
+export const CONDUCT_EFFECT_TYPES = [
+  'conduct_penalty',
+  'report_abuse_penalty',
+  'review_abuse_penalty',
+] as const;
+export const ConductEffectTypeSchema = z.enum(CONDUCT_EFFECT_TYPES);
+export type ConductEffectType = z.infer<typeof ConductEffectTypeSchema>;
+
+export const CONDUCT_EFFECT_STATUSES = ['applied', 'reversed'] as const;
+export const CONDUCT_STRIKE_STATUSES = ['active', 'expired', 'reversed'] as const;
+
+/** One consequence of a decision, as its subject reads it. No code, no content, no third party. */
+export const ReputationConductEffectSchema = z.looseObject({
+  id: IdentifierSchema,
+  type: ConductEffectTypeSchema,
+  status: z.enum(CONDUCT_EFFECT_STATUSES),
+  points: ReputationPointsSchema,
+  /** The risk this consequence carries while its strike is active. */
+  activeRisk: z.number().min(0),
+  strike: z.enum(CONDUCT_STRIKE_STATUSES).nullable(),
+  expiresAt: TimestampSchema.nullable(),
+  policyVersion: z.string(),
+  decisionId: IdentifierSchema,
+  appliedAt: TimestampSchema,
+});
+export type ReputationConductEffect = z.infer<typeof ReputationConductEffectSchema>;
+
+export const ReputationConductSchema = z.looseObject({
+  standing: ConductStandingSchema,
+  activeRisk: z.number().min(0),
+  activeStrikes: z.number().int().min(0),
+  nextExpiryAt: TimestampSchema.nullable(),
+  effects: z.array(ReputationConductEffectSchema),
+});
+export type ReputationConduct = z.infer<typeof ReputationConductSchema>;
+
 export const ReputationInfluenceResultSchema = z.looseObject({
   context: ReputationInfluenceContextSchema,
   weight: z.number(),

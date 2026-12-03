@@ -13,6 +13,9 @@ Every deduction, and any gain that is not objectively verifiable. The report mus
 5. the jury found what the rule is about: `violation` for a deduction, a finding
    attributed to that role, and for bad-faith reporting a report-abuse finding.
 
+A deduction also needs an [identity binding](conduct.md#identity-binding) of that person to
+the reporting application, made no later than the action, and is the incident's only one.
+
 The subject is read from the case, not from the caller, so a decision about one person
 cannot be pointed at another. One decision changes one person under one rule once. A
 database `CHECK` refuses any row that takes points without a decision.

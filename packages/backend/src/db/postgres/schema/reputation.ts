@@ -16,11 +16,16 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import {
+  CONDUCT_EFFECT_STATUSES,
+  CONDUCT_EFFECT_TYPES,
+  CONDUCT_STANDINGS,
+  CONDUCT_STRIKE_STATUSES,
   REPUTATION_CATEGORIES,
   REPUTATION_CONTEXTS,
   REPUTATION_EVIDENCE_KINDS,
   REPUTATION_TARGET_ENTITY_TYPES,
   REPUTATION_TRANSACTION_STATUSES,
+  SEVERITIES,
   TRUST_TIERS,
 } from '@crowdsource.you/contracts';
 
@@ -365,6 +370,14 @@ export const reputationBalances = pgTable(
       .default(0.5),
     reliabilityAbuseScore: doublePrecision('reliability_abuse_score').notNull().default(0),
 
+    /** The conduct axis, derived from the active strikes and from nothing else. */
+    conductStanding: text('conduct_standing', { enum: CONDUCT_STANDINGS })
+      .notNull()
+      .default('good'),
+    conductActiveRisk: doublePrecision('conduct_active_risk').notNull().default(0),
+    conductActiveStrikes: integer('conduct_active_strikes').notNull().default(0),
+    conductNextExpiryAt: timestamptz(),
+
     lastTransactionId: text('last_transaction_id'),
     /** The earliest `expires_at` still counted: past it, a read derives afresh. */
     nextExpiryAt: timestamptz(),
@@ -377,6 +390,10 @@ export const reputationBalances = pgTable(
     check(
       'reputation_balances_trust_tier_check',
       sql`${t.trustTier} in (${sql.raw(inList(TRUST_TIERS))})`,
+    ),
+    check(
+      'reputation_balances_conduct_standing_check',
+      sql`${t.conductStanding} in (${sql.raw(inList(CONDUCT_STANDINGS))})`,
     ),
     // The leaderboard-shaped read ("who is above N") and tier audits.
     index('reputation_balances_trust_tier_idx').on(t.trustTier),
@@ -599,3 +616,153 @@ export type ReputationSourceWeightRow = typeof reputationSourceWeights.$inferSel
 export type ReputationTransactionRow = typeof reputationTransactions.$inferSelect;
 export type ReputationBalanceRow = typeof reputationBalances.$inferSelect;
 export type ReputationSubjectRow = typeof reputationSubjects.$inferSelect;
+
+/** How an application proved a person is its user. */
+export const REPUTATION_BINDING_TYPES = ['oauth_grant', 'session_proof'] as const;
+export type ReputationBindingType = (typeof REPUTATION_BINDING_TYPES)[number];
+
+/**
+ * `reputation_identity_bindings` — proof that a person is a user of an application.
+ * "No binding proof, no reputation effect": a deduction an application reports
+ * needs an active binding of that application, proven no later than the action.
+ *
+ * Written two ways: the person's own session registers it (`session_proof`: only
+ * somebody holding the person's token can), or the cutover moves Oxy's. No token or
+ * other proof material is ever stored.
+ */
+export const reputationIdentityBindings = pgTable(
+  'reputation_identity_bindings',
+  {
+    id: text('id').primaryKey(),
+    /** NULL only on a moved row no application here is bound to. */
+    applicationId: text('application_id'),
+    userId: text('user_id').notNull(),
+    bindingType: text('binding_type', { enum: REPUTATION_BINDING_TYPES }).notNull(),
+    status: text('status', { enum: ['active', 'revoked'] })
+      .notNull()
+      .default('active'),
+    verifiedAt: timestamptz().notNull(),
+    revokedAt: timestamptz(),
+    origin: text('origin', { enum: REPUTATION_ORIGINS }).notNull().default('crowdsource'),
+    importBatch: text('import_batch'),
+    /** Oxy's row, as it was, for a moved binding. Written only by the cutover; never served. */
+    legacy: jsonb('legacy'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('reputation_identity_bindings_user_application_idx').on(t.userId, t.applicationId),
+    // One live binding of its own per application and person; moved rows are keyed by Oxy's.
+    uniqueIndex('reputation_identity_bindings_own_active_key')
+      .on(t.applicationId, t.userId)
+      .where(sql`${t.status} = 'active' and ${t.origin} = 'crowdsource'`),
+    check(
+      'reputation_identity_bindings_type_check',
+      sql`${t.bindingType} in (${sql.raw(inList(REPUTATION_BINDING_TYPES))})`,
+    ),
+    check(
+      'reputation_identity_bindings_revoked_check',
+      sql`(${t.status} = 'revoked') = (${t.revokedAt} is not null)`,
+    ),
+    check(
+      'reputation_identity_bindings_import_batch_check',
+      sql`(${t.origin} = 'oxy_import') = (${t.importBatch} is not null)`,
+    ),
+  ],
+);
+
+/**
+ * `reputation_conduct_effects` — what one decision did on the conduct axis, and the
+ * strike it left. Oxy Trust kept this as two tables written together
+ * (`moderation_effects`, `conduct_strikes`); one row cannot disagree with itself.
+ *
+ * ONE PENALTY PER INCIDENT is the unique index on (incident, person, axis, decision
+ * revision): however many reports, applications' retries or rules name an incident,
+ * the second consequence is refused by the database.
+ *
+ * `strike_status` NULL means the decision left no strike (its findings stay inside
+ * the application). Active risk counts only while the strike is `active` and
+ * unexpired, so a lapse needs no job: it is derived at read time.
+ */
+export const reputationConductEffects = pgTable(
+  'reputation_conduct_effects',
+  {
+    id: text('id').primaryKey(),
+    incidentId: text('incident_id').notNull(),
+    caseId: text('case_id').notNull(),
+    decisionId: text('decision_id').notNull(),
+    decisionRevision: integer('decision_revision').notNull(),
+    userId: text('user_id').notNull(),
+    applicationId: text('application_id'),
+    effectType: text('effect_type', { enum: CONDUCT_EFFECT_TYPES }).notNull(),
+    status: text('status', { enum: CONDUCT_EFFECT_STATUSES }).notNull().default('applied'),
+    /** What the ledger row took, for the explanation. The ledger is the authority. */
+    points: points('points').notNull(),
+    activeRisk: doublePrecision('active_risk').notNull().default(0),
+    severity: text('severity', { enum: SEVERITIES }),
+    family: text('family'),
+    repetitionMultiplier: doublePrecision('repetition_multiplier').notNull().default(1),
+    multiFindingMultiplier: doublePrecision('multi_finding_multiplier').notNull().default(1),
+    policyVersion: text('policy_version').notNull(),
+    transactionId: text('transaction_id')
+      .notNull()
+      .references(() => reputationTransactions.id, { onDelete: 'cascade' }),
+    reversalTransactionId: text('reversal_transaction_id').references(
+      () => reputationTransactions.id,
+      { onDelete: 'set null' },
+    ),
+    reversalReason: text('reversal_reason'),
+    appliedAt: timestamptz().notNull(),
+    reversedAt: timestamptz(),
+    strikeStatus: text('strike_status', { enum: CONDUCT_STRIKE_STATUSES }),
+    riskExpiresAt: timestamptz(),
+    strikeResolvedAt: timestamptz(),
+    origin: text('origin', { enum: REPUTATION_ORIGINS }).notNull().default('crowdsource'),
+    importBatch: text('import_batch'),
+    /** Oxy's row, as it was, for a moved effect. Written only by the cutover; never served. */
+    legacy: jsonb('legacy'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('reputation_conduct_effects_incident_key').on(
+      t.incidentId,
+      t.userId,
+      t.effectType,
+      t.decisionRevision,
+    ),
+    index('reputation_conduct_effects_user_idx').on(t.userId, t.appliedAt.desc()),
+    index('reputation_conduct_effects_incident_revision_idx').on(t.incidentId, t.decisionRevision),
+    index('reputation_conduct_effects_transaction_idx').on(t.transactionId),
+    index('reputation_conduct_effects_import_batch_idx')
+      .on(t.importBatch)
+      .where(sql`${t.importBatch} is not null`),
+    check(
+      'reputation_conduct_effects_type_check',
+      sql`${t.effectType} in (${sql.raw(inList(CONDUCT_EFFECT_TYPES))})`,
+    ),
+    check(
+      'reputation_conduct_effects_status_check',
+      sql`${t.status} in (${sql.raw(inList(CONDUCT_EFFECT_STATUSES))})`,
+    ),
+    check(
+      'reputation_conduct_effects_severity_check',
+      sql`${t.severity} is null or ${t.severity} in (${sql.raw(inList(SEVERITIES))})`,
+    ),
+    check(
+      'reputation_conduct_effects_strike_check',
+      sql`${t.strikeStatus} is null or (${t.strikeStatus} in (${sql.raw(inList(CONDUCT_STRIKE_STATUSES))}) and ${t.severity} is not null and ${t.family} is not null)`,
+    ),
+    check(
+      'reputation_conduct_effects_reversal_check',
+      sql`(${t.status} = 'reversed') = (${t.reversedAt} is not null)`,
+    ),
+    check(
+      'reputation_conduct_effects_import_batch_check',
+      sql`(${t.origin} = 'oxy_import') = (${t.importBatch} is not null)`,
+    ),
+  ],
+);
+
+export type ReputationIdentityBindingRow = typeof reputationIdentityBindings.$inferSelect;
+export type ReputationConductEffectRow = typeof reputationConductEffects.$inferSelect;

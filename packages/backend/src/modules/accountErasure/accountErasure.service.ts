@@ -210,6 +210,8 @@ export async function eraseAccount(
     add(counts, 'reputation.flagsDeleted', reputation.flagsDeleted);
     add(counts, 'reputation.recordersReplaced', reputation.recordersReplaced);
     add(counts, 'reputation.linksDeleted', reputation.linksDeleted);
+    add(counts, 'reputation.effectsDeleted', reputation.effectsDeleted);
+    add(counts, 'reputation.bindingsDeleted', reputation.bindingsDeleted);
   });
 
   const reviewerId = await findReviewerIdByOxyUserId(db, oxyUserId);

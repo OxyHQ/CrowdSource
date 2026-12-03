@@ -40,8 +40,10 @@ Phase 1 moves the existing module here and changes none of the numbers:
 | `GET /reputation/rules`, `POST /reputation/award` | `GET /v1/reputation/rules`, `POST /v1/reputation/awards` | The catalog is the authority for the figure. |
 | `GET /reputation/:userId/balance`, `/transactions`, `/influence` | `GET /v1/reputation/subjects/{id}/balance`, `GET /v1/me/reputation*` | |
 
-Not moved yet, and named so nobody assumes otherwise: the consequence engine
-(`POST /reputation/moderation/effects`, conduct strikes, standing, identity bindings), the
+The consequence engine moved in a later phase ([conduct](../reputation/conduct.md)):
+`POST /reputation/moderation/effects` is gone, because the decision is this service's own, so
+the strike is written with the deduction; identity bindings are registered by the person's
+session. Not moved yet, and named so nobody assumes otherwise: the
 civic modules (personhood, vouching, attestations, validations) and the public
 leaderboard. Oxy keeps running them until their own phase. Deleting the Oxy module is a
 separate change that waits on all of it.
@@ -135,8 +137,7 @@ on the actors), so it was done rather than left as an unerased copy of personal 
 
 Named so none of it reads as done.
 
-- The decision-to-effect engine, strikes and standing (conduct axis), and Oxy's civic
-  modules.
+- Oxy's civic modules.
 - The appeals surface for reputation.
 - The SDK (`@crowdsource.you/core`) and the consumers' move onto it; the Oxy-side removal.
 

@@ -258,6 +258,29 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
       'src/db/postgres/repositories/reputationTrust.ts#upsertSourceWeight',
     ],
   },
+  reputation_conduct_effects: {
+    kind: 'tenant_attributed_not_tenant_owned',
+    shape: 'application_nullable',
+    why: 'A consequence on a PERSON’s conduct axis, shown to that person only; application_id names who reported it, not an owner.',
+    readers: [
+      'src/db/postgres/repositories/reputationConduct.ts#priorStrikeIncidents',
+      'src/db/postgres/repositories/reputationConduct.ts#appliedEffectsBeforeRevision',
+      'src/db/postgres/repositories/reputationConduct.ts#reverseEffectOfTransaction',
+      'src/db/postgres/repositories/reputationConduct.ts#effectsOfPerson',
+      'src/db/postgres/repositories/reputationConduct.ts#insertConductEffect',
+      'src/db/postgres/repositories/reputationConduct.ts#eraseConductOfPerson',
+    ],
+  },
+  reputation_identity_bindings: {
+    kind: 'tenant_attributed_not_tenant_owned',
+    shape: 'application_nullable',
+    why: 'A PERSON’s proof of presence in an application, written by the person’s own session; no tenant reads the table.',
+    readers: [
+      'src/db/postgres/repositories/reputationConduct.ts#findBindingBefore',
+      'src/db/postgres/repositories/reputationConduct.ts#insertSessionBinding',
+      'src/db/postgres/repositories/reputationConduct.ts#eraseConductOfPerson',
+    ],
+  },
   reputation_flags: {
     kind: 'no_tenant_dimension',
     shape: 'neither',
