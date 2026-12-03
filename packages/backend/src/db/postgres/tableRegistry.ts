@@ -189,6 +189,7 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
     shape: 'both_not_null',
     why: 'Credential resolution reads an application before any tenant context exists; its own id is half of every other table’s tenant key.',
     readers: [
+      'src/db/postgres/repositories/reputationTrust.ts#applicationExists',
       'src/db/postgres/repositories/accountErasure.ts#listApplicationTenants',
       'src/modules/console/console.routes.ts#pathOrganizationId',
       'src/modules/console/membership.service.ts#resolveApplicationForMember',
@@ -266,6 +267,25 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
       'src/db/postgres/repositories/reputationTrust.ts#insertFlag',
     ],
   },
+  reputation_account_links: {
+    kind: 'no_tenant_dimension',
+    shape: 'neither',
+    why: 'Which accounts belong to one PERSON, reported by Oxy’s identity service; a person belongs to no application.',
+    readers: [
+      'src/db/postgres/repositories/reputation.ts#eraseReputationSubject',
+      'src/db/postgres/repositories/reputationTrust.ts#linkedAmong',
+      'src/db/postgres/repositories/reputationTrust.ts#replaceAccountLinks',
+    ],
+  },
+  reputation_job_runs: {
+    kind: 'no_tenant_dimension',
+    shape: 'neither',
+    why: 'When this SERVICE’s own scheduled reputation jobs last ran and which task holds one; no tenant owns them.',
+    readers: [
+      'src/db/postgres/repositories/reputationTrust.ts#claimReputationJob',
+      'src/db/postgres/repositories/reputationTrust.ts#finishReputationJob',
+    ],
+  },
   reputation_balances: {
     kind: 'no_tenant_dimension',
     shape: 'neither',
@@ -294,6 +314,7 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
       'src/db/postgres/repositories/reputation.ts#eraseReputationSubject',
       'src/db/postgres/repositories/reputation.ts#findSubject',
       'src/db/postgres/repositories/reputation.ts#setVerifiedFromLedger',
+      'src/db/postgres/repositories/reputationTrust.ts#setIdentityBits',
       'src/db/postgres/repositories/reputation.ts#verifiedAmong',
       'src/db/postgres/repositories/reputation.ts#verifiedUsersOfSourceSince',
     ],

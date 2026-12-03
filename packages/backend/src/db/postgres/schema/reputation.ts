@@ -453,6 +453,11 @@ export const reputationSettings = pgTable(
     legalDocsPublishedVersion: text('legal_docs_published_version'),
     art27RepresentativeAppointedAt: timestamptz(),
     dpiaClosedAt: timestamptz(),
+    /**
+     * The one application whose identity signals are accepted (Oxy's identity
+     * service), designated by Trust & Safety. NULL: nobody's are.
+     */
+    identitySourceApplicationId: text('identity_source_application_id'),
     /** Who last changed a switch. */
     updatedBy: text('updated_by').notNull(),
     createdAt: createdAt(),
@@ -553,6 +558,39 @@ export const reputationTenantTerms = pgTable('reputation_tenant_terms', {
   signerEmail: text('signer_email').notNull(),
   purposes: text('purposes').array().notNull(),
   recordedByOxyUserId: text('recorded_by_oxy_user_id').notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/**
+ * Two accounts that belong to the same person, as Oxy's identity service reports
+ * it. Stored both ways round. The hook linked-account detection plugs into: today it
+ * is read where independence matters (a linked actor is a self-claim; a linked
+ * attendee is not independent).
+ */
+export const reputationAccountLinks = pgTable(
+  'reputation_account_links',
+  {
+    userId: text('user_id').notNull(),
+    linkedUserId: text('linked_user_id').notNull(),
+    /** Where the link came from, so a later detector's links are distinguishable. */
+    source: text('source', { enum: ['identity_signal'] }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.linkedUserId] }),
+    index('reputation_account_links_linked_idx').on(t.linkedUserId),
+    check('reputation_account_links_not_self_check', sql`${t.userId} <> ${t.linkedUserId}`),
+    check('reputation_account_links_source_check', sql`${t.source} in ('identity_signal')`),
+  ],
+);
+
+/** When each scheduled reputation job last ran, and which task holds it now. */
+export const reputationJobRuns = pgTable('reputation_job_runs', {
+  job: text('job').primaryKey(),
+  lastRunAt: timestamptz(),
+  leaseUntil: timestamptz(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

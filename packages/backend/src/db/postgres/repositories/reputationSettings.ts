@@ -20,6 +20,7 @@ export interface ReputationSettings {
   readonly legalDocsPublishedVersion: string | null;
   readonly art27RepresentativeAppointedAt: Date | null;
   readonly dpiaClosedAt: Date | null;
+  readonly identitySourceApplicationId: string | null;
 }
 
 export const SETTINGS_OFF: ReputationSettings = Object.freeze({
@@ -30,6 +31,7 @@ export const SETTINGS_OFF: ReputationSettings = Object.freeze({
   legalDocsPublishedVersion: null,
   art27RepresentativeAppointedAt: null,
   dpiaClosedAt: null,
+  identitySourceApplicationId: null,
 });
 
 const ID = 'reputation';
@@ -49,6 +51,7 @@ export async function readReputationSettings(db: PgHandle): Promise<ReputationSe
     legalDocsPublishedVersion: row.legalDocsPublishedVersion,
     art27RepresentativeAppointedAt: row.art27RepresentativeAppointedAt,
     dpiaClosedAt: row.dpiaClosedAt,
+    identitySourceApplicationId: row.identitySourceApplicationId,
   };
 }
 

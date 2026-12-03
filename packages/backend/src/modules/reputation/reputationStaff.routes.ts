@@ -28,6 +28,7 @@ const SettingsChangeSchema = z.strictObject({
   legalDocsPublishedVersion: z.string().min(1).max(64).nullable().optional(),
   art27RepresentativeAppointedAt: nullableDate,
   dpiaClosedAt: nullableDate,
+  identitySourceApplicationId: z.string().min(1).max(64).nullable().optional(),
 });
 
 const asDate = (value: string | null | undefined): Date | null | undefined =>

@@ -176,6 +176,13 @@
       "when": 1796266142233,
       "tag": "0024_reputation_generic_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796272332117,
+      "tag": "0025_reputation_identity_and_jobs",
+      "breakpoints": true
     }
   ]
 }

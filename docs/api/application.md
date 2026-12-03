@@ -96,6 +96,7 @@ holding `crowdsource:enforcement:write` can do nothing with it today.
 | POST | `/v1/reputation/awards` | `crowdsource:reputation:write` |
 | GET | `/v1/reputation/subjects/{userId}/balance` | `crowdsource:reputation:read` |
 | POST | `/v1/reputation/restorations` | `crowdsource:reputation:write` |
+| PUT | `/v1/reputation/subjects/{userId}/identity-signals` | `crowdsource:reputation:write` |
 
 The reputation routes are described under [Reputation](#reputation).
 
@@ -315,6 +316,8 @@ an append-only ledger and a balance derived from it. The full description is in
 - `GET /v1/reputation/subjects/{userId}/balance` returns `total`, `trustTier` and
   `reviewableByJury`. A third party needs a declared `purpose` and the person's consent
   ([purposes](../reputation/purposes-and-consent.md)). There is no anonymous read.
+- `PUT /v1/reputation/subjects/{userId}/identity-signals` is Oxy's identity service only
+  ([integration](../reputation/integration.md#identity-signals-oxy)).
 - Writes answer `503` while the ledger is off; reads while scoring is not active
   ([gates](../reputation/gates.md)).
 

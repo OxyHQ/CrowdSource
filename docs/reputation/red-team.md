@@ -13,15 +13,26 @@
 | Buying standing | No rule can be about money, no weight can take money as input. |
 | Pointing a decision at the wrong person | The case must name the person (see [jury-and-appeals.md](jury-and-appeals.md)). |
 
-Not covered yet: linked accounts belonging to one person (there is no linkage signal),
-and forged evidence beyond what an audit finds.
+A person's linked accounts, when Oxy's identity service reports them, count as the same
+person: an award between them earns nothing and they are not independent attendees.
+
+Not covered yet: **detecting** linked accounts (only reported links count), and forged
+evidence beyond what an audit finds.
 
 ## Scheduled jobs
 
-    bun dist/scripts/reputation-maintenance.js recompute-weights    # monthly
-    bun dist/scripts/reputation-maintenance.js sweep-reciprocity    # daily
+The service runs them itself (`modules/reputation/maintenance.ts`): every task ticks hourly,
+and a lease on the job's row lets one of them run it once per period.
 
-Both are idempotent and print counts only. Nothing schedules them yet.
+| Job | Period |
+| --- | --- |
+| Source weights | every 30 days |
+| Collusion check | every 24 hours |
+
+**Both do nothing while scoring is not active.** They can also be run by hand:
+
+    bun dist/scripts/reputation-maintenance.js recompute-weights
+    bun dist/scripts/reputation-maintenance.js sweep-reciprocity
 
 Alerts are `reputation.anomaly` log lines (application and per-person velocity, self-claims,
 limits reached).

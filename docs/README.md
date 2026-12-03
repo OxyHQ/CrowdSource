@@ -18,7 +18,7 @@ first decision, in five steps.
 | [`runbooks/`](./runbooks/README.md) | Dead letters, outbox backlogs, cases that cannot empanel, and the two audit trails. |
 | [`agent-rules.md`](./agent-rules.md) | The reasoning behind the rules in the root `AGENTS.md`: tenancy, outbox, idempotency, Oxy integration, deployment. |
 | [`architecture/`](./architecture/README.md) | Decision records and the threat model: why CrowdSource diverges from the plan's infrastructure, the universal case envelope, the reputation axes, and appeals. |
-| [`reputation.md`](./reputation.md) | The approved unified reputation system: action catalog, fixed tiers, formula, source weighting, juries and appeals, and the integration contract. **Approved, not activated, not yet served.** |
+| [`reputation.md`](./reputation.md) | The approved unified reputation system: action catalog, fixed tiers, formula, source weighting, juries and appeals, and the integration contract. **Approved, built in part, not activated.** |
 | [`legal/`](./legal/README.md) | The v1.0 legal texts, published verbatim: Terms of Use, Privacy Notice, API Terms and DPA (template), Points Catalog legal rules, rules for integrators, council agreement (template). |
 
 [Canonical organization identity and cutover](architecture/central-organizations.md)

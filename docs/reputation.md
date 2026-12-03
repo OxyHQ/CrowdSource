@@ -4,21 +4,18 @@ The unified Oxy reputation system: one reputation per person, computed and store
 only in the CrowdSource backend, fed by generic actions that applications report
 and that juries confirm.
 
-> **Status: approved, not activated, not yet served.** Legal approved the design
-> on 2026-12-03 and Nate approved the plan the same day. **Reputation is off.**
-> Nothing in this tree computes a point, and no route, SDK method or webhook
-> event for reputation exists. Everything below describes the approved design
-> and is written in the present tense of that design, not of the code. Where the
-> code already does something different, [What the code does
-> today](#what-the-code-does-today) says so.
+> **Status: approved, built in part, not activated.** Legal approved the design on
+> 2026-12-03 and Nate approved the plan the same day. **Reputation is off.** The
+> ledger, the catalogs, the formula and the API are in the code and deployed, and
+> they answer nothing and score nobody until the database settings record says so.
 >
-> It stays off until all three of these are true:
+> It stays off until, among the [recorded gates](./reputation/gates.md):
 >
-> 1. these documents are live on oxy.so;
-> 2. Nate appoints the EU representative under GDPR Article 27;
-> 3. Legalus closes the Data Protection Impact Assessment (DPIA).
+> 1. the EU representative under GDPR Article 27 is appointed (**not yet**);
+> 2. the Data Protection Impact Assessment (DPIA) is closed (**not yet**).
 >
-> Until then no one is scored and no one's reputation is read. Do not build an
+> The legal documents are [published on oxy.so](#legal-documents). Until
+> activation no one is scored and no one's reputation is read. Do not build an
 > integration that assumes otherwise.
 
 **The legal documents are the binding text.** This page is the technical
@@ -48,18 +45,18 @@ marked **Open point** below.
 
 ## What the code does today
 
-The approved design asks for several things the code on `main` does not do. They
-are listed first so that nobody reads the rest as a description of behaviour.
+The implementation is documented in [`reputation/`](./reputation/README.md). This
+is where it still differs from, or falls short of, the approved design.
 
 | The approved design | `main` today |
 | --- | --- |
-| A points ledger, a source-weight computation, a Points Catalog and the decays. | **Not built.** No module under `packages/backend/src/modules` computes points or a source weight, and none holds a catalog. |
-| A reputation API for integrators, and SDK methods to send a catalog action. | **Not served.** `docsClaims.test.ts` asserts that no route matches `/reputation`. `@crowdsource.you/core` has no reputation method. See [Integration API](#integration-api). |
-| A deduction needs a jury of 5 that decides 3 of 5. | **Different.** The moderation jury opens at 3 reviewers and escalates through 5 to 7 (`COMMUNITY_ROUNDS` in `modules/sortition/panelSpec.ts`), with the thresholds in `modules/consensus/consensus.ts`. A 5-juror, 3-of-5 jury for reputation is not implemented. |
-| A 30-day appeal window. | **Not built.** [The appeals ADR](./architecture/appeals.md) records "no appeal deadline" as a deliberate choice that waits on the retention work. |
-| Case data deleted 30 days after the final decision or appeal. | **Not built.** `cases.retention_days` is recorded and nothing sweeps a case ([account erasure](./architecture/account-erasure.md#not-covered-yet)). |
-| Reputation computed here, and the Oxy Trust module removed from the Oxy API. | **Not reflected yet.** [ADR 0003](./architecture/0003-reputation-axes.md) and [`api/README.md`](./api/README.md#what-is-not-served) still describe a one-way bridge that emits a decision to Oxy Trust. They describe the architecture before this plan and are **not edited by this change**; they will be revised when the implementation lands. |
-| A signed webhook that carries decisions back. | **Exists** for moderation decisions. See [webhooks](./api/webhooks.md). It carries no reputation effect. |
+| Ledger, catalog, formula, source weights, decays, juries for deductions, API. | **Built, dark.** v4 prices until a v5 date is recorded; a deduction needs a final 5-juror, 3-of-5 decision of the case naming the person. |
+| SDK methods to send a catalog action. | **Not built.** `@crowdsource.you/core` has no reputation method. |
+| The moderation jury itself produces the 3-of-5 decision. | **Different.** The moderation jury opens at 3 and escalates through 5 to 7 (`modules/sortition/panelSpec.ts`); the ledger accepts only a decision that meets 5 and 3 of 5. |
+| A 30-day appeal window. | **Fields only.** A deduction records `appealableUntil`; there is no appeal screen for reputation, and [case appeals](./architecture/appeals.md) have no deadline. |
+| Case data deleted 30 days after the final decision or appeal. | **Not built.** Nothing sweeps a case ([account erasure](./architecture/account-erasure.md#not-covered-yet)). |
+| Ledger entries kept for the life of the account plus 12 months, then anonymised. | **Different.** A deleted account's rows are erased at once ([account erasure](./architecture/account-erasure.md#reputation)). |
+| The Oxy Trust module removed from the Oxy API. | **Not yet.** The data cutover has not run; Oxy is still the live store. The consequence engine and civic modules still run there. |
 
 One thing the approved design does **not** change: a reviewer still never sees
 anyone's reputation, and a vote still counts as one. Source weight (below)
@@ -114,18 +111,15 @@ points = base × sourceWeight × dailyDecay × perSourceDecay      then clamped 
 - **`dailyDecay`.** The first event of the day for that person and action type
   counts in full. The n-th is multiplied by `0.5^(n−1)`. **Penalties are never
   reduced by repetition.**
-- **`perSourceDecay`.** Over a 30-day window, further positives from the same
-  source lose value after the first ones; a positive from an independent source
-  starts again at full value. **Open point:** the approved plan fixes this
-  behaviour but gives no curve. The curve will be published with the catalog
-  version that is activated, and is not stated here so that it is not invented.
+- **`perSourceDecay`.** `1 / (1 + max(0, P − 1) / 50)`, where `P` is the positive
+  points the person got from that source in 30 days. An independent source starts
+  again at full value.
 - **No diversity bonus.** Events arriving from many different sources earn
   nothing extra.
 - **The rules are fixed, public and versioned.** There is no machine learning in
   scoring, in source weights or in juror selection. Any future use would need a
   new legal review ([catalog legal rules §1.2](./legal/catalog-legal-rules.md)).
-- **Precision and rounding** of the stored result are not specified by the
-  approved plan.
+- **Precision.** Points are stored to two decimals.
 
 ### Worked examples
 
@@ -249,13 +243,12 @@ Publishing is not scored for quality, only for existing. Everyday actions are
 worth 0.01, not 1. Every subtraction needs a 5-person jury deciding 3 of 5 and is
 not softened by repetition.
 
-> **Open point: the pair period.** The approved plan says each pair of people
-> counts **once per 90 days** per action type for agreements and counterpart
-> attestations. The catalog legal rules say **once per published Catalog period,
-> by default a rolling 12 months** ([§2](./legal/catalog-legal-rules.md)), and
-> the API terms say "per published period". The two numbers differ. This page
-> does not choose: the period in force is the one in the catalog version that is
-> activated. It needs reconciling before activation.
+> **Open point: the pair period.** The code counts each unordered pair **once per
+> 90 days** per action type, which is the approved plan and was confirmed on
+> 2026-12-03. The published [catalog legal rules §2](./legal/catalog-legal-rules.md)
+> and API terms still say once per published Catalog period, by default a rolling
+> 12 months. Legal texts change only as a new version from Legalus; this needs one
+> before activation.
 
 ## What never adds or subtracts
 
@@ -302,12 +295,12 @@ Reproduced from the approved plan; the binding wording is
 
 **What exists in code today**
 
-The moderation jury, its blindness, its appeals (a new panel, the appeal ladder)
-and its signed decision webhooks exist and are documented in
+The ledger enforces the 5-juror, 3-of-5 rule, the case-and-person binding, the
+30-day `appealableUntil` and restorations
+([juries](./reputation/jury-and-appeals.md)). The moderation jury, its blindness,
+its appeals and its signed decision webhooks are in
 [appeals](./architecture/appeals.md), [policies](./policies/README.md) and
-[webhooks](./api/webhooks.md). They do not yet produce reputation, do not use a
-3-of-5 rule, and do not carry the 30-day window or the 30-day deletion.
-[What the code does today](#what-the-code-does-today) lists the differences.
+[webhooks](./api/webhooks.md). No decision produces reputation on its own.
 
 ## By context
 
@@ -336,9 +329,11 @@ housing, immigration and policing ([API terms §5](./legal/third-party-api-terms
 (for example Homiio rentals or FairCoin aid) may take reputation into account
 only with human or jury review available and a right to contest.
 
-> **Open point: housing.** The approved plan lists the third-party prohibition as
-> "credit, employment, insurance, immigration or policing". The v1.0 legal texts
-> add *access to housing*. This page follows the legal texts.
+> **Open point: housing.** The code refuses third-party reads for credit,
+> employment, insurance, immigration and policing, and **allows a third party to
+> declare `housing`**. The published v1.0 legal texts also prohibit *access to
+> housing* for third parties. The two must be reconciled before activation; no
+> third party has signed terms, so none can read today.
 
 ## Abuse defences
 
@@ -378,8 +373,8 @@ Every change is appended and nothing is rewritten. A row records:
 
 The ledger does not store case content. Entries are kept for the life of the
 account plus 12 months, then anonymised
-([catalog legal rules §1.6](./legal/catalog-legal-rules.md)). The row layout is
-the approved design's; **no schema for it exists in the repository yet.**
+([catalog legal rules §1.6](./legal/catalog-legal-rules.md)); the code does not do
+this yet (see [the first table](#what-the-code-does-today)).
 
 ## Migration from the v4 rules
 
@@ -405,16 +400,14 @@ The planned base mapping:
 
 From activation of the new code, no v4 subtraction is applied without a jury
 `decisionId` (3 of 5), even while the numeric value is kept until the version
-changes. Weights and decays are not rewritten onto migrated history. The v4
-ledger is not in this repository.
+changes. Weights and decays are not rewritten onto migrated history. The move is
+the [cutover runbook](./runbooks/reputation-cutover.md); it has not been run.
 
 ## Integration API
 
-> **Not yet served.** There is no reputation route, no SDK method for it and no
-> reputation webhook event. This section states the intended contract in prose
-> only. It names no endpoint, because none exists; the route tables in
-> [`api/`](./api/README.md) list what is served, and a reputation route is
-> asserted absent by `docsClaims.test.ts`.
+> **Served, and off.** The HTTP surface is in
+> [integration](./reputation/integration.md) and answers `503` until activation.
+> There is no SDK method and no reputation webhook event yet.
 
 The intended contract, as approved:
 
@@ -444,7 +437,7 @@ The intended contract, as approved:
 The binding wording is [`legal/docs-reputation-legal.md`](./legal/docs-reputation-legal.md)
 (the integrator page) and [`legal/third-party-api-terms-and-dpa.md`](./legal/third-party-api-terms-and-dpa.md).
 
-What does exist and is unrelated to reputation: the moderation API in
+Also available, and unrelated to reputation: the moderation API in
 [`api/`](./api/README.md), where an application sends a report and receives a
 decision.
 
@@ -463,7 +456,7 @@ and the reputation level separately, and never "verified identity".
 The six documents below are Legalus's v1.0 wording, published verbatim in
 [`legal/`](./legal/README.md). Placeholders in them are left as written.
 
-| Document | In this repository | Intended oxy.so page |
+| Document | In this repository | Published page |
 | --- | --- | --- |
 | Terms of Use (users and jurors) | [`legal/crowdsource-terms.md`](./legal/crowdsource-terms.md) | `https://oxy.so/transparency/legal/crowdsource-terms/` |
 | Privacy Notice | [`legal/crowdsource-privacy.md`](./legal/crowdsource-privacy.md) | `https://oxy.so/transparency/legal/crowdsource-privacy/` |
@@ -472,24 +465,15 @@ The six documents below are Legalus's v1.0 wording, published verbatim in
 | Legal rules for integrators | [`legal/docs-reputation-legal.md`](./legal/docs-reputation-legal.md) | `https://oxy.so/transparency/legal/crowdsource-integrators/` |
 | Council collaboration agreement (template) | [`legal/council-agreement.md`](./legal/council-agreement.md) | `https://oxy.so/transparency/legal/crowdsource-council/` |
 
-**The oxy.so pages are not yet published.** They are the paths the website will
-serve; until it does they do not resolve. This page's own intended address is
-`https://oxy.so/developers/docs/crowdsource/reputation/`, and that does not
-resolve until CrowdSource is added to the website's docs registry.
+The technical pages are
+<https://oxy.so/developers/docs/crowdsource/> and
+<https://oxy.so/developers/docs/crowdsource/reputation/>.
 
 ## What this page cannot tell you
 
-- **That reputation works.** It is not implemented in this tree and not active.
-- **The `perSourceDecay` curve, the rounding of stored points, or the pair
-  period.** Not fixed by the approved plan, or fixed differently in two places.
-  See the open points above.
-- **The API shape.** No reputation route, SDK method or webhook event exists, so
-  there is no schema to cite.
-- **A reputation schema.** The ledger's fields are the approved design's; no
-  table exists yet.
-- **That the 3-of-5 jury, the 30-day appeal window or the 30-day case deletion
-  exist.** They do not, as [the first table](#what-the-code-does-today) says.
-- **Whether the Article 27 representative or the DPIA are in place.** Both are
-  open activation gates; this page does not track them.
+- **That reputation is running.** It is built in part and not active.
+- **Which side of the two open points above will win** (pair period, housing).
+- **Whether the Article 27 representative or the DPIA are in place** after
+  2026-12-03; the [settings record](./reputation/gates.md) is what counts.
 - **What the Oxy Trust removal changes elsewhere.** That is Oxy's repository, not
   this one.

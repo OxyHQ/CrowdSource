@@ -12,6 +12,7 @@ are no environment variables for any of this.
 | `legalDocsPublishedVersion` | Published terms, privacy, API terms with DPA, integrator docs. |
 | `art27RepresentativeAppointedAt` | GDPR Art. 27 representative appointed. |
 | `dpiaClosedAt` | Data protection impact assessment closed. |
+| `identitySourceApplicationId` | The one application whose [identity signals](integration.md#identity-signals-oxy) are accepted. |
 
 ## Refusals
 
@@ -32,3 +33,5 @@ Trust & Safety (`security` role), audited:
     bun dist/scripts/reputation-settings.js set --by=<oxy user id> --target-database=<db> \
       --ledger=on --catalog-reviewed-version=5 --legal-docs-version=1.0 \
       --art27-appointed-at=<date> --dpia-closed-at=<date> --active=on
+
+`--identity-source=<application id>` names the identity source.

@@ -436,6 +436,11 @@ beforeAll(async () => {
     purposes: ['housing'],
     grantedAt: new Date(),
   });
+  // Linked accounts, stored both ways round.
+  await db.insert(schema.reputationAccountLinks).values([
+    { userId: PERSON, linkedUserId: OTHER, source: 'identity_signal' },
+    { userId: OTHER, linkedUserId: PERSON, source: 'identity_signal' },
+  ]);
   await db.insert(schema.reputationFlags).values({
     id: `aud_${randomUUID().replace(/-/g, '')}`,
     kind: 'reciprocity',
@@ -494,6 +499,7 @@ describe('before the erasure', () => {
         'organization_members',
         'organizations',
         'reports',
+        'reputation_account_links',
         'reputation_balances',
         'reputation_consents',
         'reputation_flags',
@@ -579,6 +585,7 @@ describe('the erasure', () => {
       'reputation.consentsDeleted': 1,
       'reputation.flagsDeleted': 1,
       'reputation.recordersReplaced': 2,
+      'reputation.linksDeleted': 2,
     });
     expect(JSON.stringify(counts)).not.toContain(PERSON);
   });
