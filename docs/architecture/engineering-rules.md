@@ -105,6 +105,10 @@ Expo Router + React Native Web from one codebase. `app/_layout.tsx` is the SOLE 
 
 Case material must never reach device storage, logs or analytics. `utils/storage.ts` is for preferences only; anything the server issues belongs to the SDK's secure session storage.
 
+## The environment holds secrets only
+
+A variable that is the same in every deployment is not configuration. It is a second place for the value to live, one that no test reads and no review sees, and it fails differently in each place that forgets it: a build without the client id shipped a sign-in screen with no button, and a task definition edit could move a jury threshold with nothing recording why. So ports, limits, thresholds, sample sizes, endpoints and public identifiers are constants in code, changed by a reviewed commit. What stays in the environment is what must not be in the repository (`DATABASE_URL`, `MIGRATOR_DATABASE_URL`, `WEBHOOK_SECRET_ENCRYPTION_KEY`, `OXY_FILES_WEBHOOK_SECRET`) and `NODE_ENV`. `OXY_API_URL` is read only so a test or a local process can point at a stub; production never sets it. `AWS_REGION` and `OXY_ECOSYSTEM_ACTIVITY_ENABLED` are read by `@oxy.so/core` and injected by oxy-infra, not defined here.
+
 ## AWS deployment
 
 - **Port**: `3000` | **Domain**: `api.crowdsource.oxy.so` | **Reviewer**: Cloudflare **Worker** `crowdsource-frontend` at `crowdsource.oxy.so` (`packages/reviewer/wrangler.toml`) | **Console**: Worker `crowdsource-console` at `console.crowdsource.oxy.so` (`packages/console/wrangler.toml`), deployed by the same release as the reviewer whenever the console changed. Neither is a Pages project: a Pages project always serves `<project>.pages.dev` with no way to switch it off, and `workers_dev = false` is what leaves the real hostname as the only way in. Cloudflare writes the DNS record for a custom domain itself, and refuses a hostname that already has externally managed records (`code: 100117`) — so the release writes no DNS, and a hand-made record for either hostname blocks the deploy.
