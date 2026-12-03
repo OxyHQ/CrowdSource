@@ -22,7 +22,8 @@ nothing writes to the ledger and nobody is shown a score.
 | Document | Covers |
 | --- | --- |
 | [catalog.md](catalog.md) | Versions, generic actions, categories, the four tiers, and what may never be a rule. |
-| [catalog-v5.md](catalog-v5.md) / [catalog-v5.json](catalog-v5.json) | The full v5 catalog as sent to Legal, generated from the code's own data file. |
+| [catalog-v6.md](catalog-v6.md) / [catalog-v6.json](catalog-v6.json) | The full v6 catalog, generated from the code's own data file. |
+| [catalog-v5.md](catalog-v5.md) / [catalog-v5.json](catalog-v5.json) | The retired v5 catalog, archived. It never took effect. |
 | [formula.md](formula.md) | How a figure is computed: source weight, daily decay, per-source decay, clamp, floor, expiry. |
 | [civic.md](civic.md) | Civic validations and personhood audits in this jury, the vouch cascade, and what stays in Oxy. |
 | [conduct.md](conduct.md) | Identity bindings, conduct strikes, standing, and one penalty per incident. |

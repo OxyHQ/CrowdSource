@@ -15,6 +15,7 @@ import {
 import { linkedAmong } from '../../db/postgres/repositories/reputationTrust';
 import type { PgTransactionHandle } from '../../db/postgres/withTenant';
 import type { CatalogRule } from './catalog/catalogSchema';
+import { pairPeriod, pairWindowStart } from './catalog/pairWindow';
 import { fromCenti, toCenti } from './points';
 
 /**
@@ -42,7 +43,8 @@ export type StopKind =
   | 'deduction_cap'
   | 'no_deductions';
 
-const REASONS: Record<StopKind, string> = {
+/** The pair reason names its rule's own period, so it is written where the rule is. */
+const REASONS: Record<Exclude<StopKind, 'pair'>, string> = {
   self_claim: 'Reported by the person it is about. A self-reported action does not earn points.',
   counterparty_only:
     'The other party’s word alone does not count; this needs evidence from a third party.',
@@ -53,7 +55,6 @@ const REASONS: Record<StopKind, string> = {
   oncePerActorPerPerson:
     'This person has already been credited by the same person for this action; no points were awarded.',
   oncePerTarget: 'This was already counted; no points were awarded.',
-  pair: 'These two people have already been counted for this action in the last 90 days.',
   actor_not_eligible: 'The account that reported this cannot count yet; no points were awarded.',
   attendees: 'This needs at least five verified attendees who are independent of the organizer.',
   deduction_cap: 'The most this rule can take in 30 days was reached.',
@@ -72,7 +73,7 @@ export interface Verdict {
   readonly deductionRoom: number | null;
 }
 
-const stop = (kind: StopKind): Verdict => ({
+const stop = (kind: Exclude<StopKind, 'pair'>): Verdict => ({
   stop: { kind, reason: REASONS[kind] },
   deductionRoom: null,
 });
@@ -190,9 +191,10 @@ export async function judgeAward(
       return stop('oncePerActorPerPerson');
     }
     if (rule.pair) {
-      const since = new Date(now.getTime() - rule.pair.windowDays * DAY_MS);
+      const since = pairWindowStart(rule.pair, now);
       if ((await countPairPaying(tx, rule.ruleId, award.userId, award.actorId, since)) > 0) {
-        return stop('pair');
+        const reason = `These two people have already been counted for this action in the last ${pairPeriod(rule.pair)}.`;
+        return { stop: { kind: 'pair', reason }, deductionRoom: null };
       }
     }
     if (rule.actor) {

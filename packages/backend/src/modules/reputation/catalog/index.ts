@@ -8,6 +8,7 @@ import { CATALOG_NOTICE_DAYS, REPUTATION_SINGLE_EVENT_CAP } from '../constants';
 import { toCenti } from '../points';
 import catalogV4 from './catalog.v4.json';
 import catalogV5 from './catalog.v5.json';
+import catalogV6 from './catalog.v6.json';
 import { CatalogSchema, type CatalogFile, type CatalogRule } from './catalogSchema';
 import { legalProblems } from './legalValidator';
 
@@ -15,15 +16,17 @@ import { legalProblems } from './legalValidator';
  * The reputation catalogs: every version this service has priced anything under, or
  * announced.
  *
- * The rules are data (`catalog.v4.json`, `catalog.v5.json`), validated here at load.
+ * The rules are data (`catalog.v4.json`, `catalog.v5.json`, `catalog.v6.json`),
+ * validated here at load.
  * There is no table and no endpoint that edits a rule, so nobody can re-price an
  * action and thereby move a person's standing by hand; changing a rule is a reviewed
  * change to a file that bumps a version. A ledger row keeps the version that priced
  * it, so a later catalog never reprices history.
  *
- * v4 is the baseline. v5 is announced and takes effect only at the date recorded in
+ * v4 is the baseline. v6 is announced and takes effect only at the date recorded in
  * the reputation settings, which must be at least 30 days after its announcement:
- * landing it changes nothing on its own.
+ * landing it changes nothing on its own. v5 is retired: v6 superseded it before it
+ * ever took effect, and it is kept as the record of what was announced.
  */
 
 export type { CatalogFile, CatalogRule };
@@ -97,14 +100,28 @@ export function loadCatalog(raw: unknown): CatalogFile {
 }
 
 export const BASELINE_CATALOG: CatalogFile = loadCatalog(catalogV4);
-export const NEXT_CATALOG: CatalogFile = loadCatalog(catalogV5);
+export const RETIRED_CATALOG_V5: CatalogFile = loadCatalog(catalogV5);
+export const NEXT_CATALOG: CatalogFile = loadCatalog(catalogV6);
 
 /** Every registered catalog, oldest first. */
-export const CATALOGS: readonly CatalogFile[] = Object.freeze([BASELINE_CATALOG, NEXT_CATALOG]);
+export const CATALOGS: readonly CatalogFile[] = Object.freeze([
+  BASELINE_CATALOG,
+  RETIRED_CATALOG_V5,
+  NEXT_CATALOG,
+]);
 
-if (BASELINE_CATALOG.status !== 'active' || NEXT_CATALOG.status !== 'proposed') {
-  throw new Error('v4 is the active baseline and v5 is proposed until its effective date.');
+if (
+  BASELINE_CATALOG.status !== 'active' ||
+  RETIRED_CATALOG_V5.status !== 'retired' ||
+  NEXT_CATALOG.status !== 'proposed'
+) {
+  throw new Error(
+    'v4 is the active baseline, v5 retired and v6 proposed until its effective date.',
+  );
 }
+
+/** The version the generic catalog began at: rows from it on were priced by the formula. */
+export const FIRST_GENERIC_CATALOG_VERSION = RETIRED_CATALOG_V5.version;
 
 /**
  * The catalog version Oxy Trust's rules ended at. Rows moved from Oxy are stamped
@@ -114,22 +131,23 @@ if (BASELINE_CATALOG.status !== 'active' || NEXT_CATALOG.status !== 'proposed') 
 export const LEGACY_CATALOG_VERSION = BASELINE_CATALOG.version;
 
 /**
- * The problem with an effective date for v5, or `null`. At least 30 days after the
+ * The problem with an effective date for the next catalog, or `null`. At least 30 days after the
  * announcement, and only a reviewed catalog.
  */
 export function effectiveDateProblem(effectiveFrom: Date): string | null {
-  if (!NEXT_CATALOG.legalReview?.reviewed) return 'catalog v5 has not passed legal review';
+  const name = `catalog v${NEXT_CATALOG.version}`;
+  if (!NEXT_CATALOG.legalReview?.reviewed) return `${name} has not passed legal review`;
   const announced = new Date(NEXT_CATALOG.announcedAt ?? Number.NaN);
   const earliest = announced.getTime() + CATALOG_NOTICE_DAYS * 24 * 60 * 60 * 1000;
   if (!(effectiveFrom.getTime() >= earliest)) {
-    return `catalog v5 needs at least ${CATALOG_NOTICE_DAYS} days of notice: the earliest effective date is ${new Date(earliest).toISOString()}`;
+    return `${name} needs at least ${CATALOG_NOTICE_DAYS} days of notice: the earliest effective date is ${new Date(earliest).toISOString()}`;
   }
   return null;
 }
 
 /** The catalog that prices an award reported at `now`. */
-export function catalogAt(now: Date, v5EffectiveFrom: Date | null): CatalogFile {
-  return v5EffectiveFrom !== null && now.getTime() >= v5EffectiveFrom.getTime()
+export function catalogAt(now: Date, nextEffectiveFrom: Date | null): CatalogFile {
+  return nextEffectiveFrom !== null && now.getTime() >= nextEffectiveFrom.getTime()
     ? NEXT_CATALOG
     : BASELINE_CATALOG;
 }

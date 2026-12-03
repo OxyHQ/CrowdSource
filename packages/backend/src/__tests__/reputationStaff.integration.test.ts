@@ -49,7 +49,7 @@ const as = (userId: string) => ({ 'x-test-oxy-user': userId });
 
 const SETTINGS = '/v1/trust-safety/reputation/settings';
 const gates = {
-  catalogReviewedVersion: 5,
+  catalogReviewedVersion: 6,
   legalDocsPublishedVersion: '1.0',
   art27RepresentativeAppointedAt: '2026-12-01T00:00:00.000Z',
   dpiaClosedAt: '2026-12-02T00:00:00.000Z',
@@ -102,7 +102,7 @@ describe('the settings routes', () => {
 
     // A gate cannot be removed from under a running switch.
     expect((await change({ dpiaClosedAt: null })).status).toBe(409);
-    // Nor can v5 be scheduled without its notice.
+    // Nor can v6 be scheduled without its notice.
     const soon = await change({ nextCatalogEffectiveFrom: '2026-12-10T00:00:00.000Z' });
     expect(soon.status).toBe(409);
     expect(soon.body.error.message).toContain('30 days');
@@ -139,7 +139,7 @@ describe('a third party’s signed terms', () => {
     signedAt: '2026-12-03T00:00:00.000Z',
     signerName: 'A Signer',
     signerEmail: 'signer@example.test',
-    purposes: ['housing'],
+    purposes: ['marketplace_trust'],
   };
   const path = (applicationId: string) =>
     `/v1/trust-safety/applications/${applicationId}/reputation-terms`;
@@ -175,7 +175,7 @@ describe('a third party’s signed terms', () => {
     ).toBe(204);
     expect(await findTenantTerms(getPostgresDatabase(), tenant.applicationId)).toMatchObject({
       apiTermsVersion: '1.0',
-      purposes: ['housing'],
+      purposes: ['marketplace_trust'],
       recordedByOxyUserId: admin,
     });
     expect(await auditOf(admin)).toEqual([
@@ -185,6 +185,21 @@ describe('a third party’s signed terms', () => {
         application_id: tenant.applicationId,
       },
     ]);
+  });
+
+  it('cannot declare access to housing, which no third party may use reputation for', async () => {
+    const admin = staff('security');
+    const tenant = await provisionTenant(['crowdsource:reports:read']);
+    for (const purposes of [['housing'], ['marketplace_trust', 'housing']]) {
+      const response = await request(app)
+        .post(path(tenant.applicationId))
+        .set(as(admin))
+        .send({ ...terms, purposes });
+      expect(response.status).toBe(400);
+      expect(response.body.error.details.reason).toBe('purpose_prohibited');
+    }
+    expect(await findTenantTerms(getPostgresDatabase(), tenant.applicationId)).toBeNull();
+    expect(await auditOf(admin)).toEqual([]);
   });
 
   it('answer 404 for an application that does not exist, and are not the tenant’s to record', async () => {

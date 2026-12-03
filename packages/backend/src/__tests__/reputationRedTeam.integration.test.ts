@@ -29,10 +29,10 @@ const {
 type Tenant = Awaited<ReturnType<typeof provisionTenant>>;
 
 /**
- * Catalog v5 against real PostgreSQL: the red-team cases, each of which is a way to
+ * Catalog v6 against real PostgreSQL: the red-team cases, each of which is a way to
  * mint or take points that the ledger has to refuse by itself.
  *
- * Every award here is reported at `NOW`, after v5's effective date, so the generic
+ * Every award here is reported at `NOW`, after v6's effective date, so the generic
  * catalog and the formula price it.
  */
 
@@ -96,7 +96,7 @@ async function decidedDeduction(tenant: Tenant, userId: string, ruleId: string, 
   );
 }
 
-describe('v5 pricing in the ledger', () => {
+describe('v6 pricing in the ledger', () => {
   it('prices by tier x source weight and records every factor', async () => {
     const tenant = await trustedTenant();
     const userId = person();
@@ -106,7 +106,7 @@ describe('v5 pricing in the ledger', () => {
       actorId: person(),
     });
     expect(transaction).toMatchObject({
-      rulesVersion: 5,
+      rulesVersion: 6,
       points: 5,
       sourceWeight: 0.5,
       sourceWeightVersion: 1,
@@ -196,7 +196,7 @@ describe('v5 pricing in the ledger', () => {
 });
 
 describe('big gains with no decay (red team 1)', () => {
-  it('counts each unordered pair once per 90 days per action, whichever way round', async () => {
+  it('counts each unordered pair once per rolling 12 months per action, whichever way round', async () => {
     const tenant = await trustedTenant();
     const alice = person();
     const bob = person();
@@ -218,7 +218,7 @@ describe('big gains with no decay (red team 1)', () => {
     expect(first.transaction.points).toBeGreaterThan(0);
     expect(reversed.transaction.points).toBe(0);
     expect(again.transaction.points).toBe(0);
-    expect(reversed.transaction.reason).toContain('last 90 days');
+    expect(reversed.transaction.reason).toContain('last 12 months');
     // A different action between the same two people is a different thing.
     const other = await report(tenant, {
       userId: alice,
@@ -226,12 +226,31 @@ describe('big gains with no decay (red team 1)', () => {
       ruleId: 'agreement_fulfilled',
     });
     expect(other.transaction.points).toBeGreaterThan(0);
-    const later = await report(
-      tenant,
-      { userId: alice, actorId: bob, ruleId: 'agreement_formalized' },
-      new Date(NOW.getTime() + 91 * 86_400_000),
-    );
-    expect(later.transaction.points).toBeGreaterThan(0);
+    const retry = (at: string) =>
+      report(tenant, { userId: bob, actorId: alice, ruleId: 'agreement_formalized' }, new Date(at));
+    // NOW is 2027-03-01 and the span holds a 29 February: 365 days on is not yet 12 months.
+    for (const early of ['2027-05-31T12:00:00.000Z', '2028-02-29T12:00:00.000Z']) {
+      expect((await retry(early)).transaction.points, early).toBe(0);
+    }
+    expect((await retry('2028-03-01T12:00:00.000Z')).transaction.points).toBeGreaterThan(0);
+  });
+
+  it('counts an in-person attestation between two counterparts once per 12 months', async () => {
+    const tenant = await trustedTenant();
+    const alice = person();
+    const bob = person();
+    const attest = (userId: string, actorId: string, at: string) =>
+      report(
+        tenant,
+        { userId, actorId, ruleId: 'interaction_attested', evidence: counterparty() },
+        new Date(at),
+      );
+    const first = await attest(alice, bob, NOW.toISOString());
+    expect(first.transaction.points).toBeGreaterThan(0);
+    expect((await attest(bob, alice, '2028-02-28T12:00:00.000Z')).transaction.points).toBe(0);
+    expect(
+      (await attest(bob, alice, '2028-03-01T12:00:00.000Z')).transaction.points,
+    ).toBeGreaterThan(0);
   });
 
   it('counts a counterparty’s word alone as 0 for an agreement, and in full for an attested meeting', async () => {
@@ -372,7 +391,7 @@ describe('collusion (red team 2)', () => {
   });
 });
 
-describe('deductions under v5', () => {
+describe('deductions under v6', () => {
   it('caps what vouching for a proven fake can take in 30 days at 50', async () => {
     const tenant = await trustedTenant();
     await upsertSourceWeight(getPostgresDatabase(), {

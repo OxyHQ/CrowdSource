@@ -461,7 +461,7 @@ export const reputationSettings = pgTable(
     ledgerEnabled: boolean('ledger_enabled').notNull().default(false),
     /** Whether scoring is visible: a person's own pages and every read by a service. */
     active: boolean('active').notNull().default(false),
-    /** The day catalog v5 takes effect. NULL: v4 prices everything. */
+    /** The day the next generic catalog takes effect. NULL: v4 prices everything. */
     nextCatalogEffectiveFrom: timestamptz(),
     // ── the legal gates, each recorded by a named person ──
     /** The newest catalog version Legal has approved. */

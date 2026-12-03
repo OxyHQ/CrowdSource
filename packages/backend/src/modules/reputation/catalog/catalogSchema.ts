@@ -99,8 +99,17 @@ export const CatalogRuleSchema = z.strictObject({
       counterpartyAloneCounts: z.boolean(),
     })
     .optional(),
-  /** Each UNORDERED pair of people counts at most once per window for this rule. */
-  pair: z.strictObject({ windowDays: PositiveInt }).optional(),
+  /**
+   * Each UNORDERED pair of people counts at most once per rolling window for this
+   * rule. The published period is in calendar months; `windowDays` is how the retired
+   * v5 file wrote it, and `legalValidator.ts` refuses it in any catalog still in use.
+   */
+  pair: z
+    .union([
+      z.strictObject({ windowMonths: PositiveInt }),
+      z.strictObject({ windowDays: PositiveInt }),
+    ])
+    .optional(),
   /** What the person causing the award must be, when the rule has an actor. */
   actor: z
     .strictObject({
@@ -225,6 +234,7 @@ export const CatalogSchema = z.strictObject({
   rules: z.array(CatalogRuleSchema).min(1),
 });
 
+export type PairWindow = NonNullable<z.infer<typeof CatalogRuleSchema>['pair']>;
 export type CatalogRuleInput = z.infer<typeof CatalogRuleSchema>;
 /** A rule with its points resolved: what the ledger prices from. */
 export type CatalogRule = CatalogRuleInput & { readonly points: number };

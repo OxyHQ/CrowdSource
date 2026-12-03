@@ -182,8 +182,9 @@ export type ReputationRestorationReason = z.infer<typeof ReputationRestorationRe
 /**
  * What a third party says it will use reputation for. Declared per tenant, stored,
  * and checked on every read. The prohibited set is a list of purposes the API terms
- * forbid whatever else is declared: a reputation figure must not decide credit,
- * employment, insurance, immigration or policing. Housing is deliberately NOT here.
+ * forbid to EVERY caller: a reputation figure must not decide credit, employment,
+ * insurance, immigration or policing. `housing` is not in that set because Oxy's own
+ * services may use it; the service refuses it to every third party.
  */
 export const REPUTATION_PURPOSES = [
   'housing',

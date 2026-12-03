@@ -48,5 +48,5 @@ got from that source in the last 30 days. An independent source starts again at 
 
 - A service or third party is never shown a total below **0**, so a figure cannot shut a
   person out of an essential service. The person's own view shows the true total.
-- A v5 deduction stops counting after **12 months** (`expiresAt`). The row stays in the
+- A generic-catalog deduction stops counting after **12 months** (`expiresAt`). The row stays in the
   ledger. Rows written under v4 never expire.

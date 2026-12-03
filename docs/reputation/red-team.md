@@ -3,9 +3,9 @@
 | Attack | What stops it |
 | --- | --- |
 | Reporting your own good deed | Recorded at 0 (`actorId` equals the person). |
-| Two people trading big awards back and forth | Each **unordered** pair counts once per 90 days per action. |
+| Two people trading big awards back and forth | Each **unordered** pair counts once per rolling 12 months per action (agreements and counterpart attestations). |
 | "The other side confirms it" | For agreements, a counterparty attestation alone counts 0: third-party evidence signed by the tenant is needed. |
-| A circle that endorses itself | The reciprocity sweep: if at least 70% of a person's caused gains (3 or more) in 90 days come from at most 3 people who also got gains from them, those gains are reversed and the person is flagged for a human. v5 rows only. |
+| A circle that endorses itself | The reciprocity sweep: if at least 70% of a person's caused gains (3 or more) in 90 days come from at most 3 people who also got gains from them, those gains are reversed and the person is flagged for a human. Rows priced by the generic catalog only. |
 | Fake events | Organizing counts only with 5 Oxy-verified attendees who are not the organizer, not people who traded points with them in 90 days, and not their vouchers or vouchees. |
 | Endorsement farms | Once per endorser, 10 endorsers per person, 300 a day per endorser; restricted or new (under 30 days) endorsers count 0. |
 | Flooding | Daily caps, daily and per-source decay, 600 awards a minute per application, velocity alerts. |

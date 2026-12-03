@@ -100,6 +100,8 @@ const DEFAULT_ATTESTATIONS = ['debt_certain', 'debt_due', 'debt_undisputed', 'pr
 
 export const NEGATIVE_EXPIRY_MONTHS = 12;
 export const BAD_FAITH_FINDING = 'platform_abuse.report_abuse';
+/** The published pair period (catalog legal rules §2): a rolling 12 months. */
+export const PAIR_PERIOD_MONTHS = 12;
 
 function problemsOf(rule: CatalogRule, generic: boolean): string[] {
   const problems: string[] = [];
@@ -142,5 +144,13 @@ function problemsOf(rule: CatalogRule, generic: boolean): string[] {
 
 /** Every legal problem in a catalog; empty when it is sound. */
 export function legalProblems(catalog: CatalogFile): string[] {
-  return catalog.rules.flatMap((rule) => problemsOf(rule, catalog.formula === 'generic'));
+  const problems = catalog.rules.flatMap((rule) => problemsOf(rule, catalog.formula === 'generic'));
+  // A retired catalog is an archive of what was announced; it prices nothing.
+  if (catalog.status === 'retired') return problems;
+  for (const { ruleId, pair } of catalog.rules) {
+    if (pair && !('windowMonths' in pair && pair.windowMonths === PAIR_PERIOD_MONTHS)) {
+      problems.push(`${ruleId}: a pair counts once per rolling ${PAIR_PERIOD_MONTHS} months`);
+    }
+  }
+  return problems;
 }

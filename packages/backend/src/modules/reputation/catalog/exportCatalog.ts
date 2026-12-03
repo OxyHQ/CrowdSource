@@ -1,5 +1,6 @@
 import { NEXT_CATALOG, requiresDecision } from '.';
 import type { CatalogFile, CatalogRule } from './catalogSchema';
+import { pairPeriod } from './pairWindow';
 
 /**
  * The catalog as a document for people: one row per rule with everything that
@@ -71,7 +72,7 @@ export function exportedRules(catalog: CatalogFile = NEXT_CATALOG): ExportedRule
     caps: capsOf(rule),
     decay: decayOf(catalog, rule),
     pairRules: [
-      ...(rule.pair ? [`each unordered pair once per ${rule.pair.windowDays} days`] : []),
+      ...(rule.pair ? [`each unordered pair once per ${pairPeriod(rule.pair)}`] : []),
       ...(rule.requiresActor ? ['names the other person'] : []),
     ],
     evidence: rule.evidence

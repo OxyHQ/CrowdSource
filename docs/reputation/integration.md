@@ -13,6 +13,7 @@ API by hand.
 1. An Oxy administrator records your signed API terms and DPA, with the purposes you
    declare: `POST /v1/trust-safety/applications/{applicationId}/reputation-terms`
    `{apiTermsVersion, dpaVersion, signedAt, signerName, signerEmail, purposes}`.
+   `housing` cannot be declared: no third party may use reputation for access to housing.
 2. Only then can a credential with `crowdsource:reputation:read` or `:write` be issued.
 3. Your application must be `trusted` before an award of yours moves anything.
 
@@ -42,8 +43,9 @@ First-party Oxy services use their workload identity and get no advantage in wei
 ## Reading
 
 `GET /v1/reputation/rules` — the catalog in force.
-`GET /v1/reputation/subjects/{userId}/balance?purpose=housing` →
-`{userId, total, trustTier, reviewableByJury}`. See
+`GET /v1/reputation/subjects/{userId}/balance?purpose=marketplace_trust` →
+`{userId, total, trustTier, reviewableByJury}`. A third party naming `housing` gets `403`;
+only Oxy's own services may use reputation for it. See
 [purposes-and-consent.md](purposes-and-consent.md).
 
 ## Before a deduction: the identity binding

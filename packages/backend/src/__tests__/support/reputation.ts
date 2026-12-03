@@ -37,7 +37,7 @@ export const eventId = (): string => `evt_${randomUUID().replace(/-/g, '')}`;
  */
 export async function provisionWithTerms(
   scopes: readonly ApplicationScope[],
-  purposes: Parameters<typeof signTerms>[1] = ['housing'],
+  purposes: Parameters<typeof signTerms>[1] = ['marketplace_trust'],
 ): Promise<Tenant> {
   const organization = await createOrganization({
     oxyAccountId: `oxy-org-${randomUUID()}`,
@@ -75,7 +75,7 @@ export async function trust(tenant: { applicationId: string }): Promise<void> {
 
 export async function signTerms(
   applicationId: string,
-  purposes: ReadonlyArray<'housing' | 'marketplace_trust' | 'community_moderation'> = ['housing'],
+  purposes: ReadonlyArray<'marketplace_trust' | 'community_moderation'> = ['marketplace_trust'],
 ): Promise<void> {
   await recordTenantTerms(
     applicationId,
@@ -96,7 +96,7 @@ export const ACTIVE_SETTINGS: ReputationSettings = {
   ...SETTINGS_OFF,
   ledgerEnabled: true,
   active: true,
-  catalogReviewedVersion: 5,
+  catalogReviewedVersion: 6,
   legalDocsPublishedVersion: '1.0',
   art27RepresentativeAppointedAt: new Date('2026-12-01T00:00:00.000Z'),
   dpiaClosedAt: new Date('2026-12-02T00:00:00.000Z'),

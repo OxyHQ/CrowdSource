@@ -21,8 +21,7 @@ and that juries confirm.
 **The legal documents are the binding text.** This page is the technical
 reading of the approved plan. Where it and a document in
 [`legal/`](./legal/README.md) differ, the legal document prevails, and the
-difference is a defect in this page. Two such places are already known and are
-marked **Open point** below.
+difference is a defect in this page.
 
 ## Contents
 
@@ -50,7 +49,7 @@ is where it still differs from, or falls short of, the approved design.
 
 | The approved design | `main` today |
 | --- | --- |
-| Ledger, catalog, formula, source weights, decays, juries for deductions, API. | **Built, dark.** v4 prices until a v5 date is recorded; a deduction needs a final 5-juror, 3-of-5 decision of the case naming the person. |
+| Ledger, catalog, formula, source weights, decays, juries for deductions, API. | **Built, dark.** v4 prices until a date is recorded for the generic catalog (v6); a deduction needs a final 5-juror, 3-of-5 decision of the case naming the person. |
 | SDK methods to send a catalog action. | **Built:** `client.reputation` in `@crowdsource.you/core` 5.1. No application uses it yet. |
 | The moderation jury itself produces the 3-of-5 decision. | **Different.** The moderation jury opens at 3 and escalates through 5 to 7 (`modules/sortition/panelSpec.ts`); the ledger accepts only a decision that meets 5 and 3 of 5. |
 | A 30-day appeal window. | **Fields only.** A deduction records `appealableUntil`; there is no appeal screen for reputation, and [case appeals](./architecture/appeals.md) have no deadline. |
@@ -243,12 +242,12 @@ Publishing is not scored for quality, only for existing. Everyday actions are
 worth 0.01, not 1. Every subtraction needs a 5-person jury deciding 3 of 5 and is
 not softened by repetition.
 
-> **Open point: the pair period.** The code counts each unordered pair **once per
-> 90 days** per action type, which is the approved plan and was confirmed on
-> 2026-12-03. The published [catalog legal rules §2](./legal/catalog-legal-rules.md)
-> and API terms still say once per published Catalog period, by default a rolling
-> 12 months. Legal texts change only as a new version from Legalus; this needs one
-> before activation.
+**Pair rule.** Each pair of people counts **at most once per rolling 12 months**
+for agreements (formalised, fulfilled, clean fulfilment) and for in-person
+attestations between counterparts, whichever way round, counted per action
+([catalog legal rules §2](./legal/catalog-legal-rules.md)). The period is the
+catalog's (`pair.windowMonths`, [catalog v6](./reputation/catalog-v6.md)), in
+calendar months.
 
 ## What never adds or subtracts
 
@@ -329,11 +328,15 @@ housing, immigration and policing ([API terms §5](./legal/third-party-api-terms
 (for example Homiio rentals or FairCoin aid) may take reputation into account
 only with human or jury review available and a right to contest.
 
-> **Open point: housing.** The code refuses third-party reads for credit,
-> employment, insurance, immigration and policing, and **allows a third party to
-> declare `housing`**. The published v1.0 legal texts also prohibit *access to
-> housing* for third parties. The two must be reconciled before activation; no
-> third party has signed terms, so none can read today.
+**Where housing is enforced.** Only a first-party Oxy service may use reputation
+for housing (Homiio rentals, for one). One function,
+`refuseThirdPartyPurposes` in `packages/backend/src/modules/reputation/access.ts`,
+refuses the `housing` purpose to a third party at each point it could take it on:
+a balance read (`403 purpose_prohibited`, whatever its stored terms or consents
+say), the recording of its signed terms and a person's consent for it (both
+`400 purpose_prohibited`). First party means the authority Oxy's workload identity
+proves, never anything a caller states. The code cannot see what a third party
+does with a figure it read for another purpose; the API terms forbid that.
 
 ## Abuse defences
 
@@ -473,7 +476,6 @@ The technical pages are
 ## What this page cannot tell you
 
 - **That reputation is running.** It is built in part and not active.
-- **Which side of the two open points above will win** (pair period, housing).
 - **Whether the Article 27 representative or the DPIA are in place** after
   2026-12-03; the [settings record](./reputation/gates.md) is what counts.
 - **What the Oxy Trust removal changes elsewhere.** That is Oxy's repository, not
