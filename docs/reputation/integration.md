@@ -47,6 +47,24 @@ First-party Oxy services use their workload identity and get no advantage in wei
 `POST /v1/reputation/restorations` `{sourceEventId, reason}` gives back a deduction you
 reported.
 
+## Identity signals (Oxy)
+
+`PUT /v1/reputation/subjects/{userId}/identity-signals` is how Oxy's identity service tells
+the ledger what only it knows:
+
+    { "underFourteen": true, "outsideEea": false, "linkedUserIds": ["<oxy user id>"] }
+
+- Accepted **only** from the application Trust & Safety names as
+  `identitySourceApplicationId` in the settings, authenticated as a first-party service.
+  Anyone else gets `403`. With none named, nobody's signals are accepted.
+- An omitted field is left as it is; `linkedUserIds` replaces the whole set.
+- Accepted whether or not the ledger is on: these facts only protect.
+- Effects: under 14, no deduction applies; outside the EEA, the activation guard does not
+  hold the person; a linked account is the same person (an award between them is a
+  self-claim, and they are not independent event attendees).
+
+No date of birth and no country is ever sent.
+
 ## Errors
 
 `403` with `details.reason`: `terms_required`, `purpose_required`, `purpose_not_declared`,

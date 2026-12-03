@@ -136,8 +136,8 @@ reasons in the table, not claimed to be anonymous.
 
 ## Reputation
 
-The person's own ledger rows, balance, verification fact, consents and integrity flags are
-**deleted**. Their id on someone else's row (as the actor or reviewer) is detached, and
+The person's own ledger rows, balance, verification fact, consents, integrity flags and
+account links (either way round) are **deleted**. Their id on someone else's row (as the actor or reviewer) is detached, and
 where they were the staff member who recorded a reputation switch or a tenant's signed
 terms, the record stays with their id replaced. A signer's name and email on those terms
 are a contract record of the company and are not keyed to an Oxy account.

@@ -15,6 +15,7 @@ import {
 } from 'drizzle-orm';
 
 import {
+  reputationAccountLinks,
   reputationBalances,
   reputationConsents,
   reputationFlags,
@@ -639,6 +640,7 @@ export interface ReputationErasureCounts {
   readonly consentsDeleted: number;
   readonly flagsDeleted: number;
   readonly recordersReplaced: number;
+  readonly linksDeleted: number;
 }
 
 /**
@@ -698,7 +700,17 @@ export async function eraseReputationSubject(
     .delete(reputationFlags)
     .where(eq(reputationFlags.subjectUserId, userId))
     .returning({ id: reputationFlags.id });
+  const links = await tx
+    .delete(reputationAccountLinks)
+    .where(
+      or(
+        eq(reputationAccountLinks.userId, userId),
+        eq(reputationAccountLinks.linkedUserId, userId),
+      ),
+    )
+    .returning({ userId: reputationAccountLinks.userId });
   return {
+    linksDeleted: links.length,
     transactionsDeleted: transactions.length,
     actorsDetached: created.length + reviewed.length,
     balancesDeleted: balances.length,

@@ -1,14 +1,18 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 
 import {
+  reputationAccountLinks,
   reputationConsents,
+  reputationJobRuns,
+  reputationSubjects,
   reputationFlags,
   reputationSourceWeights,
   reputationTenantTerms,
   reputationTransactions,
   type ReputationSourceWeightRow,
 } from '../schema/reputation';
-import type { PgHandle } from '../withTenant';
+import { applications } from '../schema/tenancy';
+import type { PgHandle, PgTransactionHandle } from '../withTenant';
 
 /**
  * Storage for what decides how much the ledger TRUSTS a source, and who may read:
@@ -190,4 +194,116 @@ export async function upsertTenantTerms(
       target: reputationTenantTerms.applicationId,
       set: { ...columns, updatedAt: new Date() },
     });
+}
+
+// ── Linked accounts ──────────────────────────────────────────────────────────
+
+/** Replace everything reported as linked to `userId`, both ways round. */
+export async function replaceAccountLinks(
+  tx: PgTransactionHandle,
+  userId: string,
+  linkedUserIds: readonly string[],
+): Promise<void> {
+  await tx
+    .delete(reputationAccountLinks)
+    .where(
+      or(
+        eq(reputationAccountLinks.userId, userId),
+        eq(reputationAccountLinks.linkedUserId, userId),
+      ),
+    );
+  const others = [...new Set(linkedUserIds)].filter((id) => id !== userId);
+  if (others.length === 0) return;
+  await tx.insert(reputationAccountLinks).values(
+    others.flatMap((other) => [
+      { userId, linkedUserId: other, source: 'identity_signal' as const },
+      { userId: other, linkedUserId: userId, source: 'identity_signal' as const },
+    ]),
+  );
+}
+
+/** Which of `others` are linked to `userId`. */
+export async function linkedAmong(
+  db: PgHandle,
+  userId: string,
+  others: readonly string[],
+): Promise<Set<string>> {
+  if (others.length === 0) return new Set();
+  const rows = await db
+    .select({ linkedUserId: reputationAccountLinks.linkedUserId })
+    .from(reputationAccountLinks)
+    .where(
+      and(
+        eq(reputationAccountLinks.userId, userId),
+        inArray(reputationAccountLinks.linkedUserId, [...others]),
+      ),
+    );
+  return new Set(rows.map((row) => row.linkedUserId));
+}
+
+/** Set the two identity bits on a person; an omitted one is left as it is. */
+export async function setIdentityBits(
+  tx: PgTransactionHandle,
+  userId: string,
+  bits: { readonly noDeductions?: boolean; readonly outsideEea?: boolean },
+): Promise<void> {
+  if (bits.noDeductions === undefined && bits.outsideEea === undefined) return;
+  await tx
+    .insert(reputationSubjects)
+    .values({ userId, ...bits })
+    .onConflictDoUpdate({
+      target: reputationSubjects.userId,
+      set: { ...bits, updatedAt: new Date() },
+    });
+}
+
+// ── Scheduled jobs ───────────────────────────────────────────────────────────
+
+/**
+ * Take a job for this run: only when it is due and nobody holds a live lease, in
+ * one statement, so two tasks never run it at once.
+ */
+export async function claimReputationJob(
+  db: PgHandle,
+  job: string,
+  now: Date,
+  everyMs: number,
+  leaseMs: number,
+): Promise<boolean> {
+  await db
+    .insert(reputationJobRuns)
+    .values({ job })
+    .onConflictDoNothing({ target: reputationJobRuns.job });
+  const rows = await db
+    .update(reputationJobRuns)
+    .set({ leaseUntil: new Date(now.getTime() + leaseMs) })
+    .where(
+      and(
+        eq(reputationJobRuns.job, job),
+        or(isNull(reputationJobRuns.leaseUntil), lte(reputationJobRuns.leaseUntil, now)),
+        or(
+          isNull(reputationJobRuns.lastRunAt),
+          lte(reputationJobRuns.lastRunAt, new Date(now.getTime() - everyMs)),
+        ),
+      ),
+    )
+    .returning({ job: reputationJobRuns.job });
+  return rows.length > 0;
+}
+
+export async function finishReputationJob(db: PgHandle, job: string, ranAt: Date): Promise<void> {
+  await db
+    .update(reputationJobRuns)
+    .set({ lastRunAt: ranAt, leaseUntil: null, updatedAt: ranAt })
+    .where(eq(reputationJobRuns.job, job));
+}
+
+/** Whether an application of this id exists, for naming one in the settings record. */
+export async function applicationExists(db: PgHandle, applicationId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ applicationId: applications.applicationId })
+    .from(applications)
+    .where(eq(applications.applicationId, applicationId))
+    .limit(1);
+  return row !== undefined;
 }

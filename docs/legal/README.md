@@ -11,10 +11,10 @@ council agreement) are left as written.
 
 **Reputation is approved and not activated.** These texts describe the system
 that will run once it is; they are not evidence that it runs. See
-[`../reputation.md`](../reputation.md) for the status, the three conditions
-that keep it off, and what the code does and does not do today.
+[`../reputation.md`](../reputation.md) for the status and what the code does and
+does not do today.
 
-| Document | File | Kind | Intended oxy.so page |
+| Document | File | Kind | Published page |
 | --- | --- | --- | --- |
 | CrowdSource Terms of Use, for users and jurors (EN/ES) | [`crowdsource-terms.md`](./crowdsource-terms.md) | Public terms | `https://oxy.so/transparency/legal/crowdsource-terms/` |
 | CrowdSource Privacy Notice (EN/ES) | [`crowdsource-privacy.md`](./crowdsource-privacy.md) | Public notice | `https://oxy.so/transparency/legal/crowdsource-privacy/` |
@@ -23,10 +23,9 @@ that keep it off, and what the code does and does not do today.
 | Legal rules for integrators | [`docs-reputation-legal.md`](./docs-reputation-legal.md) | Summary of the binding rules | `https://oxy.so/transparency/legal/crowdsource-integrators/` |
 | Council collaboration agreement (ES, with an English summary) | [`council-agreement.md`](./council-agreement.md) | **Template**, not a signed agreement | `https://oxy.so/transparency/legal/crowdsource-council/` |
 
-**The oxy.so pages are not yet published.** They are the paths the website is
-expected to serve, following the existing `/transparency/legal/<section>/`
-convention. Until it does, the files in this folder are the only published
-copy, and the links above do not resolve.
+The pages are published on oxy.so. The technical documentation is at
+<https://oxy.so/developers/docs/crowdsource/> and
+<https://oxy.so/developers/docs/crowdsource/reputation/>.
 
 The API Terms and DPA and the council agreement are **templates**: neither is
 an agreement with anyone until it is completed and signed. No API key is issued

@@ -17,6 +17,7 @@ import { changeReputationSettings } from '../src/modules/reputation/settings.ser
  *       --next-catalog-from=<iso date|none>          --catalog-reviewed-version=<n|none>
  *       --legal-docs-version=<v|none>         --art27-appointed-at=<iso date|none>
  *       --dpia-closed-at=<iso date|none>
+ *       --identity-source=<application id|none>
  *
  * Same validation and audit as the Trust & Safety route. Uses the application
  * role's `DATABASE_URL`, which the serving task already holds, and imports no
@@ -41,6 +42,11 @@ function dateOrNone(value: string | undefined): Date | null | undefined {
   return date;
 }
 
+function textOrNone(value: string | undefined): string | null | undefined {
+  if (value === undefined) return undefined;
+  return value === 'none' ? null : value;
+}
+
 function changeFrom(argv: readonly string[]): Partial<ReputationSettings> {
   const reviewed = flag(argv, 'catalog-reviewed-version');
   const docs = flag(argv, 'legal-docs-version');
@@ -53,6 +59,7 @@ function changeFrom(argv: readonly string[]): Partial<ReputationSettings> {
     legalDocsPublishedVersion: docs === undefined ? undefined : docs === 'none' ? null : docs,
     art27RepresentativeAppointedAt: dateOrNone(flag(argv, 'art27-appointed-at')),
     dpiaClosedAt: dateOrNone(flag(argv, 'dpia-closed-at')),
+    identitySourceApplicationId: textOrNone(flag(argv, 'identity-source')),
   };
   return Object.fromEntries(Object.entries(entries).filter(([, value]) => value !== undefined));
 }

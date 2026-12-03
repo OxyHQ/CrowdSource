@@ -12,6 +12,7 @@ import {
   sumDeductions,
   verifiedAmong,
 } from '../../db/postgres/repositories/reputation';
+import { linkedAmong } from '../../db/postgres/repositories/reputationTrust';
 import type { PgTransactionHandle } from '../../db/postgres/withTenant';
 import type { CatalogRule } from './catalog/catalogSchema';
 import { fromCenti, toCenti } from './points';
@@ -117,7 +118,9 @@ async function enoughIndependentAttendees(
     new Date(now.getTime() - requirement.reciprocalWindowDays * DAY_MS),
     requirement.attendanceRuleId,
   );
-  return verified.filter((id) => !dependents.has(id)).length >= requirement.min;
+  // An organizer's own other accounts are not independent of them either.
+  const linked = await linkedAmong(tx, award.userId, verified);
+  return verified.filter((id) => !dependents.has(id) && !linked.has(id)).length >= requirement.min;
 }
 
 export async function judgeAward(
@@ -131,7 +134,13 @@ export async function judgeAward(
   if (rule.points < 0) return deductionVerdict(tx, rule, award, now);
 
   // A person cannot vouch for, endorse or attest themselves into points.
-  if (award.actorId !== undefined && award.actorId === award.userId) return stop('self_claim');
+  // Neither can another account of theirs.
+  if (award.actorId !== undefined) {
+    const own =
+      award.actorId === award.userId ||
+      (await linkedAmong(tx, award.userId, [award.actorId])).size > 0;
+    if (own) return stop('self_claim');
+  }
   if (
     rule.evidence &&
     !rule.evidence.counterpartyAloneCounts &&

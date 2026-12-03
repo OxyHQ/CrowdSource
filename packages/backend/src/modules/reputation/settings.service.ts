@@ -4,6 +4,7 @@ import {
   writeReputationSettings,
   type ReputationSettings,
 } from '../../db/postgres/repositories/reputationSettings';
+import { applicationExists } from '../../db/postgres/repositories/reputationTrust';
 import type { PgHandle } from '../../db/postgres/withTenant';
 import { ApiError } from '../../http/apiError';
 import { newPublicId } from '../../utils/identifiers';
@@ -23,6 +24,12 @@ export async function changeReputationSettings(
 ): Promise<ReputationSettings> {
   return db.transaction(async (tx) => {
     const next = { ...(await readReputationSettings(tx)), ...change };
+    if (
+      change.identitySourceApplicationId &&
+      !(await applicationExists(tx, change.identitySourceApplicationId))
+    ) {
+      throw new ApiError('conflict', 'Refused: the identity source names no application.');
+    }
     const problem = settingsProblem(next);
     if (problem) throw new ApiError('conflict', `Refused: ${problem}.`);
     await writeReputationSettings(tx, { ...next, updatedBy: actor.oxyUserId });

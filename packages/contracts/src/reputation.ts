@@ -559,3 +559,21 @@ export const ReputationTermsSchema = z.strictObject({
   purposes: z.array(ReputationPurposeSchema).min(1).max(REPUTATION_PURPOSES.length),
 });
 export type ReputationTerms = z.infer<typeof ReputationTermsSchema>;
+
+/* -------------------------------------------------------------------------- */
+/*  Identity signals                                                          */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * What Oxy's identity service tells the ledger about a person, so the protections
+ * that depend on identity can work. Accepted only from the one application Trust &
+ * Safety designates, and only these facts: no date of birth and no country, just the
+ * two bits the rules read and which other accounts belong to the same person.
+ * An omitted field is left as it is; `linkedUserIds` replaces the whole set.
+ */
+export const ReputationIdentitySignalsSchema = z.strictObject({
+  underFourteen: z.boolean().optional(),
+  outsideEea: z.boolean().optional(),
+  linkedUserIds: z.array(IdentifierSchema).max(50).optional(),
+});
+export type ReputationIdentitySignals = z.infer<typeof ReputationIdentitySignalsSchema>;

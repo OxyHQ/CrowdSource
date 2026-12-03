@@ -8,6 +8,8 @@ import {
   ReputationRestorationSchema,
   ReputationSubjectReadSchema,
   ReputationBalanceSchema,
+  IdentifierSchema,
+  ReputationIdentitySignalsSchema,
   ReputationInfluenceResultSchema,
   ReputationRulesResponseSchema,
   ReputationTransactionPageSchema,
@@ -35,6 +37,7 @@ import { readPurpose, requireSummaryReadAuthority } from './access';
 import { toWireRule } from './catalog';
 import { consentsOf, grantConsent, withdrawConsent } from './consent.service';
 import { scoringVisibleFor } from './gates';
+import { ingestIdentitySignals } from './identitySignals.service';
 import {
   awardReputation,
   catalogInForce,
@@ -209,6 +212,28 @@ reputationRouter.post(
         created: outcome.created,
       }),
     );
+  },
+);
+
+/**
+ * Oxy's identity service reporting what only it knows about a person. Not gated by
+ * the ledger switch: these facts only ever protect, and they have to be in place
+ * before anything is switched on. Accepted from the designated application alone.
+ */
+reputationRouter.put(
+  '/reputation/subjects/:userId/identity-signals',
+  requireServiceCredential('crowdsource:reputation:write'),
+  awardLimiter,
+  async (request, response) => {
+    const signals = parseOrThrow(
+      ReputationIdentitySignalsSchema,
+      request.body,
+      'The identity signals are not valid.',
+    );
+    const userId = IdentifierSchema.safeParse(request.params.userId);
+    if (!userId.success) throw new ApiError('not_found', 'No such person.');
+    await ingestIdentitySignals(serviceCredentialCaller(request), userId.data, signals);
+    response.status(204).end();
   },
 );
 

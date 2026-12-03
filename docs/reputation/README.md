@@ -5,6 +5,17 @@ a public catalog of rules, an append-only ledger of every change, jury decisions
 any deduction, and a balance derived from the ledger. The decision to put it here is
 [ADR 0004](../architecture/0004-one-reputation-system.md).
 
+The binding legal texts are in [`../legal/`](../legal/README.md) and on oxy.so:
+[terms](https://oxy.so/transparency/legal/crowdsource-terms/),
+[privacy](https://oxy.so/transparency/legal/crowdsource-privacy/),
+[API terms and DPA](https://oxy.so/transparency/legal/crowdsource-api/),
+[integrator rules](https://oxy.so/transparency/legal/crowdsource-integrators/),
+[catalog rules](https://oxy.so/transparency/legal/crowdsource-catalog/),
+[council agreement](https://oxy.so/transparency/legal/crowdsource-council/).
+Developer pages: [CrowdSource](https://oxy.so/developers/docs/crowdsource/),
+[reputation](https://oxy.so/developers/docs/crowdsource/reputation/). The approved
+design and where the code differs from it: [`../reputation.md`](../reputation.md).
+
 Everything is **off** until the [settings record](gates.md) says otherwise. With no record,
 nothing writes to the ledger and nobody is shown a score.
 
@@ -35,7 +46,7 @@ edited: a correction is a compensating reversal.
   in Oxy.
 - The appeals surface for reputation (the fields and the reversal path exist).
 - `@crowdsource.you/core` methods and the consumers' move onto them.
-- Signals the service cannot yet see: a person's age (the under-14 protection is a flag
-  nothing sets), residency (EEA status is unknown, so treated as EEA), and account
-  linkage between people.
-- Scheduling for the [two jobs](red-team.md#scheduled-jobs): they exist as a command.
+- Identity signals are accepted ([integration](integration.md#identity-signals-oxy)), but
+  Oxy does not send them yet and no source application is designated, so everyone is
+  treated as inside the EEA, not under 14 and not linked.
+- Detecting linked accounts: the ledger reads links it is told about and finds none itself.
