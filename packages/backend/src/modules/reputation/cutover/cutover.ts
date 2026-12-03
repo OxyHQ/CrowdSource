@@ -844,6 +844,14 @@ function money(value: string): number {
   return toCenti(Number(value));
 }
 
+interface Figures {
+  readonly total: string;
+  readonly positive: string;
+  readonly negative: string;
+}
+
+const NO_BALANCE: Figures = { total: '0', positive: '0', negative: '0' };
+
 /**
  * Compare a committed target to an export. The ledger comparison is a hard
  * requirement and so is the derivation check (it is what proves the balance a
@@ -920,21 +928,32 @@ export async function reconcile(target: Sql, exported: Export): Promise<Reconcil
   }
 
   // The target's own balances, for people this service has not written to since.
-  const people = [...new Set(exported.rows.map((row) => row.user_id))];
+  // Oxy stores a balance for accounts its ledger never named, so this walks the
+  // balances, not the rows, and asks in batches.
+  const withRows = new Set(exported.rows.map((row) => row.user_id));
+  const people = [...new Set([...withRows, ...exported.balances.map((row) => row.user_id)])];
   const nativeSince = new Set<string>();
+  const committed = new Map<string, Figures>();
   for (let from = 0; from < people.length; from += 5_000) {
     const slice = people.slice(from, from + 5_000);
     for (const row of await target<{ user_id: string }[]>`
       select distinct user_id from reputation_transactions where origin = 'crowdsource' and user_id = any(${slice})`) {
       nativeSince.add(row.user_id);
     }
+    for (const row of await target<(Figures & { user_id: string })[]>`
+      select user_id, total::text, positive::text, negative::text
+      from reputation_balances where user_id = any(${slice})`) {
+      committed.set(row.user_id, row);
+    }
   }
   const targetMismatches: string[] = [];
   let compared = 0;
   for (const stored of exported.balances) {
     if (nativeSince.has(stored.user_id)) continue;
-    const [mine] = await target<{ total: string; positive: string; negative: string }[]>`
-      select total::text, positive::text, negative::text from reputation_balances where user_id = ${stored.user_id}`;
+    // The import writes a balance only for somebody it moved rows for. For anybody
+    // else no row is what the service reads as zero; for them it is a loss.
+    const mine =
+      committed.get(stored.user_id) ?? (withRows.has(stored.user_id) ? undefined : NO_BALANCE);
     compared += 1;
     if (
       !mine ||
