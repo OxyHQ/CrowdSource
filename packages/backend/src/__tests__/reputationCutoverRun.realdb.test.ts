@@ -177,11 +177,46 @@ describe('the region gate', () => {
         const result = await attempt(mode, 'region');
         expect(result.exitCode).toBe(2);
         expect(result.published.map((entry) => entry.stage)).toEqual(['export', 'dry-run', 'done']);
-        expect(result.stage('dry-run')?.notRegionEligible).toBeGreaterThan(0);
+        expect(result.stage('dry-run')?.region).toMatchObject({ peopleMoved: 0, rowsMoved: 0 });
         for (const identifier of IDENTIFIERS) expect(result.text).not.toContain(identifier);
       }
       expect(await moved()).toBe(0);
     } finally {
+      await applySettings();
+    }
+  });
+});
+
+describe('a mixed batch', () => {
+  it('imports the part that may move, reconciles it, and publishes counts only', async () => {
+    await clearSettings();
+    for (const person of ['alice', 'carol']) {
+      await target`
+        insert into reputation_subjects (user_id, outside_eea) values (${oxy.id(person)}, true)
+        on conflict (user_id) do update set outside_eea = true`;
+    }
+    await owner`update reputation_transactions set created_by_user_id = null where id = ${oxy.id('t1')}`;
+    try {
+      const result = await attempt('import', 'mixed');
+      expect(result.exitCode).toBe(0);
+      expect(result.published.map((entry) => entry.stage)).toEqual([
+        'export',
+        'dry-run',
+        'import',
+        'reconcile',
+        'done',
+      ]);
+      expect(result.stage('import')).toMatchObject({ inserted: 4 });
+      expect(result.stage('reconcile')).toMatchObject({
+        ok: true,
+        region: { peopleMoved: 2, rowsMoved: 4, rowsLeft: 2 },
+      });
+      for (const identifier of IDENTIFIERS) expect(result.text).not.toContain(identifier);
+      expect(await moved()).toBe(4);
+    } finally {
+      await attempt('rollback', 'mixed');
+      await owner`update reputation_transactions set created_by_user_id = ${oxy.id('bob')} where id = ${oxy.id('t1')}`;
+      await target`delete from reputation_subjects where user_id like ${`%${run}`}`;
       await applySettings();
     }
   });
