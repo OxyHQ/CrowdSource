@@ -132,6 +132,10 @@ await crowdsource.reputation.report({
   Oxy's own services may use reputation for access to housing.
 - Oxy's identity service alone also has `reportVouch()` and `reportIdentitySignals()`.
 - The service limits the rate per application; a `429` is retried after the time it names.
+- **A person's region can refuse an event for good.** While Oxy has reputation off for the
+  EU/EEA, anybody there, or not yet resolved, answers `403` and
+  `error.isRegionNotEligible` is `true`. Nothing was recorded and `retryable` is `false`:
+  **drop the event**. `bindIdentity` gets the same answer; ignore it at sign-in.
 - **Reputation is switched off for now** and answers `503`, which is `retryable`: keep the
   event queued.
 

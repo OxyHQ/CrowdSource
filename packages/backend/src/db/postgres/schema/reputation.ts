@@ -427,9 +427,9 @@ export const reputationSubjects = pgTable(
      */
     noDeductions: boolean('no_deductions').notNull().default(false),
     /**
-     * Known to live OUTSIDE the EEA. Absent knowledge is treated as inside it: while
-     * the Art. 27 representative or the DPIA gate is unrecorded, nobody not known to
-     * be outside the EEA is scored. The hook Oxy's residency signal plugs into.
+     * Known to live OUTSIDE the EEA, as Oxy's identity service reports it. Absent
+     * knowledge is treated as inside it: while `eu_eea_enabled` is off, only a person
+     * with this set is processed. The one stored resolution of a person's region.
      */
     outsideEea: boolean('outside_eea').notNull().default(false),
     importBatch: text('import_batch'),
@@ -461,6 +461,11 @@ export const reputationSettings = pgTable(
     ledgerEnabled: boolean('ledger_enabled').notNull().default(false),
     /** Whether scoring is visible: a person's own pages and every read by a service. */
     active: boolean('active').notNull().default(false),
+    /**
+     * Whether people in the EU/EEA, or of unresolved residency, are processed at all.
+     * Off by default and on its own gates (Art. 27 representative, DPIA).
+     */
+    euEeaEnabled: boolean('eu_eea_enabled').notNull().default(false),
     /** The day the next generic catalog takes effect. NULL: v4 prices everything. */
     nextCatalogEffectiveFrom: timestamptz(),
     // ── the legal gates, each recorded by a named person ──
@@ -482,10 +487,15 @@ export const reputationSettings = pgTable(
   },
   (t) => [
     check('reputation_settings_singleton_check', sql`${t.id} = 'reputation'`),
-    // Scoring cannot be on without the ledger and EVERY legal gate, whatever wrote the row.
+    // Scoring cannot be on without the ledger and its legal gates, whatever wrote the row.
     check(
       'reputation_settings_active_gates_check',
-      sql`not ${t.active} or (${t.ledgerEnabled} and ${t.catalogReviewedVersion} is not null and ${t.legalDocsPublishedVersion} is not null and ${t.art27RepresentativeAppointedAt} is not null and ${t.dpiaClosedAt} is not null)`,
+      sql`not ${t.active} or (${t.ledgerEnabled} and ${t.catalogReviewedVersion} is not null and ${t.legalDocsPublishedVersion} is not null)`,
+    ),
+    // Nor the EU/EEA without the representative and the assessment.
+    check(
+      'reputation_settings_eu_eea_gates_check',
+      sql`not ${t.euEeaEnabled} or (${t.art27RepresentativeAppointedAt} is not null and ${t.dpiaClosedAt} is not null)`,
     ),
   ],
 );

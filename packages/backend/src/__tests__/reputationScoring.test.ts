@@ -20,7 +20,7 @@ import { catalogJson, catalogMarkdown } from '../modules/reputation/catalog/expo
 import { legalProblems } from '../modules/reputation/catalog/legalValidator';
 import { pairWindowStart } from '../modules/reputation/catalog/pairWindow';
 import { priceAward } from '../modules/reputation/formula';
-import { scoringVisibleFor, settingsProblem } from '../modules/reputation/gates';
+import { euEeaOpen, regionAllows, settingsProblem } from '../modules/reputation/gates';
 import { detectRings, type Edge } from '../modules/reputation/reciprocity';
 import { computeSourceWeight, smoothSourceWeight } from '../modules/reputation/sourceWeight';
 
@@ -313,17 +313,27 @@ describe('the activation gates', () => {
   it('allows scoring with every gate recorded, and everything off by default', () => {
     expect(settingsProblem(complete)).toBeNull();
     expect(settingsProblem(SETTINGS_OFF)).toBeNull();
+    expect(SETTINGS_OFF.euEeaEnabled).toBe(false);
   });
 
   it.each([
     ['ledgerEnabled', false],
     ['catalogReviewedVersion', null],
     ['legalDocsPublishedVersion', null],
-    ['art27RepresentativeAppointedAt', null],
-    ['dpiaClosedAt', null],
   ] as const)('refuses activation without %s', (gate, missing) => {
     expect(settingsProblem({ ...complete, [gate]: missing })).toContain(gate);
   });
+
+  it.each(['art27RepresentativeAppointedAt', 'dpiaClosedAt'] as const)(
+    'activates outside the EEA without %s, and refuses to open the EU/EEA without it',
+    (gate) => {
+      const partial = { ...complete, [gate]: null };
+      expect(settingsProblem(partial)).toBeNull();
+      expect(settingsProblem({ ...partial, euEeaEnabled: true })).toContain(gate);
+      // Even a row written around the validation does not open it.
+      expect(euEeaOpen({ ...partial, euEeaEnabled: true })).toBe(false);
+    },
+  );
 
   it('refuses to schedule v6 early or before its review is recorded', () => {
     const early = { ...complete, nextCatalogEffectiveFrom: new Date('2026-12-10T00:00:00.000Z') };
@@ -337,16 +347,14 @@ describe('the activation gates', () => {
     expect(settingsProblem(unreviewed)).toContain('legal review');
   });
 
-  it('keeps anyone not known to be outside the EEA dark while Art. 27 or the DPIA is unrecorded', () => {
-    expect(scoringVisibleFor(complete, null)).toBe(true);
-    for (const gate of ['art27RepresentativeAppointedAt', 'dpiaClosedAt'] as const) {
-      const partial = { ...complete, [gate]: null };
-      expect(scoringVisibleFor(partial, null), gate).toBe(false);
-      expect(scoringVisibleFor(partial, { outsideEea: false }), gate).toBe(false);
-      expect(scoringVisibleFor(partial, { outsideEea: true }), gate).toBe(true);
-    }
-    expect(scoringVisibleFor({ ...complete, active: false }, { outsideEea: true })).toBe(false);
-    expect(scoringVisibleFor(SETTINGS_OFF, { outsideEea: true })).toBe(false);
+  it('processes only people known to live outside the EEA until the EU/EEA is enabled', () => {
+    expect(regionAllows(complete, null)).toBe(false);
+    expect(regionAllows(complete, { outsideEea: false })).toBe(false);
+    expect(regionAllows(complete, { outsideEea: true })).toBe(true);
+    const open = { ...complete, euEeaEnabled: true };
+    expect(settingsProblem(open)).toBeNull();
+    expect(regionAllows(open, null)).toBe(true);
+    expect(regionAllows(open, { outsideEea: false })).toBe(true);
   });
 });
 

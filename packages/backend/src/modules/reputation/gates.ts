@@ -4,16 +4,19 @@ import { effectiveDateProblem, NEXT_CATALOG } from './catalog';
 /**
  * What may be switched on, and for whom. Pure, so every refusal is a unit test.
  *
- * Scoring (`active`) needs the ledger and EVERY legal gate:
+ * Scoring (`active`) needs the ledger and the two gates that hold for everybody:
  *  - `catalogReviewedVersion`          the catalog version Legal approved;
  *  - `legalDocsPublishedVersion`       published terms, privacy, API terms with DPA
- *                                      and integrator docs;
+ *                                      and integrator docs.
+ *
+ * The EU/EEA is a separate switch (`euEeaEnabled`), off by default, with two gates of
+ * its own:
  *  - `art27RepresentativeAppointedAt`  the GDPR Art. 27 representative;
  *  - `dpiaClosedAt`                    the data protection impact assessment closed.
  *
- * And independently of the switch, while the representative or the DPIA is
- * unrecorded, nobody not known to live outside the EEA is scored: the guard is on
- * the read path too, so it holds even if the row were written some other way.
+ * While it is closed, only a person KNOWN to live outside the EEA is processed at
+ * all: unresolved residency counts as inside. `region.ts` applies that to the
+ * database; the rule itself is `regionAllows`.
  */
 
 /** The first problem that forbids `settings`, or `null`. */
@@ -26,24 +29,44 @@ export function settingsProblem(settings: ReputationSettings): string | null {
       return `catalog v${NEXT_CATALOG.version} cannot be scheduled until its legal review is recorded (catalogReviewedVersion)`;
     }
   }
+  if (settings.euEeaEnabled) {
+    const missing = missingGates({
+      art27RepresentativeAppointedAt: settings.art27RepresentativeAppointedAt,
+      dpiaClosedAt: settings.dpiaClosedAt,
+    });
+    if (missing) return `the EU/EEA cannot be enabled without ${missing}`;
+  }
   if (!settings.active) return null;
 
-  const missing = [
-    settings.ledgerEnabled ? null : 'ledgerEnabled',
-    reviewed === null ? 'catalogReviewedVersion' : null,
-    settings.legalDocsPublishedVersion ? null : 'legalDocsPublishedVersion',
-    settings.art27RepresentativeAppointedAt ? null : 'art27RepresentativeAppointedAt',
-    settings.dpiaClosedAt ? null : 'dpiaClosedAt',
-  ].filter((name): name is string => name !== null);
-  return missing.length > 0 ? `scoring cannot be activated without ${missing.join(', ')}` : null;
+  const missing = missingGates({
+    ledgerEnabled: settings.ledgerEnabled,
+    catalogReviewedVersion: reviewed,
+    legalDocsPublishedVersion: settings.legalDocsPublishedVersion,
+  });
+  return missing ? `scoring cannot be activated without ${missing}` : null;
 }
 
-/** Whether scoring is visible for one person. */
-export function scoringVisibleFor(
+function missingGates(gates: Record<string, unknown>): string {
+  return Object.entries(gates)
+    .filter(([, value]) => !value)
+    .map(([name]) => name)
+    .join(', ');
+}
+
+/**
+ * Whether EU/EEA people may be processed: the switch AND both of its gates, so it
+ * stays closed even if the row were written some other way.
+ */
+export function euEeaOpen(settings: ReputationSettings): boolean {
+  return Boolean(
+    settings.euEeaEnabled && settings.art27RepresentativeAppointedAt && settings.dpiaClosedAt,
+  );
+}
+
+/** Whether one person may be processed. No knowledge of them is the EEA. */
+export function regionAllows(
   settings: ReputationSettings,
   subject: { readonly outsideEea: boolean } | null,
 ): boolean {
-  if (!settings.ledgerEnabled || !settings.active) return false;
-  const eeaCleared = Boolean(settings.art27RepresentativeAppointedAt && settings.dpiaClosedAt);
-  return eeaCleared || subject?.outsideEea === true;
+  return subject?.outsideEea === true || euEeaOpen(settings);
 }

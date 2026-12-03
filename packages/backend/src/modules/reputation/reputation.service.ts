@@ -71,6 +71,7 @@ import {
   type CatalogRule,
 } from './catalog';
 import { priceAward, type PricingContext } from './formula';
+import { eligiblePeople, requireRegionEligible } from './region';
 import { DAY_MS, judgeAward, lockKeysFor, type StopKind } from './ledgerRules';
 import { deriveBalance } from './balance';
 import {
@@ -108,6 +109,8 @@ import { sourceHasFraudFinding } from './integrity.service';
  *  - **A self-claim earns nothing**, and an application that is not trusted cannot
  *    move anyone's points at all.
  *  - **A read never writes.** A missing balance is derived on the fly.
+ *  - **The region gate comes before any person's data** (`region.ts`): an award, a
+ *    reversal or a read of somebody in a closed region is refused, not recorded.
  */
 
 export interface Reporter {
@@ -178,6 +181,14 @@ async function admit(
   if (required.some((a) => !attested.has(a)))
     refuse(`This action must attest: ${required.join(', ')}.`);
   if (attested.size > 0 && required.length === 0) refuse('This action takes no attestations.');
+
+  // Everybody the award names, before anything about any of them is read.
+  await requireRegionEligible(
+    getPostgresDatabase(),
+    award.userId,
+    award.actorId,
+    award.targetEntityType === 'user' ? award.targetEntityId : null,
+  );
 
   let decision: DecisionFacts | null = null;
   if (requiresDecision(rule)) {
@@ -358,11 +369,17 @@ export async function awardReputation(
     // A person no deduction applies to gets no strike either.
     if (decision && verdict.stop?.kind !== 'no_deductions') {
       // A later revision of the incident replaces what the earlier one did.
-      for (const earlier of await appliedEffectsBeforeRevision(
+      const effects = await appliedEffectsBeforeRevision(
         tx,
         decision.incidentId,
         decision.revision,
-      )) {
+      );
+      // Somebody else's earlier effect in a closed region is left as it is.
+      const eligible = await eligiblePeople(
+        tx,
+        effects.map((effect) => effect.userId),
+      );
+      for (const earlier of effects.filter((effect) => eligible.has(effect.userId))) {
         await reverseWithin(
           tx,
           earlier.transactionId,
@@ -513,6 +530,7 @@ export async function reverseWithin(
 ): Promise<{ original: ReputationTransactionRow; reversal: ReputationTransactionRow }> {
   const original = await findTransactionById(tx, transactionId);
   if (!original) throw new ApiError('not_found', 'No such transaction.');
+  await requireRegionEligible(tx, original.userId);
   if (original.reversedTransactionId) {
     throw new ApiError('conflict', 'A reversal cannot itself be reversed.');
   }
@@ -534,6 +552,13 @@ export async function reverseWithin(
     return { original, reversal: existing };
   }
 
+  // A person the original was ABOUT may since have left the region the ledger serves.
+  // Theirs is not written again, and must not stop this person's reversal.
+  const aboutClosed =
+    original.targetEntityType === 'user' &&
+    original.targetEntityId !== null &&
+    !(await eligiblePeople(tx, [original.targetEntityId])).has(original.targetEntityId);
+
   const reversal = await insertTransaction(tx, {
     id: newPublicId('reputationTransaction'),
     userId: original.userId,
@@ -550,8 +575,8 @@ export async function reverseWithin(
     applicationId: original.applicationId,
     credentialId: original.credentialId,
     sourceActionType: original.sourceActionType,
-    targetEntityId: original.targetEntityId,
-    targetEntityType: original.targetEntityType,
+    targetEntityId: aboutClosed ? null : original.targetEntityId,
+    targetEntityType: aboutClosed ? null : original.targetEntityType,
     status: 'active',
     reversedTransactionId: original.id,
     causedBy: original.causedBy,
@@ -640,7 +665,7 @@ export async function recalculateBalance(
 type BalanceView = Omit<ReputationBalanceRow, 'createdAt'>;
 
 /**
- * A person's balance. The cached row when there is one; otherwise derived on the
+ * A person's balance, refused for a closed region. The cached row when there is one; otherwise derived on the
  * fly from the ledger and NOT written, so a `GET` can never create state, and a
  * person with no history reads as a plain `new` with zero.
  */
@@ -649,6 +674,7 @@ export async function getBalance(
   db: PgHandle = getPostgresDatabase(),
   now: Date = new Date(),
 ): Promise<BalanceView> {
+  await requireRegionEligible(db, userId);
   const cached = await findBalance(db, userId);
   // A cached snapshot whose earliest expiry has passed is stale: derive afresh.
   if (cached && !(cached.nextExpiryAt && cached.nextExpiryAt.getTime() <= now.getTime())) {
@@ -725,7 +751,9 @@ export async function getInfluence(
 }
 
 export async function listTransactions(userId: string, limit: number, offset: number) {
-  return pageTransactions(getPostgresDatabase(), userId, limit, offset);
+  const db = getPostgresDatabase();
+  await requireRegionEligible(db, userId);
+  return pageTransactions(db, userId, limit, offset);
 }
 
 /** Erase one person's reputation on `account.deleted`. */

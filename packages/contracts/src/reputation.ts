@@ -611,6 +611,18 @@ export const ReputationTermsSchema = z.strictObject({
 export type ReputationTerms = z.infer<typeof ReputationTermsSchema>;
 
 /* -------------------------------------------------------------------------- */
+/*  Region                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * `error.details.reason` of the `403 forbidden` that refuses reputation for a person
+ * in the EU/EEA (EU 27, Iceland, Liechtenstein, Norway), or of unresolved residency,
+ * while Oxy has EU/EEA reputation off. Nothing was recorded. It is NOT retryable: an
+ * outbox drops the event, unlike the `503` of a ledger that is switched off.
+ */
+export const REPUTATION_REGION_NOT_ELIGIBLE = 'region_not_eligible';
+
+/* -------------------------------------------------------------------------- */
 /*  Identity signals                                                          */
 /* -------------------------------------------------------------------------- */
 
@@ -620,6 +632,11 @@ export type ReputationTerms = z.infer<typeof ReputationTermsSchema>;
  * Safety designates, and only these facts: no date of birth and no country, just the
  * two bits the rules read and which other accounts belong to the same person.
  * An omitted field is left as it is; `linkedUserIds` replaces the whole set.
+ *
+ * `outsideEea` is `true` only for a person resident outside the EEA (EU 27, Iceland,
+ * Liechtenstein, Norway). The United Kingdom and Switzerland are outside it. Absent
+ * or never sent means inside. While EU/EEA reputation is off, nothing is stored about
+ * a person inside it, so send every field in one signal.
  */
 export const ReputationIdentitySignalsSchema = z.strictObject({
   underFourteen: z.boolean().optional(),

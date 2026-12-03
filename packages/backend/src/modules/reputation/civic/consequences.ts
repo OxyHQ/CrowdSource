@@ -27,6 +27,7 @@ import type { CatalogFile, CatalogRule } from '../catalog/catalogSchema';
 import { APPEAL_WINDOW_DAYS } from '../constants';
 import { meetsJuryRule, personsInRole } from '../decisionAuthority';
 import { fromCenti, toCenti } from '../points';
+import { eligiblePeople } from '../region';
 import {
   awardReputation,
   catalogInForce,
@@ -46,7 +47,8 @@ import { planVouchCascade } from './vouchCascade';
  *
  * The subject's own award or protection is the identity service's to report, over
  * the ordinary award route, citing the decision. Everything here is idempotent by
- * decision, so the outbox may deliver it any number of times.
+ * decision, so the outbox may deliver it any number of times. Nobody in a closed
+ * region is rewarded, penalised or restored; the others on the same case still are.
  */
 
 const DAY_MS = 86_400_000;
@@ -142,7 +144,11 @@ async function rewardJurors(
   const jurors = await findReviewerProfilesByIds(getPostgresDatabase(), [
     ...decision.agreeingReviewerIds,
   ]);
-  for (const juror of jurors) {
+  const eligible = await eligiblePeople(
+    getPostgresDatabase(),
+    jurors.map((juror) => juror.oxyUserId),
+  );
+  for (const juror of jurors.filter((candidate) => eligible.has(candidate.oxyUserId))) {
     await awardReputation(
       { tenant, credentialId: 'internal:civic', authority: 'first_party' },
       {
@@ -186,14 +192,19 @@ export async function applyCivicDecision(
   if (findsFakeProfile(decision)) {
     // One cascade per case: an appeal that upholds it must not charge twice.
     if (standing.length > 0) return;
-    for (const subject of personsInRole(theCase.contentSnapshot, envelopes, 'author')) {
+    const authors = personsInRole(theCase.contentSnapshot, envelopes, 'author');
+    for (const subject of await eligiblePeople(getPostgresDatabase(), authors)) {
       await cascade(tenant, decision, subject, catalog, now);
     }
   } else if (decision.outcome === 'no_violation' && standing.length > 0) {
     // `inconclusive` is not `no_violation`: only a jury saying the person is real
     // gives the points back.
     await withTransaction(async (tx) => {
-      for (const row of standing) {
+      const eligible = await eligiblePeople(
+        tx,
+        standing.map((row) => row.userId),
+      );
+      for (const row of standing.filter((candidate) => eligible.has(candidate.userId))) {
         await reverseWithin(
           tx,
           row.id,

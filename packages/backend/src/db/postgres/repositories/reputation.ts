@@ -28,6 +28,7 @@ import {
   type ReputationTransactionRow,
 } from '../schema/reputation';
 import type { BalanceSnapshot, LedgerLine } from '../../../modules/reputation/balance';
+import { regionCondition, requireRegionEligibleForWrite } from '../../../modules/reputation/region';
 import { requireTransaction, type PgHandle, type PgTransactionHandle } from '../withTenant';
 
 /**
@@ -293,6 +294,7 @@ export async function attendeesOf(
         eq(reputationTransactions.createdByUserId, organizerId),
         eq(reputationTransactions.status, 'active'),
         isNull(reputationTransactions.reversedTransactionId),
+        await regionCondition(db, reputationTransactions.userId),
       ),
     );
   return rows.map((row) => row.userId);
@@ -380,6 +382,8 @@ export async function actorEdgesSince(
         isNotNull(reputationTransactions.createdByUserId),
         gt(reputationTransactions.createdAt, since),
         gte(reputationTransactions.rulesVersion, minRulesVersion),
+        await regionCondition(db, reputationTransactions.userId),
+        await regionCondition(db, reputationTransactions.createdByUserId),
       ),
     );
   return rows.map((row) => ({ ...row, actorId: row.actorId as string }));
@@ -401,6 +405,7 @@ export async function verifiedUsersOfSourceSince(
         eq(reputationTransactions.status, 'active'),
         eq(reputationSubjects.verified, true),
         gt(reputationTransactions.createdAt, since),
+        await regionCondition(db, reputationTransactions.userId),
       ),
     );
   return row?.total ?? 0;
@@ -420,6 +425,7 @@ export async function liveGainsOfSource(
         eq(reputationTransactions.status, 'active'),
         gt(reputationTransactions.points, 0),
         isNull(reputationTransactions.reversedTransactionId),
+        await regionCondition(db, reputationTransactions.userId),
       ),
     );
 }
@@ -465,12 +471,21 @@ export async function countByUserAndSourceSince(
 /**
  * Append a row. A collision on the idempotency key inserts nothing and returns
  * `null`: the index is the arbiter, so two concurrent retries cannot both pay.
+ *
+ * Every row this service writes passes here, so the region gate is asked here too,
+ * of everybody the row names, whatever a caller already checked.
  */
 export async function insertTransaction(
   tx: PgTransactionHandle,
   values: NewReputationTransaction,
 ): Promise<ReputationTransactionRow | null> {
   requireTransaction(tx);
+  await requireRegionEligibleForWrite(
+    tx,
+    values.userId,
+    values.createdByUserId,
+    values.targetEntityType === 'user' ? values.targetEntityId : null,
+  );
   const [row] = await tx
     .insert(reputationTransactions)
     .values(values)

@@ -15,6 +15,8 @@
  * 4xx an outbox must stop on rather than back off from.
  */
 
+import { REPUTATION_REGION_NOT_ELIGIBLE } from '@crowdsource.you/contracts';
+
 /**
  * The machine-readable codes §10.5 assigns a meaning to.
  *
@@ -137,6 +139,15 @@ export class CrowdSourceApiError extends CrowdSourceError {
     this.status = input.status;
     this.code = input.code;
     this.details = input.details;
+  }
+
+  /**
+   * True when reputation refused a person because of their region (EU/EEA, or not yet
+   * resolved, while Oxy has it off). Nothing was recorded and no retry changes it:
+   * drop the event instead of keeping or dead-lettering it.
+   */
+  get isRegionNotEligible(): boolean {
+    return this.details?.reason === REPUTATION_REGION_NOT_ELIGIBLE;
   }
 
   /** True when this is §10.5's "external id reused with a different body". */

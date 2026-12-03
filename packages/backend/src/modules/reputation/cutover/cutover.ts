@@ -27,6 +27,7 @@ import {
   type CivicExport,
 } from './civic';
 import { digestOfDocuments, type Document } from './documents';
+import { countNotRegionEligible } from './region';
 import {
   canonicalLine,
   digestOfRows,
@@ -49,7 +50,9 @@ import {
  *  - **import** verifies the files against the manifest, maps each application,
  *    writes every row under its own id with its own timestamps, recomputes the
  *    balances, and then RE-READS what it wrote and compares it to the manifest
- *    BEFORE committing. A mismatch rolls the whole import back.
+ *    BEFORE committing. A mismatch rolls the whole import back. It is refused while
+ *    the EU/EEA is closed and the export names anybody not known to live outside it
+ *    (`region.ts`).
  *  - **reconcile** is the same comparison against a committed target, plus a
  *    check that this service's balance derivation reproduces Oxy's own balances
  *    from the same rows.
@@ -466,6 +469,8 @@ export interface ImportReport {
   readonly total: number;
   readonly inserted: number;
   readonly alreadyPresent: number;
+  /** People the export names whom the region gate would not let this service process. */
+  readonly notRegionEligible: number;
   /** Rows already present whose content DIFFERS from the export: never overwritten, always reported. */
   readonly divergent: readonly string[];
   readonly verifiedSubjects: number;
@@ -697,8 +702,16 @@ export async function importExport(
     );
   }
 
+  const notRegionEligible = await countNotRegionEligible(target, exported);
+  if (notRegionEligible > 0 && !options.dryRun) {
+    refuse(
+      `${notRegionEligible} people in this export are not known to live outside the EEA, and the EU/EEA is not enabled. Nothing was written.`,
+    );
+  }
+
   if (options.dryRun) {
     return {
+      notRegionEligible,
       dryRun: true,
       batch: options.batch,
       total: exported.rows.length,
@@ -796,6 +809,7 @@ export async function importExport(
     }
 
     return {
+      notRegionEligible,
       dryRun: false,
       batch: options.batch,
       total: exported.rows.length,
