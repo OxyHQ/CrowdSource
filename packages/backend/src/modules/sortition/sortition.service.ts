@@ -1,4 +1,5 @@
 import type { TransactionSession } from '../../db/collections';
+import { minimumPanelRound } from '../reputation/civic/source';
 import {
   taxonomyFamilyOf,
   type TaxonomyCode,
@@ -476,7 +477,13 @@ export async function openPanel(input: OpenPanelInput): Promise<PanelOutcome> {
    * replacement, expansion, replay) has to agree about which ladder it is on.
    */
   const appeal = stored.currentRevision > 1;
-  const round = input.round ?? currentRound(reviewPool, panel, kind, appeal);
+  // A personhood audit never opens with fewer than five jurors.
+  const round =
+    input.round ??
+    Math.max(
+      await minimumPanelRound(stored.applicationId, stored.subjectType),
+      currentRound(reviewPool, panel, kind, appeal),
+    );
   if (round > MAX_PANEL_ROUND) {
     throw new Error(`Case '${caseId}' cannot expand past round ${MAX_PANEL_ROUND} (§8.6).`);
   }

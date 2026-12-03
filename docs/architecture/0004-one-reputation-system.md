@@ -137,7 +137,7 @@ on the actors), so it was done rather than left as an unerased copy of personal 
 
 Named so none of it reads as done.
 
-- Oxy's civic modules.
+- The consumers of the [civic port](../reputation/civic.md): Oxy still runs its own jury.
 - The appeals surface for reputation.
 - The SDK (`@crowdsource.you/core`) and the consumers' move onto it; the Oxy-side removal.
 

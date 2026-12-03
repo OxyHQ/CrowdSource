@@ -1,7 +1,7 @@
 # Moving Oxy Trust's ledger here
 
 Lossless, idempotent and reversible. See also [the reputation docs](../reputation/README.md). Run by an operator, once the migration that creates
-the tables (`0023_reputation_ledger`, `0025_reputation_conduct`) is applied and **before** the ledger is enabled
+the tables (`0023_reputation_ledger`, `0026_reputation_conduct`, `0027_reputation_civic`) is applied and **before** the ledger is enabled
 (`reputation_settings`; no row means off). Nothing in the serving path reads these tables
 while it is off.
 
@@ -20,7 +20,12 @@ The import is **blocked** when Oxy's stored conduct policy differs from `oxy.202
 code has it, a strike belongs to no effect or disagrees with its effect, an effect's ledger
 row is missing from the export, or the reporter/reviewer reputation profile tables hold rows.
 `application_moderation_trust` is not moved: its count is reported, and Trust & Safety sets
-each application's standing here. Export format is `/2`; an older export is refused.
+each application's standing here.
+
+The civic data moves too ([civic](../reputation/civic.md)): `personhood_vouches` into the
+vouch graph, and validation requests with their seats, verdicts and co-vote counts verbatim
+as history. **An open validation request blocks the move**: let it close or lapse in Oxy
+first. Export format is `/3`; an older export is refused.
 
 ## What it needs
 

@@ -123,6 +123,15 @@ const AXES_BY_TEST_FILE: Readonly<Record<string, ReviewerAxisSlots>> = {
     keyRace: { family: 'harassment', language: 'rm' },
   },
 
+  /**
+   * The juror rewarded by a civic decision (seeded unavailable, so never drawn), and
+   * the language of the audit whose draw is meant to find nobody.
+   */
+  'reputationCivic.integration.test.ts': {
+    juror: { family: 'integrity', language: 'fo' },
+    unserved: { family: 'integrity', language: 'mi' },
+  },
+
   'consensusDecision.integration.test.ts': {
     unanimous: { family: 'integrity', language: 'gl' },
     ladder: { family: 'integrity', language: 'ca' },

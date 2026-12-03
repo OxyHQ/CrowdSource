@@ -190,6 +190,13 @@
       "when": 1796274035211,
       "tag": "0026_reputation_conduct",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796274954808,
+      "tag": "0027_reputation_civic",
+      "breakpoints": true
     }
   ]
 }

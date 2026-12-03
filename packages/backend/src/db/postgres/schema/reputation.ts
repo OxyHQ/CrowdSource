@@ -766,3 +766,69 @@ export const reputationConductEffects = pgTable(
 
 export type ReputationIdentityBindingRow = typeof reputationIdentityBindings.$inferSelect;
 export type ReputationConductEffectRow = typeof reputationConductEffects.$inferSelect;
+
+/**
+ * `reputation_vouches` — the vouch graph, as Oxy's identity service reports it.
+ * Only these edges carry responsibility: signed, staked and consented. `slashed`
+ * is set by this service, when a cascade crossed the edge.
+ */
+export const reputationVouches = pgTable(
+  'reputation_vouches',
+  {
+    vouchId: text('vouch_id').primaryKey(),
+    voucherUserId: text('voucher_user_id').notNull(),
+    subjectUserId: text('subject_user_id').notNull(),
+    stake: integer('stake').notNull(),
+    status: text('status', { enum: ['active', 'withdrawn', 'slashed'] }).notNull(),
+    vouchedAt: timestamptz().notNull(),
+    endedAt: timestamptz(),
+    origin: text('origin', { enum: REPUTATION_ORIGINS }).notNull().default('crowdsource'),
+    importBatch: text('import_batch'),
+    /** Oxy's row, as it was, for a moved vouch. Never served. */
+    legacy: jsonb('legacy'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('reputation_vouches_subject_idx').on(t.subjectUserId),
+    index('reputation_vouches_voucher_idx').on(t.voucherUserId),
+    check(
+      'reputation_vouches_status_check',
+      sql`${t.status} in ('active', 'withdrawn', 'slashed')`,
+    ),
+    check('reputation_vouches_stake_check', sql`${t.stake} >= 0`),
+    check('reputation_vouches_not_self_check', sql`${t.voucherUserId} <> ${t.subjectUserId}`),
+    check(
+      'reputation_vouches_import_batch_check',
+      sql`(${t.origin} = 'oxy_import') = (${t.importBatch} is not null)`,
+    ),
+  ],
+);
+
+/**
+ * `reputation_civic_history` — Oxy's civic jury as it was (validation requests with
+ * their seats and verdicts, and co-vote affinities), moved verbatim so nothing is
+ * lost when Oxy's tables go. Nothing serves or computes from it: civic claims are
+ * now cases in this service's own jury.
+ */
+export const reputationCivicHistory = pgTable(
+  'reputation_civic_history',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind', { enum: ['validation_request', 'validator_affinity'] }).notNull(),
+    /** Everyone the document names, so account erasure can find it. */
+    userIds: text('user_ids').array().notNull(),
+    doc: jsonb('doc').notNull(),
+    importBatch: text('import_batch').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('reputation_civic_history_batch_idx').on(t.importBatch),
+    check(
+      'reputation_civic_history_kind_check',
+      sql`${t.kind} in ('validation_request', 'validator_affinity')`,
+    ),
+  ],
+);
+
+export type ReputationVouchRow = typeof reputationVouches.$inferSelect;

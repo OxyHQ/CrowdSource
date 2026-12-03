@@ -56,7 +56,7 @@ is where it still differs from, or falls short of, the approved design.
 | A 30-day appeal window. | **Fields only.** A deduction records `appealableUntil`; there is no appeal screen for reputation, and [case appeals](./architecture/appeals.md) have no deadline. |
 | Case data deleted 30 days after the final decision or appeal. | **Not built.** Nothing sweeps a case ([account erasure](./architecture/account-erasure.md#not-covered-yet)). |
 | Ledger entries kept for the life of the account plus 12 months, then anonymised. | **Different.** A deleted account's rows are erased at once ([account erasure](./architecture/account-erasure.md#reputation)). |
-| The Oxy Trust module removed from the Oxy API. | **Not yet.** The data cutover has not run; Oxy is still the live store. The civic modules still run there; the [consequence engine](./reputation/conduct.md) is here. |
+| The Oxy Trust module removed from the Oxy API. | **Not yet.** The data cutover has not run; Oxy is still the live store. The [consequence engine](./reputation/conduct.md) and the [civic jury and cascade](./reputation/civic.md) are here; identity features that need Oxy's data stay there. |
 
 One thing the approved design does **not** change: a reviewer still never sees
 anyone's reputation, and a vote still counts as one. Source weight (below)

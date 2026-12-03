@@ -1,14 +1,12 @@
 import type { ReputationIdentitySignals } from '@crowdsource.you/contracts';
 
-import { getPostgresDatabase } from '../../db/postgres/database';
-import { readReputationSettings } from '../../db/postgres/repositories/reputationSettings';
 import {
   replaceAccountLinks,
   setIdentityBits,
 } from '../../db/postgres/repositories/reputationTrust';
 import { withTransaction } from '../../db/transaction';
-import { ApiError } from '../../http/apiError';
 import type { ServiceCredentialCaller } from '../tenancy/credential.service';
+import { requireIdentitySource } from './civic/source';
 
 /**
  * The ingestion path for what only Oxy's identity service knows about a person:
@@ -27,14 +25,7 @@ export async function ingestIdentitySignals(
   userId: string,
   signals: ReputationIdentitySignals,
 ): Promise<void> {
-  const { identitySourceApplicationId } = await readReputationSettings(getPostgresDatabase());
-  if (
-    caller.authority !== 'first_party' ||
-    identitySourceApplicationId === null ||
-    caller.tenant.applicationId !== identitySourceApplicationId
-  ) {
-    throw new ApiError('forbidden', 'This application is not the identity source.');
-  }
+  await requireIdentitySource(caller);
   await withTransaction(async (tx) => {
     await setIdentityBits(tx, userId, {
       ...(signals.underFourteen === undefined ? {} : { noDeductions: signals.underFourteen }),

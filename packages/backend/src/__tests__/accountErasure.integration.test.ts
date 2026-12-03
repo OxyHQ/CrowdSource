@@ -441,6 +441,27 @@ beforeAll(async () => {
     transactionId: personRow,
     appliedAt: new Date(),
   });
+  // A vouch either way round, and a moved civic request that names the person.
+  await db.insert(schema.reputationVouches).values(
+    [
+      [PERSON, OTHER],
+      [OTHER, PERSON],
+    ].map(([voucherUserId, subjectUserId]) => ({
+      vouchId: `vch_${randomUUID().replace(/-/g, '')}`,
+      voucherUserId: voucherUserId as string,
+      subjectUserId: subjectUserId as string,
+      stake: 10,
+      status: 'active' as const,
+      vouchedAt: new Date(),
+    })),
+  );
+  await db.insert(schema.reputationCivicHistory).values({
+    id: `civ_${randomUUID().replace(/-/g, '')}`,
+    kind: 'validation_request',
+    userIds: [PERSON, OTHER],
+    doc: { subject: PERSON },
+    importBatch: 'erasure-test',
+  });
   await db.insert(schema.reputationIdentityBindings).values({
     id: `rib_${randomUUID().replace(/-/g, '')}`,
     applicationId: 'app_reader',
@@ -523,6 +544,7 @@ describe('before the erasure', () => {
         'reports',
         'reputation_account_links',
         'reputation_balances',
+        'reputation_civic_history',
         'reputation_conduct_effects',
         'reputation_consents',
         'reputation_flags',
@@ -531,6 +553,7 @@ describe('before the erasure', () => {
         'reputation_subjects',
         'reputation_tenant_terms',
         'reputation_transactions',
+        'reputation_vouches',
         'reviewer_principal_links',
         'reviewer_profiles',
         'reviewer_relations',
@@ -612,6 +635,8 @@ describe('the erasure', () => {
       'reputation.linksDeleted': 2,
       'reputation.effectsDeleted': 1,
       'reputation.bindingsDeleted': 1,
+      'reputation.vouchesDeleted': 2,
+      'reputation.civicHistoryDeleted': 1,
     });
     expect(JSON.stringify(counts)).not.toContain(PERSON);
   });
