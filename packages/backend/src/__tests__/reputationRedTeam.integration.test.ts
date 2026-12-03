@@ -508,3 +508,44 @@ describe('sources', () => {
     );
   });
 });
+
+describe('endorsements from accounts that cannot count', () => {
+  const endorse = (tenant: Tenant, userId: string, actorId: string, at: Date = NOW) =>
+    report(tenant, { userId, actorId, ruleId: 'endorsement_received' }, at);
+
+  it('count nothing from a new account, a restricted one, or one known too briefly', async () => {
+    const tenant = await trustedTenant();
+    // No history at all: new.
+    expect((await endorse(tenant, person(), person())).transaction.points).toBe(0);
+    // Known, but for a day.
+    const recent = person();
+    await report(
+      tenant,
+      { userId: recent, ruleId: 'content_published' },
+      new Date(NOW.getTime() - 86_400_000),
+    );
+    expect((await endorse(tenant, person(), recent)).transaction.points).toBe(0);
+    // Known long enough, but restricted.
+    const restricted = person();
+    await decidedDeduction(
+      tenant,
+      restricted,
+      'content_breach_serious',
+      new Date(NOW.getTime() - 40 * 86_400_000),
+    );
+    const refused = await endorse(tenant, person(), restricted);
+    expect(refused.transaction.points).toBe(0);
+    expect(refused.transaction.reason).toContain('cannot count yet');
+  });
+
+  it('count from an established account in good standing', async () => {
+    const tenant = await trustedTenant();
+    const endorser = person();
+    await report(
+      tenant,
+      { userId: endorser, ruleId: 'agreement_formalized', actorId: person() },
+      new Date(NOW.getTime() - 40 * 86_400_000),
+    );
+    expect((await endorse(tenant, person(), endorser)).transaction.points).toBeGreaterThan(0);
+  });
+});

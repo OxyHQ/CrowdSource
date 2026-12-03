@@ -8,6 +8,7 @@ import {
   catalogAt,
   effectiveDateProblem,
   findRule,
+  loadCatalog,
   NEXT_CATALOG,
   validateCatalog,
   type CatalogFile,
@@ -343,5 +344,76 @@ describe('the collusion graph check', () => {
 
   it('needs a minimum of events before calling anything a pattern', () => {
     expect(detectRings([gain('a', 'b'), gain('b', 'a')], config)).toEqual([]);
+  });
+});
+
+describe('what a catalog file may not do', () => {
+  const sound = NEXT_CATALOG;
+  const problems = (over: Partial<CatalogFile>) =>
+    validateCatalog({ ...sound, ...over }).join('; ');
+
+  it('lists a rule twice, move more than 50, or carry a figure outside the tiers', () => {
+    const first = rule('agreement_fulfilled');
+    expect(problems({ rules: [first, first] })).toContain('listed twice');
+    expect(problems({ rules: [{ ...first, points: 60 }] })).toContain('more than 50');
+    expect(problems({ rules: [{ ...first, points: 7 }] })).toContain('fixed tier');
+    expect(problems({ rules: [{ ...first, context: undefined }] })).toContain('names its category');
+  });
+
+  it('file a deduction outside `penalty`, or decay something that is not a repeatable gain', () => {
+    const cut = rule('misconduct_minor');
+    expect(problems({ rules: [{ ...cut, category: 'trust' }] })).toContain('filed under');
+    expect(
+      problems({
+        generic: {
+          ...generic,
+          dailyDecay: { ...generic.dailyDecay, appliesTo: ['misconduct_minor'] },
+        },
+        rules: [cut],
+      }),
+    ).toContain('repeatable gain');
+  });
+
+  it('drift from the published prohibited purposes', () => {
+    expect(problems({ generic: { ...generic, prohibitedPurposes: ['credit'] } })).toContain(
+      'prohibited purposes',
+    );
+  });
+
+  it('be loaded with points and a tier at once, or invalid', () => {
+    const raw = {
+      version: 9,
+      status: 'proposed',
+      formula: 'fixed',
+      rules: [
+        {
+          ruleId: 'odd_rule',
+          category: 'trust',
+          severity: 'minor',
+          direction: 'gain',
+          description: 'x',
+          cooldownInMinutes: 0,
+          oncePerUser: false,
+          reportableBy: 'first_party',
+          automatic: true,
+        },
+      ],
+    };
+    expect(() => loadCatalog(raw)).toThrow('severity');
+    expect(() =>
+      loadCatalog({
+        ...raw,
+        rules: [{ ...raw.rules[0], severity: undefined, direction: undefined, points: 99 }],
+      }),
+    ).toThrow('invalid');
+  });
+
+  it('is not scheduled by a settings change that has no review', () => {
+    expect(
+      settingsProblem({
+        ...SETTINGS_OFF,
+        nextCatalogEffectiveFrom: new Date('2027-02-01T00:00:00.000Z'),
+      }),
+    ).toContain('legal review');
   });
 });
