@@ -88,7 +88,15 @@ export const STAFF_AUDIT_ACTIONS = [
   'staff.reputation.settings.changed',
   'staff.reputation.terms.recorded',
   'staff.reputation.fraud.recorded',
+  'staff.control_items.read',
+  'staff.control_items.created',
+  'staff.control_items.retired',
 ] as const;
+
+export const CONTROL_ITEM_STATUSES = ['active', 'retired'] as const;
+/** What a control's answer can be: the two outcomes a juror can be right about. */
+export const CONTROL_OUTCOMES = ['violation', 'no_violation'] as const;
+export type ControlOutcome = (typeof CONTROL_OUTCOMES)[number];
 
 export const APPLICATION_STANDINGS = ['sandbox', 'trusted', 'restricted'] as const;
 

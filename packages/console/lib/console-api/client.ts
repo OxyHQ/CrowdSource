@@ -35,6 +35,7 @@ import type {
   CreateOrganizationInput,
   GrantMemberInput,
   IssueCredentialInput,
+  CreateControlItemInput,
   SetStandingInput,
 } from './types';
 
@@ -69,6 +70,9 @@ export const CONSOLE_ENDPOINTS = {
   setStanding: 'POST /v1/trust-safety/applications/{applicationId}/standing',
   deadLetterQueue: 'GET /v1/trust-safety/deliveries/dead-letter',
   platformMetrics: 'GET /v1/trust-safety/metrics',
+  controlItems: 'GET /v1/trust-safety/control-items',
+  createControlItem: 'POST /v1/trust-safety/control-items',
+  retireControlItem: 'POST /v1/trust-safety/control-items/{itemId}/retire',
 } as const;
 
 export type ConsoleEndpoint = (typeof CONSOLE_ENDPOINTS)[keyof typeof CONSOLE_ENDPOINTS];
@@ -410,6 +414,37 @@ export function getPlatformMetrics(): Promise<unknown> {
     path: '/v1/trust-safety/metrics',
     endpoint: CONSOLE_ENDPOINTS.platformMetrics,
     notFound: 'unavailable',
+    forbidden: 'trust-safety',
+  });
+}
+
+export function getControlItems(): Promise<unknown> {
+  return request({
+    method: 'GET',
+    path: '/v1/trust-safety/control-items',
+    endpoint: CONSOLE_ENDPOINTS.controlItems,
+    notFound: 'unavailable',
+    forbidden: 'trust-safety',
+  });
+}
+
+export function postControlItem(body: CreateControlItemInput): Promise<unknown> {
+  return request({
+    method: 'POST',
+    path: '/v1/trust-safety/control-items',
+    endpoint: CONSOLE_ENDPOINTS.createControlItem,
+    notFound: 'unavailable',
+    forbidden: 'trust-safety',
+    body,
+  });
+}
+
+export function postRetireControlItem(itemId: string): Promise<unknown> {
+  return request({
+    method: 'POST',
+    path: `/v1/trust-safety/control-items/${segment(itemId)}/retire`,
+    endpoint: CONSOLE_ENDPOINTS.retireControlItem,
+    notFound: 'missing',
     forbidden: 'trust-safety',
   });
 }

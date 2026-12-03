@@ -1,4 +1,4 @@
-import { asc, desc, eq, or, sql, type SQL } from 'drizzle-orm';
+import { asc, desc, eq, ne, or, sql, type SQL } from 'drizzle-orm';
 import { DECISION_OUTCOMES, type DecisionOutcome } from '@crowdsource.you/contracts';
 
 import { getPostgresDatabase } from '../../db/postgres/database';
@@ -11,6 +11,7 @@ import {
 } from '../../db/postgres/schema';
 import { withTenant } from '../../db/postgres/withTenant';
 import { CASE_STATUSES, type CaseStatus } from '../cases/case.collection';
+import { CONTROL_TENANT } from '../controls/controlTenant';
 import type { SensitivityClass, ReviewPool } from '../triage/triage';
 
 /**
@@ -298,6 +299,8 @@ export async function summariseReviewActivityAcrossTenants(): Promise<ReviewActi
   const grouped = await getPostgresDatabase()
     .select({ outcome: reviewRows.outcome, count: sql<number>`count(*)::integer` })
     .from(reviewRows)
+    // Control votes are measurements of jurors, not moderation work.
+    .where(ne(reviewRows.applicationId, CONTROL_TENANT.applicationId))
     .groupBy(reviewRows.outcome);
   const byOutcome: Record<string, number> = {};
   let reviewsSubmitted = 0;

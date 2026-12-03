@@ -297,12 +297,10 @@ panel and that two draws of one case never share a seed.
 - **The community limit is only as good as the locale.** It is self-chosen, and
   an account can change it. There is no signal for country of residence (a
   separate legal decision) or for social community, and none is inferred.
-- **Gold cases do not reach the live queue.** §9.7 wants gold items
-  indistinguishable from real material as the main calibration signal;
-  `packages/backend/src/modules/reviewer/calibration.ts` states plainly that
-  injecting them into the live queue is not implemented. So reliability moves only
-  at calibration, and the strongest ongoing anti-collusion signal is not being
-  collected.
+- **Control cases measure jurors in the live queue**
+  ([control cases](control-cases.md)), so reliability follows answers with a known
+  truth, never agreement with a panel. It protects only as far as the bank is
+  large and replaced.
 - **There is no `review_abuse_confirmed` path.** §11.12 names collusion, leaking,
   random answers and multi-account use as things that may produce it; nothing
   produces it.
@@ -835,8 +833,8 @@ watermark value, so nothing populates it today.
    author prose aimed at a reviewer and is not yet covered.
 5. `riskClusterId` and `suspectedSockPuppet` are read by the draw and written by
    nothing, so cluster exclusion and the per-panel cluster cap match nothing today.
-6. Gold cases are not injected into the live queue, so reviewing reliability moves
-   only at calibration.
+6. ~~Gold cases are not injected into the live queue.~~ **Closed** by
+   [control cases](control-cases.md).
 7. No `report_abuse` or `review_abuse_confirmed` path.
 8. No application trust standing, so `source.environment: 'sandbox'` changes
    nothing.

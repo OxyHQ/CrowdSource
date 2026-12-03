@@ -16,6 +16,7 @@ import { withTransaction } from '../../db/transaction';
 import { ApiError } from '../../http/apiError';
 import { logger } from '../../utils/logger';
 import { cases } from '../cases/case.collection';
+import { isControlTenant } from '../controls/controlTenant';
 import { appendOutboxEvent, OUTBOX_EVENT_TYPES } from '../outbox/outbox.collection';
 import { declareReviewerRelation } from '../reviewer/reviewer.service';
 import { OPEN_ASSIGNMENT_STATUSES } from '../../db/postgres/schema/sortition';
@@ -262,14 +263,23 @@ export async function recuseAssignment(
       }
     }
 
-    await appendOutboxEvent(
-      createTenantContext(assignment.organizationId, assignment.applicationId),
-      session,
-      {
-        type: OUTBOX_EVENT_TYPES.assignmentVacated,
-        payload: { caseId: assignment.caseId, assignmentId },
-      },
-    );
+    await requestReplacement(assignment, session);
+  });
+}
+
+/**
+ * Asks for a vacated seat to be drawn again. A control case's seat is not: it
+ * has no panel to fill.
+ */
+async function requestReplacement(
+  assignment: AssignmentDocument,
+  session: TransactionSession,
+): Promise<void> {
+  const context = createTenantContext(assignment.organizationId, assignment.applicationId);
+  if (isControlTenant(context)) return;
+  await appendOutboxEvent(context, session, {
+    type: OUTBOX_EVENT_TYPES.assignmentVacated,
+    payload: { caseId: assignment.caseId, assignmentId: assignment.assignmentId },
   });
 }
 
@@ -283,14 +293,7 @@ async function vacate(assignment: AssignmentDocument): Promise<boolean> {
     const updated = await expireAssignmentRow(session, assignment.assignmentId);
     if (!updated) return false;
 
-    await appendOutboxEvent(
-      createTenantContext(assignment.organizationId, assignment.applicationId),
-      session,
-      {
-        type: OUTBOX_EVENT_TYPES.assignmentVacated,
-        payload: { caseId: assignment.caseId, assignmentId: assignment.assignmentId },
-      },
-    );
+    await requestReplacement(assignment, session);
     return true;
   });
 }

@@ -322,6 +322,12 @@ function severityWeight(codes: readonly TaxonomyCode[]): number {
  * jury says otherwise, and getting that backwards puts material in front of a
  * community reviewer that §7.5 says must never reach one.
  */
+/** True when a case alleging only this code is ordinary community material. */
+export function isOrdinaryCommunityCode(code: TaxonomyCode): boolean {
+  const route = CODE_ROUTES[code] ?? STANDARD_ROUTE;
+  return route.sensitivity === 'standard' && route.pool === 'community';
+}
+
 function strictestRoute(codes: readonly TaxonomyCode[]): Route {
   return codes.reduce<Route>((strictest, code) => {
     const route = CODE_ROUTES[code] ?? STANDARD_ROUTE;

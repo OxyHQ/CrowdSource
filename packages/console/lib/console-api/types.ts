@@ -544,3 +544,37 @@ export interface SetStandingInput {
  * and `vocabularies.test.ts` asserts it still matches the one in the API.
  */
 export const ORGANIZATION_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
+
+// --- control cases -----------------------------------------------------------
+
+export const CONTROL_OUTCOMES = ['violation', 'no_violation'] as const;
+export type ControlOutcome = (typeof CONTROL_OUTCOMES)[number];
+
+export const CONTROL_ITEM_STATUSES = ['active', 'retired'] as const;
+export type ControlItemStatus = (typeof CONTROL_ITEM_STATUSES)[number];
+
+/**
+ * One known-answer control, as Trust & Safety sees it. The only screen that
+ * shows an answer; the API serves it to `trust_safety.policy` alone.
+ */
+export interface ControlItem {
+  itemId: string;
+  language: string;
+  allegationCode: string;
+  material: string;
+  context: string | null;
+  expectedOutcome: ControlOutcome;
+  status: ControlItemStatus;
+  createdAt: string;
+  issued: number;
+  graded: number;
+  correct: number;
+}
+
+export interface CreateControlItemInput {
+  language: string;
+  allegationCode: string;
+  material: string;
+  context?: string;
+  expectedOutcome: ControlOutcome;
+}

@@ -28,9 +28,11 @@ import {
   eligibilityRejection,
   identityRejection,
   type CaseEligibilityCriteria,
+  type ExposureFacts,
 } from '../reviewer/eligibility';
 import { calibrationRecency } from '../reviewer/calibration';
 import { rereadJurorIdentity } from '../reviewer/reviewer.service';
+import { issueControlCases } from '../controls/controlCases';
 import type { ReviewPool } from '../triage/triage';
 import {
   affinityPairKey,
@@ -318,11 +320,18 @@ function reliabilityFor(profile: ReviewerProfileDocument, facts: CaseFacts): num
   );
 }
 
+const IDLE_EXPOSURE: ExposureFacts = {
+  openAssignments: 0,
+  reviewsToday: 0,
+  sensitiveReviewsInWindow: 0,
+};
+
 interface PreparedPool {
   readonly candidates: readonly WeightedCandidate[];
   readonly rejections: readonly DrawRejection[];
   readonly sampledCount: number;
   readonly profiles: ReadonlyMap<string, ReviewerProfileDocument>;
+  readonly exposure: ReadonlyMap<string, ExposureFacts>;
 }
 
 /** Samples, filters and weights the pool. Pure once the queries have returned. */
@@ -341,11 +350,7 @@ async function preparePool(
   const rejections: DrawRejection[] = [];
 
   for (const profile of sample.profiles) {
-    const carrying = exposure.get(profile.reviewerId) ?? {
-      openAssignments: 0,
-      reviewsToday: 0,
-      sensitiveReviewsInWindow: 0,
-    };
+    const carrying = exposure.get(profile.reviewerId) ?? IDLE_EXPOSURE;
 
     const ineligible = eligibilityRejection(profile, facts.criteria, carrying, now);
     if (ineligible !== null) {
@@ -380,6 +385,7 @@ async function preparePool(
     rejections,
     sampledCount: sample.sampledCount,
     profiles: new Map(sample.profiles.map((profile) => [profile.reviewerId, profile])),
+    exposure,
   };
 }
 
@@ -715,6 +721,25 @@ export async function openPanel(input: OpenPanelInput): Promise<PanelOutcome> {
       { set: { status: 'awaiting_review', updatedAt: now } },
       session,
     );
+  });
+
+  await issueControlCases({
+    drawId,
+    seed,
+    jurors: issued.map((entry) => {
+      const profile = pool.profiles.get(entry.seat.reviewerId);
+      if (!profile) throw new Error(`Drawn reviewer '${entry.seat.reviewerId}' was not sampled.`);
+      return {
+        profile,
+        slotType: entry.seat.slotType,
+        filledAs: entry.seat.filledAs,
+        exposure: pool.exposure.get(entry.seat.reviewerId) ?? IDLE_EXPOSURE,
+      };
+    }),
+    language: facts.criteria.language,
+    families: facts.criteria.families,
+    offeredAt: now,
+    ttlMs: ASSIGNMENT_TTL_HOURS * HOUR_MS,
   });
 
   return {

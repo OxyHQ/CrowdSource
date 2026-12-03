@@ -16,7 +16,7 @@
  * nor Bloom to be imported. `components/SideBar` resolves both.
  */
 
-import { hasTrustSafetyAccess } from '@/lib/console-api/roles';
+import { canManageControls, hasTrustSafetyAccess } from '@/lib/console-api/roles';
 import type { StaffRole } from '@/lib/console-api/types';
 
 /** The glyphs the rail uses. `components/SideBar/icons.tsx` owns the mapping. */
@@ -91,6 +91,15 @@ export function buildNavigation({ staffRoles, applicationId }: NavigationInput):
       entries: [
         { labelKey: 'nav.applicationTrust', href: '/trust-safety', icon: 'trust-safety' },
         { labelKey: 'nav.platformMetrics', href: '/trust-safety/metrics', icon: 'metrics' },
+        ...(canManageControls(staffRoles)
+          ? [
+              {
+                labelKey: 'nav.controlCases',
+                href: '/trust-safety/control-cases',
+                icon: 'audit' as const,
+              },
+            ]
+          : []),
       ],
     });
   }

@@ -53,7 +53,8 @@
     "trustSafety": "Trust & Safety",
     "applicationTrust": "Application trust",
     "platformMetrics": "Platform metrics",
-    "switchApplication": "Switch application"
+    "switchApplication": "Switch application",
+    "controlCases": "Control cases"
   },
   "state": {
     "loading": "Loading…",
@@ -608,5 +609,25 @@
       "second": "How do I rotate a service credential?",
       "third": "Why did a webhook delivery fail?"
     }
+  },
+  "controlCases": {
+    "title": "Control cases",
+    "subtitle": "Known-answer material mixed into real juries. Jurors never see which is which.",
+    "warning": "Synthetic and mild only. Never copy a real case: it would break privacy and the 30-day deletion.",
+    "language": "Language (as reviewers declare it, e.g. es or en)",
+    "code": "Allegation code (e.g. integrity.scam)",
+    "material": "Material the juror judges",
+    "context": "Context (optional)",
+    "expected": "Correct answer",
+    "violation": "Breaks the policy",
+    "no_violation": "Does not break it",
+    "create": "Add control",
+    "retire": "Retire",
+    "retired": "Retired",
+    "active": "Active",
+    "usage": "Issued {{issued}} · answered {{graded}} · right {{correct}}",
+    "empty": "No control cases yet.",
+    "emptyBody": "Add some, in the languages reviewers work in.",
+    "forbidden": "This screen needs the policy role."
   }
 }

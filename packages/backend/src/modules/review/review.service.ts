@@ -4,6 +4,8 @@ import { createTenantContext } from '../../db/tenantScope';
 import { duplicateKeyViolation, withTransaction } from '../../db/transaction';
 import { ApiError } from '../../http/apiError';
 import { newPublicId } from '../../utils/identifiers';
+import { gradeControlVote } from '../controls/controlCases';
+import { isControlTenant } from '../controls/controlTenant';
 import { appendOutboxEvent, OUTBOX_EVENT_TYPES } from '../outbox/outbox.collection';
 import { recordSubmittedReview } from '../reviewer/reviewer.service';
 import { consumeAssignmentForReview } from '../sortition/assignment.service';
@@ -84,6 +86,18 @@ export async function submitReview(input: SubmitReviewInput): Promise<SubmittedR
 
       await recordSubmittedReview(assignment.reviewerId, session);
 
+      const context = createTenantContext(assignment.organizationId, assignment.applicationId);
+      if (isControlTenant(context)) {
+        // A control resolves nothing: it is graded here and never counted.
+        await gradeControlVote(session, assignment.assignmentId, input.submission, now);
+        return {
+          reviewId,
+          caseId: assignment.caseId,
+          caseRevision: assignment.caseRevision,
+          submittedAt: now,
+        };
+      }
+
       /**
        * Wakes the consensus engine (§9.4), in this transaction and never inline.
        *
@@ -95,14 +109,10 @@ export async function submitReview(input: SubmitReviewInput): Promise<SubmittedR
        * says the panel still needs counting, rather than a case that waits
        * forever for an event nobody recorded.
        */
-      await appendOutboxEvent(
-        createTenantContext(assignment.organizationId, assignment.applicationId),
-        session,
-        {
-          type: OUTBOX_EVENT_TYPES.reviewSubmitted,
-          payload: { caseId: assignment.caseId, assignmentId: assignment.assignmentId },
-        },
-      );
+      await appendOutboxEvent(context, session, {
+        type: OUTBOX_EVENT_TYPES.reviewSubmitted,
+        payload: { caseId: assignment.caseId, assignmentId: assignment.assignmentId },
+      });
 
       return {
         reviewId,

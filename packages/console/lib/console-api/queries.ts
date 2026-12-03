@@ -42,7 +42,10 @@ import {
   getMembers,
   getOrganizations,
   getOrganizationOptions,
+  getControlItems,
   getPlatformMetrics,
+  postControlItem,
+  postRetireControlItem,
   getSession,
   getTrustSafetyApplications,
   getUsage,
@@ -74,6 +77,8 @@ import {
   projectMembers,
   projectOrganizations,
   projectOrganizationOptions,
+  projectControlItem,
+  projectControlItems,
   projectPlatformMetrics,
   projectRotatedSecret,
   projectSession,
@@ -94,6 +99,8 @@ import type {
   CreatedApplication,
   CreatedOrganization,
   ConsoleSession,
+  ControlItem,
+  CreateControlItemInput,
   DeadLetteredDelivery,
   GrantMemberInput,
   IssueCredentialInput,
@@ -587,6 +594,44 @@ export function usePlatformMetrics(): UseQueryResult<PlatformMetrics, Error> {
       ingest(await getPlatformMetrics(), projectPlatformMetrics, 'platformMetrics'),
     enabled: canQuery,
     retry: consoleQueryRetry,
+  });
+}
+
+export function useControlItems(enabled: boolean): UseQueryResult<ControlItem[], Error> {
+  const { key, canQuery } = useViewerKey();
+  return useQuery<ControlItem[], Error>({
+    queryKey: consoleQueryKeys.controlItems(key),
+    queryFn: async () => ingest(await getControlItems(), projectControlItems, 'controlItems'),
+    enabled: canQuery && enabled,
+    retry: consoleQueryRetry,
+  });
+}
+
+export function useCreateControlItem(): UseMutationResult<
+  ControlItem,
+  Error,
+  CreateControlItemInput
+> {
+  const queryClient = useQueryClient();
+  const { key } = useViewerKey();
+  return useMutation({
+    mutationFn: async (input) =>
+      ingest(await postControlItem(input), projectControlItem, 'createControlItem'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: consoleQueryKeys.controlItems(key) });
+    },
+  });
+}
+
+export function useRetireControlItem(): UseMutationResult<ControlItem, Error, string> {
+  const queryClient = useQueryClient();
+  const { key } = useViewerKey();
+  return useMutation({
+    mutationFn: async (itemId) =>
+      ingest(await postRetireControlItem(itemId), projectControlItem, 'retireControlItem'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: consoleQueryKeys.controlItems(key) });
+    },
   });
 }
 

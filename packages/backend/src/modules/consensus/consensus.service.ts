@@ -15,6 +15,7 @@ import { logger } from '../../utils/logger';
 import type { AppealDocument } from '../appeals/appeal.collection';
 import { appealForRevision } from '../appeals/appeal.service';
 import { cases, type CaseDocument } from '../cases/case.collection';
+import { isControlTenant } from '../controls/controlTenant';
 import { decisions } from '../decision/decision.collection';
 import { publishDecision, type PublishOutcome } from '../decision/decision.service';
 import { policyVersionOfToken } from '../cases/caseDedupKey';
@@ -280,6 +281,9 @@ export async function evaluateCase(
   caseId: string,
   now: Date = new Date(),
 ): Promise<CaseEvaluation> {
+  // A control case is graded, never counted (`controls/controlCases.ts`).
+  if (isControlTenant(context)) return { status: 'no_panel' };
+
   const stored = await cases.findOne(context, { caseId });
   if (!stored) {
     throw new Error(`Consensus was asked for case '${caseId}', which this tenant does not own.`);

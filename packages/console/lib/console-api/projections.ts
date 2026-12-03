@@ -32,6 +32,8 @@ import {
   CASE_STATUSES,
   CONSOLE_ROLES,
   CONTEXT_SUFFICIENCIES,
+  CONTROL_ITEM_STATUSES,
+  CONTROL_OUTCOMES,
   CREDENTIAL_STATUSES,
   DECISION_OUTCOMES,
   DECISION_STATUSES,
@@ -53,6 +55,7 @@ import {
   type CaseReportLink,
   type CaseResourceMetadata,
   type ConsoleMembership,
+  type ControlItem,
   type ConsoleSession,
   type CreatedApplication,
   type CreatedOrganization,
@@ -745,6 +748,30 @@ function projectTrustSafetyRow(
     standingChangedByOxyUserId: readNullableString(source, 'standingChangedByOxyUserId'),
     updatedAt: readString(source, 'updatedAt', path),
   };
+}
+
+function projectControlRow(item: Record<string, unknown>, path: string): ControlItem {
+  return {
+    itemId: readString(item, 'itemId', path),
+    language: readString(item, 'language', path),
+    allegationCode: readString(item, 'allegationCode', path),
+    material: readString(item, 'material', path),
+    context: readNullableString(item, 'context'),
+    expectedOutcome: readEnum(item, 'expectedOutcome', path, CONTROL_OUTCOMES),
+    status: readEnum(item, 'status', path, CONTROL_ITEM_STATUSES),
+    createdAt: readString(item, 'createdAt', path),
+    issued: readNumber(item, 'issued', path),
+    graded: readNumber(item, 'graded', path),
+    correct: readNumber(item, 'correct', path),
+  };
+}
+
+export function projectControlItems(payload: unknown): ControlItem[] {
+  return readArray(asRecord(payload, ''), 'items', 'controlItems', projectControlRow);
+}
+
+export function projectControlItem(payload: unknown): ControlItem {
+  return projectControlRow(asRecord(payload, ''), 'controlItem');
 }
 
 export function projectTrustSafetyApplications(payload: unknown): TrustSafetyApplication[] {

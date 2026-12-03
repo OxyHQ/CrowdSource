@@ -166,6 +166,12 @@ publish them. The per-field reasoning is in
 | GET | `/v1/trust-safety/escalated` | `security`, `policy` or `appeals` |
 | GET | `/v1/trust-safety/deliveries/dead-letter` | `security` |
 | GET | `/v1/trust-safety/metrics` | `security` or `policy` |
+| GET | `/v1/trust-safety/control-items` | `policy` |
+| POST | `/v1/trust-safety/control-items` | `policy` |
+| POST | `/v1/trust-safety/control-items/{itemId}/retire` | `policy` |
+
+The last three are the [control-case bank](../architecture/control-cases.md): the
+answers jurors are measured against, which no other route returns.
 
 Every one of them appends a row to `staff_audit_events` naming the operator, the roles
 they held **at the time**, and at most one application id. That trail is a separate

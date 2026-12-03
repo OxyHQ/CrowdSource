@@ -124,6 +124,8 @@ describe('the console API surface', () => {
     expect([...new Set(staffPaths)].sort()).toEqual([
       '/v1/trust-safety/applications',
       '/v1/trust-safety/applications/:param/standing',
+      '/v1/trust-safety/control-items',
+      '/v1/trust-safety/control-items/:param/retire',
       '/v1/trust-safety/deliveries/dead-letter',
       '/v1/trust-safety/metrics',
     ]);

@@ -71,10 +71,8 @@ export const DAILY_REVIEW_LIMIT_MAX = 40;
  * reviews at good measured reliability, and a specialist in a FAMILY after
  * markedly more, in that family specifically.
  *
- * Reliability currently moves only at calibration — §9.7's other sources (gold
- * cases in the live queue, appeal outcomes, audits) belong to the phases that
- * own the review and appeal flows. Until they exist, promotion is volume plus
- * calibrated accuracy, which is why the volumes are not small.
+ * Reliability moves at calibration and at the weekly settlement of control cases
+ * (`controls/controlCases.ts`). Appeal outcomes and audits (§9.7) do not move it.
  */
 export const PROMOTION = Object.freeze({
   trustedMinReviews: 50,
