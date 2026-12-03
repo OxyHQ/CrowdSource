@@ -23,7 +23,28 @@ mock.module('@oxy.so/core/server', () => ({
   createOptionalOxyAuth: () => stubOxySession(),
 }));
 
+/**
+ * The one other stub: which AUTHORITY a presented token resolves to. A first-party
+ * caller authenticates with an Oxy workload token the shared SDK verifies, which has
+ * its own suite; here a marked token stands for a verified first-party service, so
+ * the routes behind that authority are driven for real.
+ */
+const actualCredentials = await import('../modules/tenancy/credential.service');
+// Taken before the mock: afterwards the module's own binding IS the mock.
+const realAuthenticate = actualCredentials.authenticateServiceCredential;
+const firstParty = new Map<string, { organizationId: string; applicationId: string }>();
+mock.module('../modules/tenancy/credential.service', () => ({
+  ...actualCredentials,
+  authenticateServiceCredential: async (token: string) => {
+    const tenant = firstParty.get(token);
+    if (!tenant) return realAuthenticate(token);
+    return { credentialId: 'oxy:first-party-test', tenant, authority: 'first_party' as const };
+  },
+}));
+
 const { createApp } = await import('../app');
+const { setApplicationStanding } = await import('../modules/trust/applicationTrust.service');
+const { createTenantContext } = await import('../db/tenantScope');
 const { getPostgresDatabase } = await import('../db/postgres/database');
 const { readReputationSettings, writeReputationSettings } = await import(
   '../db/postgres/repositories/reputationSettings'
@@ -263,5 +284,98 @@ describe('a person over their own session', () => {
           .set('x-test-oxy-user', userId)
       ).status,
     ).toBe(400);
+  });
+});
+
+describe('a first-party service over HTTP', () => {
+  async function service(): Promise<string> {
+    const tenant = await provisionTenant(['crowdsource:reports:read']);
+    await setApplicationStanding({
+      applicationId: tenant.applicationId,
+      standing: 'trusted',
+      reason: 'promotion_review_passed',
+      byOxyUserId: 'staff_test',
+    });
+    const token = `first-party-${randomUUID()}`;
+    firstParty.set(token, createTenantContext(tenant.organizationId, tenant.applicationId));
+    return token;
+  }
+
+  it('awards once, answers a retry with the same row, and reads the summary', async () => {
+    const token = await service();
+    const userId = person();
+    const report = body({
+      userId,
+      sourceActionType: 'lease',
+      targetEntityId: 'lease_1',
+      targetEntityType: 'other',
+      evidence: { kind: 'signed_event', reference: 'lease_1', digest: `sha256:${'a'.repeat(64)}` },
+    });
+    const first = await request(app).post('/v1/reputation/awards').set(bearer(token)).send(report);
+    expect(first.status).toBe(201);
+    expect(first.body).toMatchObject({
+      created: true,
+      transaction: {
+        userId,
+        points: 10,
+        ruleId: 'lease_signed',
+        rulesVersion: 4,
+        reason: 'Lease fully signed by landlord and tenant (Homiio)',
+        evidence: {
+          kind: 'signed_event',
+          reference: 'lease_1',
+          digest: `sha256:${'a'.repeat(64)}`,
+        },
+        targetEntityId: 'lease_1',
+      },
+    });
+
+    const again = await request(app).post('/v1/reputation/awards').set(bearer(token)).send(report);
+    expect(again.status).toBe(200);
+    expect(again.body.created).toBe(false);
+    expect(again.body.transaction.id).toBe(first.body.transaction.id);
+
+    const summary = await request(app)
+      .get(`/v1/reputation/subjects/${userId}/balance`)
+      .set(bearer(token));
+    expect(summary.status).toBe(200);
+    // The summary and nothing else: no split, no weights, no reliability.
+    expect(summary.body).toEqual({ userId, total: 10, trustTier: 'new' });
+
+    const mineRows = await request(app)
+      .get('/v1/me/reputation/transactions')
+      .set('x-test-oxy-user', userId);
+    expect(mineRows.body.total).toBe(1);
+    expect(mineRows.body.items[0]).toMatchObject({ points: 10, status: 'active' });
+    expect(mineRows.body.items[0]).not.toHaveProperty('metadata');
+    expect(
+      (await request(app).get('/v1/me/reputation').set('x-test-oxy-user', userId)).body.total,
+    ).toBe(10);
+  });
+
+  it('holds one application to its award rate', async () => {
+    const token = await service();
+    let limited: { status: number; body: { error: { code: string } } } | undefined;
+    // Every request counts, a refused body included, so no row has to be written.
+    for (let sent = 0; sent < 610 && !limited; sent += 1) {
+      const response = await request(app).post('/v1/reputation/awards').set(bearer(token)).send({});
+      if (response.status === 429) limited = response;
+    }
+    expect(limited?.body.error.code).toBe('rate_limited');
+  }, 60_000);
+
+  it('answers a person id it cannot be with a 404', async () => {
+    const token = await service();
+    const response = await request(app)
+      .get(`/v1/reputation/subjects/${'x'.repeat(129)}/balance`)
+      .set(bearer(token));
+    expect(response.status).toBe(404);
+  });
+});
+
+describe('the session guard', () => {
+  it('refuses to name a person on a route that is not behind it', async () => {
+    const { requestPerson } = await import('../modules/identity/personSession');
+    expect(() => requestPerson({} as never)).toThrow('not mounted behind requirePersonSession');
   });
 });

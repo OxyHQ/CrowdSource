@@ -15,6 +15,8 @@ const { setApplicationStanding } = await import('../modules/trust/applicationTru
 const { awardReputation, eraseReputation, getBalance, listTransactions, reverseTransaction } =
   await import('../modules/reputation/reputation.service');
 const { provisionTenant, startDatabase } = await import('./support/tenants');
+const { findRule } = await import('../modules/reputation/catalog');
+const { logger } = await import('../utils/logger');
 const { newPublicId } = await import('../utils/identifiers');
 
 /**
@@ -711,5 +713,60 @@ describe('account erasure', () => {
       transactionsDeleted: 0,
       balancesDeleted: 0,
     });
+  });
+});
+
+describe('cooldowns and anomaly alerts', () => {
+  it('refuses a repeat inside a rule\u2019s cooldown', async () => {
+    // No v4 rule has a cooldown; the field is part of the catalog and is enforced.
+    const rule = findRule('lease_completed') as { cooldownInMinutes: number };
+    rule.cooldownInMinutes = 60;
+    try {
+      const tenant = await trustedTenant();
+      const userId = person();
+      await awardReputation(reporterOf(tenant), award({ userId, ruleId: 'lease_completed' }));
+      const error = await refusal(
+        awardReputation(reporterOf(tenant), award({ userId, ruleId: 'lease_completed' })),
+      );
+      expect(error.code).toBe('conflict');
+      expect(error.message).toContain('cooldown');
+    } finally {
+      rule.cooldownInMinutes = 0;
+    }
+  });
+
+  it('alerts when one source crosses the daily and hourly velocity thresholds, and still records', async () => {
+    const tenant = await trustedTenant();
+    const userId = person();
+    const warnings: unknown[] = [];
+    const warn = logger.warn.bind(logger);
+    logger.warn = ((entry: unknown) => {
+      warnings.push(entry);
+    }) as typeof logger.warn;
+    try {
+      const seed = (count: number, subject: string, marker: string) =>
+        getPostgresDatabase().execute(sql`
+          insert into reputation_transactions
+            (id, user_id, points, rule_id, rules_version, category, application_id, source_event_id,
+             source_group_id, reason, evidence_kind, evidence_reference)
+          select 'rpx_' || md5(random()::text || g::text), ${subject}, 0, 'lease_signed', 4, 'trust',
+                 ${tenant.applicationId}, ${marker} || g, ${tenant.organizationId}, 'seed', 'signed_event', 'seed'
+          from generate_series(1, ${count}::int) g`);
+      await seed(99, userId, `day_${userId}_`);
+      await seed(1900, person(), `hour_${userId}_`);
+      const result = await awardReputation(
+        reporterOf(tenant),
+        award({ userId, ruleId: 'lease_signed' }),
+      );
+      expect(result.created).toBe(true);
+    } finally {
+      logger.warn = warn;
+    }
+    expect(warnings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ event: 'reputation.anomaly', kind: 'person_source_velocity' }),
+        expect.objectContaining({ event: 'reputation.anomaly', kind: 'application_velocity' }),
+      ]),
+    );
   });
 });

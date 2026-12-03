@@ -193,6 +193,49 @@ describe('the export', () => {
   });
 });
 
+describe('an export that is not what it says', () => {
+  it('is refused when it is another format, or its counts disagree with its rows', async () => {
+    const file = path.join(directory, 'manifest.json');
+    const original = await readFile(file, 'utf8');
+    const manifest = JSON.parse(original);
+    try {
+      await writeFile(file, JSON.stringify({ ...manifest, format: 'something-else' }));
+      await expect(readExport(directory)).rejects.toThrow('not a reputation cutover export');
+      await writeFile(
+        file,
+        JSON.stringify({
+          ...manifest,
+          counts: { ...manifest.counts, transactions: 7, verifiedSubjects: 2, balances: 4 },
+          pointsSumCenti: 1,
+          canonicalDigest: `sha256:${'0'.repeat(64)}`,
+        }),
+      );
+      await expect(readExport(directory)).rejects.toThrow(
+        'transaction count, verified count, balance count, points sum, canonical digest',
+      );
+    } finally {
+      await writeFile(file, original);
+    }
+  });
+
+  it('rolls the whole import back when what it wrote does not reproduce the manifest', async () => {
+    const exported = await readExport(directory);
+    const wrong = {
+      ...exported,
+      manifest: { ...exported.manifest, canonicalDigest: `sha256:${'0'.repeat(64)}` },
+    };
+    await expect(
+      importExport(target, wrong, {
+        batch: batch('unverifiable'),
+        dryRun: false,
+        allowUnmappedApplications: true,
+      }),
+    ).rejects.toThrow('did not reproduce the export');
+    expect(await count('reputation_transactions')).toBe(0);
+    expect(await count('reputation_balances', `user_id like '%${run}'`)).toBe(0);
+  });
+});
+
 describe('before anything is written', () => {
   it('refuses a target that is not the database it was told to write to', async () => {
     await expect(assertTargetDatabase(target, 'some_other_database')).rejects.toThrow(
