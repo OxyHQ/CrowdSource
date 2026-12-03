@@ -99,9 +99,19 @@ refusal is what keeps it from being forgotten.
 Oxy's tables are **not touched** by any of this and are not dropped by this change. They go in
 a separate change, after the move is verified in production and every consumer has moved.
 
+## The region gate
+
+The import writes about people, so the [region gate](../reputation/activation.md#the-region-gate)
+applies to it. While the EU/EEA is closed, it **refuses the whole export** if anybody it
+names has not been reported as living outside the EEA; a dry run prints how many
+(`notRegionEligible`), and the [production workflow](./reputation-cutover-production.md) ends
+`refused` there. Rows are never left out, because the move must reconcile by count and
+SHA-256. So an export with people inside the EEA moves only after the EU/EEA is enabled.
+
 ## Turning it on
 
-After a clean reconcile, as its own act, by a named person:
+The full steps are in [activation](../reputation/activation.md). After a clean reconcile, as
+its own act, by a named person:
 
     bun dist/scripts/reputation-settings.js set --ledger=on --by=<oxy user id> --target-database=<db>
 

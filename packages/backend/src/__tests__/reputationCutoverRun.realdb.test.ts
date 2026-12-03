@@ -24,6 +24,7 @@ import { oxyTrustSource } from './support/oxyTrustSource';
 const { config } = await import('../config');
 const { startDatabase } = await import('./support/tenants');
 const { provisionTenant } = await import('./support/tenants');
+const { applySettings, clearSettings } = await import('./support/reputation');
 
 const adminUrl = process.env.CROWDSOURCE_BACKEND_TEST_POSTGRES_URL as string;
 const run = randomUUID().replace(/-/g, '').slice(0, 10);
@@ -69,9 +70,12 @@ beforeAll(async () => {
   temporaryRoot = await mkdtemp(path.join(tmpdir(), 'cutover-run-test-'));
   boundApplicationId = (await provisionTenant()).applicationId;
   await target`update applications set oxy_application_id = ${oxy.OXY_APP} where application_id = ${boundApplicationId}`;
+  // The suite is about the run itself, so with the EU/EEA open; the gate has its own test.
+  await applySettings();
 }, 60_000);
 
 afterAll(async () => {
+  await clearSettings();
   await rm(temporaryRoot, { recursive: true, force: true });
   for (const table of [
     'reputation_vouches',
@@ -161,6 +165,24 @@ describe('the source login', () => {
       await owner.unsafe(
         'drop table reputation_transactions; alter table kept rename to reputation_transactions;',
       );
+    }
+  });
+});
+
+describe('the region gate', () => {
+  it('ends a rehearsal and an import refused after the dry run, publishing only a count', async () => {
+    await clearSettings();
+    try {
+      for (const mode of ['rehearse', 'import'] as const) {
+        const result = await attempt(mode, 'region');
+        expect(result.exitCode).toBe(2);
+        expect(result.published.map((entry) => entry.stage)).toEqual(['export', 'dry-run', 'done']);
+        expect(result.stage('dry-run')?.notRegionEligible).toBeGreaterThan(0);
+        for (const identifier of IDENTIFIERS) expect(result.text).not.toContain(identifier);
+      }
+      expect(await moved()).toBe(0);
+    } finally {
+      await applySettings();
     }
   });
 });

@@ -17,7 +17,8 @@ Developer pages: [CrowdSource](https://oxy.so/developers/docs/crowdsource/),
 design and where the code differs from it: [`../reputation.md`](../reputation.md).
 
 Everything is **off** until the [settings record](gates.md) says otherwise. With no record,
-nothing writes to the ledger and nobody is shown a score.
+nothing writes to the ledger and nobody is shown a score. The EU/EEA has a switch of its
+own, off by default: [activation](activation.md).
 
 | Document | Covers |
 | --- | --- |
@@ -31,6 +32,7 @@ nothing writes to the ledger and nobody is shown a score.
 | [red-team.md](red-team.md) | The ways to cheat and what stops each; scheduled jobs. |
 | [purposes-and-consent.md](purposes-and-consent.md) | Who may read, for what, and with whose consent. |
 | [gates.md](gates.md) | The switches and legal gates, and how they are recorded. |
+| [activation.md](activation.md) | The region gate, and the exact steps to turn scoring on and later enable the EU/EEA. |
 | [integration.md](integration.md) | The API for applications and third parties. |
 
 ## What a ledger row says
@@ -50,5 +52,6 @@ edited: a correction is a compensating reversal.
 - The consumers' move onto `@crowdsource.you/core`'s `client.reputation`.
 - Identity signals are accepted ([integration](integration.md#identity-signals-oxy)), but
   Oxy does not send them yet and no source application is designated, so everyone is
-  treated as inside the EEA, not under 14 and not linked.
+  treated as inside the EEA, not under 14 and not linked. With the EU/EEA closed, that
+  means nobody is scored until Oxy sends them.
 - Detecting linked accounts: the ledger reads links it is told about and finds none itself.

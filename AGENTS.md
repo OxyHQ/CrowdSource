@@ -38,6 +38,8 @@ other packages import its built `dist` (why: [agent-rules](docs/agent-rules.md))
 - Sensitive content never reaches logs, metrics or attestations.
 - `inconclusive` is its own outcome and never collapses into `no_violation`.
 - `applicationId` comes from the credential, never from a request body, option or parameter.
+- While `euEeaEnabled` is off, nobody not known to live outside the EEA is processed: every reputation path asks
+  `modules/reputation/region.ts`, and nothing caches the answer ([activation](docs/reputation/activation.md)).
 - Reputation lives only in this service's ledger ([ADR 0004](docs/architecture/0004-one-reputation-system.md)):
   an application says what happened, never what it is worth; no deduction without a final 5-juror, 3-of-5
   decision; no binding proof, no reputation effect.

@@ -127,7 +127,8 @@ describe('the settings switch', () => {
     }
   });
 
-  it('cannot be made active with a legal gate missing', async () => {
+  it('cannot be made active, nor the EU/EEA opened, with its legal gate missing', async () => {
+    // Refused by the database itself, whatever wrote the row.
     await expect(applySettings({ ...ACTIVE_SETTINGS, dpiaClosedAt: null })).rejects.toThrow();
     await expect(
       applySettings({ ...ACTIVE_SETTINGS, art27RepresentativeAppointedAt: null }),
@@ -138,6 +139,13 @@ describe('the settings switch', () => {
     await expect(
       applySettings({ ...ACTIVE_SETTINGS, catalogReviewedVersion: null }),
     ).rejects.toThrow();
+    // Outside the EEA, scoring needs neither of the EU/EEA gates.
+    await applySettings({
+      euEeaEnabled: false,
+      art27RepresentativeAppointedAt: null,
+      dpiaClosedAt: null,
+    });
+    await applySettings();
   });
 });
 

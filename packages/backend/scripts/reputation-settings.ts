@@ -13,7 +13,7 @@ import { changeReputationSettings } from '../src/modules/reputation/settings.ser
  *
  *   show
  *   set --by=<oxy user id> --target-database=<name> [flags]
- *       --ledger=on|off  --active=on|off
+ *       --ledger=on|off  --active=on|off  --eu-eea=on|off
  *       --next-catalog-from=<iso date|none>          --catalog-reviewed-version=<n|none>
  *       --legal-docs-version=<v|none>         --art27-appointed-at=<iso date|none>
  *       --dpia-closed-at=<iso date|none>
@@ -53,6 +53,7 @@ function changeFrom(argv: readonly string[]): Partial<ReputationSettings> {
   const entries = {
     ledgerEnabled: onOff(flag(argv, 'ledger')),
     active: onOff(flag(argv, 'active')),
+    euEeaEnabled: onOff(flag(argv, 'eu-eea')),
     nextCatalogEffectiveFrom: dateOrNone(flag(argv, 'next-catalog-from')),
     catalogReviewedVersion:
       reviewed === undefined ? undefined : reviewed === 'none' ? null : Number(reviewed),

@@ -158,6 +158,8 @@ export function publicImport(report: ImportReport): Record<string, unknown> {
     alreadyPresent: report.alreadyPresent,
     verifiedSubjects: report.verifiedSubjects,
     balancesRecomputed: report.balancesRecomputed,
+    // A count of people, never who: what the region gate would refuse the move for.
+    notRegionEligible: report.notRegionEligible,
     conduct: report.conduct,
     civic: report.civic,
     unmappedApplications: {
@@ -259,6 +261,8 @@ async function exportAndApply(
     publish({ stage: 'dry-run', ...publicImport(dryRun) });
     const unmapped = Object.keys(dryRun.findings.unmappedApplications).length;
     if (unmapped > 0 && !options.allowUnmappedApplications) return 2;
+    // The import would be refused, so a rehearsal says so too.
+    if (dryRun.notRegionEligible > 0) return 2;
     if (options.mode === 'rehearse') return 0;
 
     progress.stage = 'import';

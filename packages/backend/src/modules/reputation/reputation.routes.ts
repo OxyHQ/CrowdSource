@@ -23,7 +23,6 @@ import { Router, type Request, type RequestHandler } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
 import { getPostgresDatabase } from '../../db/postgres/database';
-import { findSubject } from '../../db/postgres/repositories/reputation';
 import { readReputationSettings } from '../../db/postgres/repositories/reputationSettings';
 import type { ReputationTransactionRow } from '../../db/postgres/schema/reputation';
 import { ApiError } from '../../http/apiError';
@@ -38,7 +37,6 @@ import {
 import { readPurpose, requireSummaryReadAuthority } from './access';
 import { toWireRule } from './catalog';
 import { consentsOf, grantConsent, withdrawConsent } from './consent.service';
-import { scoringVisibleFor } from './gates';
 import { ingestIdentitySignals } from './identitySignals.service';
 import {
   awardReputation,
@@ -65,9 +63,10 @@ import { recordVouch } from './civic/vouches.service';
  *
  * Writes answer `503` while the ledger is not enabled; anything that SHOWS a score
  * (a person's own pages, a service read, consents) answers `503` until scoring is
- * active for that person. Both are the database settings row, OFF when there is none.
- * The guard comes FIRST, so a caller who cannot authenticate learns nothing about
- * whether the ledger is on.
+ * active. Both are the database settings row, OFF when there is none. Behind them is
+ * the region gate (`region.ts`, applied in the services): a `403` with reason
+ * `region_not_eligible`, which no retry changes. Authentication comes FIRST, so a
+ * caller who cannot authenticate learns nothing about whether the ledger is on.
  *
  * Nothing here accepts points, a category, a tier or a weight. The award body says
  * which rule applied and shows the evidence; the figure is the catalog's.
@@ -104,14 +103,10 @@ const ledgerEnabled: RequestHandler = async (_request, _response, next) => {
   next();
 };
 
-/**
- * Refuses unless scoring is active and visible for this person: the switch, every
- * legal gate, and the EEA guard.
- */
-async function requireScoringFor(userId: string): Promise<void> {
-  const db = getPostgresDatabase();
-  const settings = await readReputationSettings(db);
-  if (!scoringVisibleFor(settings, await findSubject(db, userId))) {
+/** Refuses while nobody's score is shown: retryable, unlike the region gate. */
+async function requireScoringActive(): Promise<void> {
+  const settings = await readReputationSettings(getPostgresDatabase());
+  if (!(settings.ledgerEnabled && settings.active)) {
     throw new ApiError('service_unavailable', 'Reputation is not active.');
   }
 }
@@ -296,7 +291,8 @@ reputationRouter.get(
       throw new ApiError('not_found', 'No such person.');
     }
     const purpose = readPurpose(request.query.purpose);
-    await requireScoringFor(userId);
+    await requireScoringActive();
+    // Authority first: a caller with no right to read learns nothing about the region.
     await requireSummaryReadAuthority(serviceCredentialCaller(request), userId, purpose);
     const settings = await readReputationSettings(getPostgresDatabase());
     const floor = catalogInForce(settings).generic?.floorTotal;
@@ -334,7 +330,7 @@ function pageOf(request: Request): { limit: number; offset: number } {
 
 reputationRouter.get('/me/reputation', ...requirePersonSession(), async (request, response) => {
   const userId = requestPerson(request);
-  await requireScoringFor(userId);
+  await requireScoringActive();
   response.status(200).json(ReputationBalanceSchema.parse(toFullBalance(await getBalance(userId))));
 });
 
@@ -347,7 +343,7 @@ reputationRouter.get(
   '/me/reputation/transactions',
   ...requirePersonSession(),
   async (request, response) => {
-    await requireScoringFor(requestPerson(request));
+    await requireScoringActive();
     const { limit, offset } = pageOf(request);
     const { items, total } = await listTransactions(requestPerson(request), limit, offset);
     response
@@ -362,7 +358,7 @@ reputationRouter.get(
   '/me/reputation/influence',
   ...requirePersonSession(),
   async (request, response) => {
-    await requireScoringFor(requestPerson(request));
+    await requireScoringActive();
     const raw = request.query.context ?? 'default';
     if (
       typeof raw !== 'string' ||
@@ -388,7 +384,7 @@ reputationRouter.get(
   '/me/reputation/conduct',
   ...requirePersonSession(),
   async (request, response) => {
-    await requireScoringFor(requestPerson(request));
+    await requireScoringActive();
     const { limit } = pageOf(request);
     response
       .status(200)
@@ -417,7 +413,7 @@ reputationRouter.get(
   '/me/reputation/consents',
   ...requirePersonSession(),
   async (request, response) => {
-    await requireScoringFor(requestPerson(request));
+    await requireScoringActive();
     const consents = await consentsOf(requestPerson(request));
     response
       .status(200)
@@ -429,7 +425,7 @@ reputationRouter.put(
   '/me/reputation/consents/:applicationId',
   ...requirePersonSession(),
   async (request, response) => {
-    await requireScoringFor(requestPerson(request));
+    await requireScoringActive();
     const { purposes } = parseOrThrow(
       ReputationConsentGrantSchema,
       request.body,

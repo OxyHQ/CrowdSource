@@ -171,7 +171,7 @@ Reputation only ever moves in one direction. CrowdSource emits an authenticated 
 
 ### Legal and reputation
 
-The unified reputation system is **approved and not activated**: the code is deployed dark, and it stays off until the EU representative under GDPR Article 27 is appointed and the DPIA is closed, neither of which has happened. [`docs/reputation.md`](./docs/reputation.md) describes the approved design and where the code still differs; [`docs/reputation/`](./docs/reputation/README.md) describes the implementation.
+The unified reputation system is **approved and not activated**: the code is deployed dark. It can be [activated outside the EU/EEA](./docs/reputation/activation.md); the EU/EEA stays gated off until the EU representative under GDPR Article 27 is appointed and the DPIA is closed, neither of which has happened. [`docs/reputation.md`](./docs/reputation.md) describes the approved design and where the code still differs; [`docs/reputation/`](./docs/reputation/README.md) describes the implementation.
 
 The v1.0 legal texts are published verbatim in [`docs/legal/`](./docs/legal/README.md) and on oxy.so:
 

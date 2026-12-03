@@ -16,9 +16,11 @@ import {
 import { applicationExists } from '../../../db/postgres/repositories/reputationTrust';
 import type { PgTransactionHandle } from '../../../db/postgres/withTenant';
 import type { ReputationConductEffectRow } from '../../../db/postgres/schema/reputation';
+import { withTransaction } from '../../../db/transaction';
 import { ApiError } from '../../../http/apiError';
 import { newPublicId } from '../../../utils/identifiers';
 import type { CatalogRule } from '../catalog/catalogSchema';
+import { requireRegionEligible, requireRegionEligibleForWrite } from '../region';
 import {
   CONDUCT_POLICY,
   conductFamilyOf,
@@ -177,11 +179,14 @@ export async function registerSessionBinding(
   if (!(await applicationExists(db, applicationId))) {
     throw new ApiError('not_found', 'No such application.');
   }
-  await insertSessionBinding(db, {
-    id: newPublicId('reputationBinding'),
-    applicationId,
-    userId,
-    verifiedAt: now,
+  await withTransaction(async (tx) => {
+    await requireRegionEligibleForWrite(tx, userId);
+    await insertSessionBinding(tx, {
+      id: newPublicId('reputationBinding'),
+      applicationId,
+      userId,
+      verifiedAt: now,
+    });
   });
 }
 
@@ -207,7 +212,9 @@ export async function conductOf(
   limit: number,
   now: Date = new Date(),
 ): Promise<ReputationConduct> {
-  const rows = await effectsOfPerson(getPostgresDatabase(), userId);
+  const db = getPostgresDatabase();
+  await requireRegionEligible(db, userId);
+  const rows = await effectsOfPerson(db, userId);
   const snapshot = deriveConduct(rows, now);
   return {
     standing: snapshot.standing,

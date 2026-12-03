@@ -8,13 +8,15 @@ import type { PgHandle, PgTransactionHandle } from '../withTenant';
  * The reputation switches and legal-gate records. One row, and NO row means
  * everything is off: the default is here, in code, so nothing has to be seeded for
  * a deployment to be dark. What may be written is decided by
- * `modules/reputation/gates.ts`; the database refuses an active ledger with a
- * missing gate whatever wrote it.
+ * `modules/reputation/gates.ts`; the database refuses an active ledger, or an open
+ * EU/EEA, with a missing gate whatever wrote it.
  */
 
 export interface ReputationSettings {
   readonly ledgerEnabled: boolean;
   readonly active: boolean;
+  /** Whether people in the EU/EEA, or of unresolved residency, are processed. */
+  readonly euEeaEnabled: boolean;
   readonly nextCatalogEffectiveFrom: Date | null;
   readonly catalogReviewedVersion: number | null;
   readonly legalDocsPublishedVersion: string | null;
@@ -26,6 +28,7 @@ export interface ReputationSettings {
 export const SETTINGS_OFF: ReputationSettings = Object.freeze({
   ledgerEnabled: false,
   active: false,
+  euEeaEnabled: false,
   nextCatalogEffectiveFrom: null,
   catalogReviewedVersion: null,
   legalDocsPublishedVersion: null,
@@ -46,6 +49,7 @@ export async function readReputationSettings(db: PgHandle): Promise<ReputationSe
   return {
     ledgerEnabled: row.ledgerEnabled,
     active: row.active,
+    euEeaEnabled: row.euEeaEnabled,
     nextCatalogEffectiveFrom: row.nextCatalogEffectiveFrom,
     catalogReviewedVersion: row.catalogReviewedVersion,
     legalDocsPublishedVersion: row.legalDocsPublishedVersion,

@@ -140,6 +140,32 @@ describe('reporting an action', () => {
   });
 });
 
+describe('a region that is not eligible', () => {
+  it('is a final refusal an outbox can tell from every other, tried once', async () => {
+    const { crowdsource, calls } = client(
+      json(403, {
+        error: {
+          code: 'forbidden',
+          message: 'Reputation is not available for this person’s region.',
+          details: { reason: 'region_not_eligible' },
+        },
+      }),
+      json(403, { error: { code: 'forbidden', message: 'No signed terms.' } }),
+    );
+    const failure = () =>
+      crowdsource.reputation.report(EVENT).then(
+        () => null,
+        (error: unknown) => error,
+      );
+
+    const refused = await failure();
+    expect(refused).toBeInstanceOf(CrowdSourceApiError);
+    expect(refused).toMatchObject({ retryable: false, isRegionNotEligible: true });
+    expect(calls).toHaveLength(1);
+    expect(await failure()).toMatchObject({ retryable: false, isRegionNotEligible: false });
+  });
+});
+
 describe('the rest of the surface', () => {
   it('reads the rules and a summary, naming the purpose when there is one', async () => {
     const summary = { userId: 'user_1', total: 3, trustTier: 'new', reviewableByJury: true };

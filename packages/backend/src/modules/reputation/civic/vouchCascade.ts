@@ -1,6 +1,7 @@
 import type { ReputationVouchRow } from '../../../db/postgres/schema/reputation';
 import { vouchesLiveAt } from '../../../db/postgres/repositories/reputationCivic';
 import type { PgHandle } from '../../../db/postgres/withTenant';
+import { eligiblePeople } from '../region';
 
 /**
  * The vouch-responsibility cascade (moved from Oxy Trust).
@@ -11,6 +12,8 @@ import type { PgHandle } from '../../../db/postgres/withTenant';
  *
  * Bounded: at most 50 vouchers followed per person (highest stake first), at most
  * 1000 people per decision, and the ledger caps what one person loses in 30 days.
+ *
+ * The walk never passes through anybody in a closed region (`region.ts`).
  */
 
 export const CASCADE_MAX_DEPTH = 3;
@@ -47,7 +50,14 @@ export async function planVouchCascade(
   let frontier: string[] = [subjectUserId];
 
   for (let depth = 1; depth <= CASCADE_MAX_DEPTH && frontier.length > 0; depth += 1) {
-    const edges: ReputationVouchRow[] = await vouchesLiveAt(db, frontier, offenceAt);
+    const live: ReputationVouchRow[] = await vouchesLiveAt(db, frontier, offenceAt);
+    const eligible = await eligiblePeople(
+      db,
+      live.flatMap((edge) => [edge.voucherUserId, edge.subjectUserId]),
+    );
+    const edges = live.filter(
+      (edge) => eligible.has(edge.voucherUserId) && eligible.has(edge.subjectUserId),
+    );
     // Strongest stake first, so the fan-out cap drops the smallest.
     edges.sort((a, b) => b.stake - a.stake || a.vouchId.localeCompare(b.vouchId));
     const followed = new Map<string, number>();

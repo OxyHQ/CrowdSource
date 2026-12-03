@@ -35,7 +35,9 @@ import type { Transport } from './transport.js';
  * key, so re-delivering an event returns the first row and never pays twice.
  *
  * The service answers `503` while reputation is switched off, which is a retryable
- * refusal: keep the event queued rather than dropping it.
+ * refusal: keep the event queued rather than dropping it. A person whose region is not
+ * eligible is a `403` whose `isRegionNotEligible` is `true`: nothing was recorded, no
+ * retry changes it, so drop the event.
  */
 
 export interface ReputationRequestOptions {

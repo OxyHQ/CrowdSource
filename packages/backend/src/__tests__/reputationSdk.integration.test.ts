@@ -25,6 +25,7 @@ mock.module('@oxy.so/core/server', () => ({
 const { createApp } = await import('../app');
 const { CrowdSource } = await import('../../../core/src/client');
 const { formatServiceKey } = await import('../../../core/src/credential');
+const { CrowdSourceApiError } = await import('../../../core/src/errors');
 const { startDatabase } = await import('./support/tenants');
 const { applySettings, boundCase, clearSettings, decisionFor, person, provisionWithTerms, trust } =
   await import('./support/reputation');
@@ -98,5 +99,23 @@ describe('the SDK against the service', () => {
       reason: 'appeal_upheld',
     });
     expect(restored.points).toBe(-deducted.transaction.points);
+
+    // With the EU/EEA closed, somebody of unresolved region is a typed, final refusal.
+    await applySettings({
+      euEeaEnabled: false,
+      nextCatalogEffectiveFrom: new Date('2020-01-01T00:00:00.000Z'),
+    });
+    const refused = await crowdsource.reputation
+      .report({ ...event, sourceEventId: `post.${randomUUID()}` })
+      .then(
+        () => null,
+        (error: unknown) => error,
+      );
+    expect(refused).toBeInstanceOf(CrowdSourceApiError);
+    expect(refused).toMatchObject({ status: 403, retryable: false, isRegionNotEligible: true });
+    await expect(crowdsource.reputation.balanceOf(userId)).rejects.toMatchObject({
+      isRegionNotEligible: false,
+      retryable: false,
+    });
   });
 });

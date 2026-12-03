@@ -9,7 +9,9 @@ and that juries confirm.
 > ledger, the catalogs, the formula and the API are in the code and deployed, and
 > they answer nothing and score nobody until the database settings record says so.
 >
-> It stays off until, among the [recorded gates](./reputation/gates.md):
+> It can be [activated outside the EU/EEA](./reputation/activation.md) once its catalog
+> review and legal texts are recorded. The EU/EEA stays gated off, along with everybody of
+> unresolved residency, until among the [recorded gates](./reputation/gates.md):
 >
 > 1. the EU representative under GDPR Article 27 is appointed (**not yet**);
 > 2. the Data Protection Impact Assessment (DPIA) is closed (**not yet**).

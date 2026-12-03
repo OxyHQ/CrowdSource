@@ -326,6 +326,9 @@ an append-only ledger and a balance derived from it. The full description is in
   ([integration](../reputation/integration.md#identity-signals-oxy)).
 - Writes answer `503` while the ledger is off; reads while scoring is not active
   ([gates](../reputation/gates.md)).
+- `403` with `details.reason: "region_not_eligible"` means the person's region is not
+  eligible: nothing was recorded and no retry changes it
+  ([region gate](../reputation/activation.md#the-region-gate)).
 
 ## `POST /v1/webhook-endpoints`
 
