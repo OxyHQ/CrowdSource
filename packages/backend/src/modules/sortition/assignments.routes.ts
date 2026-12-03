@@ -17,6 +17,7 @@ import { appealForRevision } from '../appeals/appeal.service';
 import { cases } from '../cases/case.collection';
 import { policyVersionOfToken } from '../cases/caseDedupKey';
 import { resolvePolicy } from '../policy/policy.registry';
+import { requireJuror } from '../reviewer/jurorGate';
 import { requestReviewer, requireReviewerSession } from '../reviewer/reviewerAuth';
 import { submitReview } from '../review/review.service';
 import type { AssignmentDocument } from './assignment.collection';
@@ -152,6 +153,7 @@ assignmentsRouter.post(
   '/reviewer/assignments/next',
   ...requireReviewerSession(),
   async (request, response) => {
+    await requireJuror(requestReviewer(request));
     const issued = await nextAssignment(requestReviewer(request).reviewerId);
     if (!issued) {
       response.status(204).end();
@@ -177,6 +179,7 @@ assignmentsRouter.get(
   '/reviewer/assignments/:assignmentId',
   ...requireReviewerSession(),
   async (request, response) => {
+    await requireJuror(requestReviewer(request));
     const assignment = await authorizeAssignment(
       requestReviewer(request).reviewerId,
       requireAssignmentId(request.params.assignmentId),
@@ -196,6 +199,7 @@ assignmentsRouter.post(
 
     // Authorisation BEFORE parsing, so an unauthorised caller learns nothing
     // about which bodies this endpoint accepts.
+    await requireJuror(reviewer);
     await authorizeAssignment(
       reviewer.reviewerId,
       assignmentId,

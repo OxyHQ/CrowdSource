@@ -95,12 +95,12 @@
     "threat_of_violence": "A threat of violence"
   },
   "eligibility": {
-    "age": "An age compatible with your categories",
+    "age": "An adult, according to your Oxy account",
     "calibration_current": "Calibration passed and still current",
     "categories_selected": "At least one category chosen",
     "languages_selected": "At least one language chosen",
     "oxy_account": "An active, authenticated Oxy account",
-    "personhood": "Enough personhood confidence to decide real cases",
+    "personhood": "Verified as a real person in Commons",
     "rules_accepted": "You have accepted the reviewing rules",
     "training_current": "Current training and calibration"
   },
@@ -180,15 +180,14 @@
   },
   "onboarding": {
     "action": "Save and start calibrating",
-    "age": {
-      "confirm": "I am old enough for the categories I am choosing.",
-      "help": "Some categories are restricted by age. This is a declaration, and the server checks it against your Oxy account.",
-      "title": "Age"
-    },
     "categories": {
       "help": "You are only drawn for the categories you take, and you can change this at any time.",
       "specialistNote": "Child safety is not offered here. It is reviewed only by trained specialists.",
       "title": "Categories you are willing to review"
+    },
+    "identity": {
+      "help": "To review cases you must be verified as a real person in Commons, and your Oxy account must show you are an adult. Both come from your Oxy account; there is nothing to declare here. Minors never sit on a jury.",
+      "title": "Who can review"
     },
     "languages": {
       "help": "Only pick languages you read well enough to judge intent, sarcasm and idiom. Getting this wrong is the most common way a review goes bad.",

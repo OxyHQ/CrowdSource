@@ -86,7 +86,7 @@ export type ReviewerPrincipalLinkRow = typeof reviewerPrincipalLinks.$inferSelec
  * type-level restatement of a domain invariant rather than an ergonomic choice:
  * `mutateProfile` is documented as "the single writer of `personhoodConfidence`",
  * re-deriving it from the merged document on every write. Requiring it here means
- * a caller that patches `oxyAccountVerified` or `suspectedSockPuppet` — both
+ * a caller that patches `oxyRealPerson` or `suspectedSockPuppet` — both
  * personhood signals — cannot leave the derived value stale, because the field it
  * would have to omit is the one `tsc` demands.
  *
@@ -339,7 +339,8 @@ function eligibilityPredicate(criteria: CaseEligibilityCriteria, now: Date) {
      */
     sql`${reviewerProfiles.rulesAcceptedAt} is not null`,
     or(isNull(reviewerProfiles.suspendedUntil), lte(reviewerProfiles.suspendedUntil, now)),
-    ...(criteria.requiresAdult ? [eq(reviewerProfiles.isAdult, true)] : []),
+    eq(reviewerProfiles.oxyRealPerson, true),
+    eq(reviewerProfiles.oxyAgeBand, 'adult'),
     /**
      * THE `$all` BRANCH. See this file's header for the measurement.
      *

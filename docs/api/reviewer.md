@@ -53,9 +53,21 @@ unaffected.
 
 There is deliberately **no `POST /v1/reviewer/onboarding`**. Everything an
 onboarding screen collects — languages, categories, sensitive-material consent,
-age attestation, rules acceptance — is what `POST /v1/reviewer/preferences`
-updates. A second endpoint writing the same fields would be a second place the
-adult-attestation refusal has to be remembered.
+rules acceptance — is what `POST /v1/reviewer/preferences` updates.
+
+## Who can be a juror
+
+A juror is a **verified real person** (one person, one account) who is an
+**adult**, on every case, as Oxy answers `GET /civic/service/eligibility` (oxy
+ADR 0070). Nothing is self-attested: there is no age field to send, and a date of
+birth never reaches this service. The answer is re-read when the profile is
+opened (at most every five minutes), about everybody a draw picks, and before
+`assignments/next`, an assignment read and a vote.
+
+An ineligible reviewer is answered `403` with `details.reason`
+(`personhood_not_verified`, `age_unverified`, `under_age`) and what they were
+holding is released to be drawn again. An Oxy that cannot be asked answers `503`
+there; nothing is served on a stored answer.
 
 ## The assignment token
 

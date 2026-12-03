@@ -54,19 +54,21 @@ import {
  * session still produces this service's own `401` through `requireReviewerSession`,
  * and the profile is still created and resolved by `ensureReviewerProfile`. So
  * the AUTHORISATION rules this phase owns are exercised for real, and only the
- * AUTHENTICATION that belongs to `@oxy.so/core` is stubbed.
+ * AUTHENTICATION that belongs to `@oxy.so/core` is stubbed. What Oxy says about
+ * the person is faked alongside it (`jurorIdentity.ts`), imported here lazily so
+ * this module pulls in nothing before a suite's `mock.module`.
  */
 export function stubOxySession(): RequestHandler {
   return (request, _response, next) => {
     const userId = request.get('x-test-oxy-user');
     if (userId) {
       Reflect.set(request, 'userId', userId);
-      Reflect.set(request, 'user', {
-        id: userId,
-        verified: request.get('x-test-oxy-verified') === 'true',
-      });
+      Reflect.set(request, 'user', { id: userId });
     }
-    next();
+    import('./jurorIdentity').then(({ installJurorIdentities }) => {
+      installJurorIdentities();
+      next();
+    }, next);
   };
 }
 
@@ -103,6 +105,8 @@ export interface CreateReviewerOptions {
  * cannot claim an eligibility the real rules would not grant.
  */
 export async function createReviewer(options: CreateReviewerOptions): Promise<ReviewerFixture> {
+  // A draw asks Oxy about whoever it picks; the fake answers for fixtures.
+  (await import('./jurorIdentity')).installJurorIdentities();
   const now = new Date();
   const reviewerId = `rvw_${randomUUID().replace(/-/g, '')}`;
   const oxyUserId = `oxy_${randomUUID().replace(/-/g, '')}`;
@@ -112,8 +116,9 @@ export async function createReviewer(options: CreateReviewerOptions): Promise<Re
     oxyUserId,
     state: options.state ?? 'community',
     accountActive: true,
-    oxyAccountVerified: false,
-    isAdult: true,
+    oxyRealPerson: true,
+    oxyAgeBand: 'adult',
+    identityCheckedAt: now,
     suspectedSockPuppet: false,
     riskClusterId: options.riskClusterId ?? null,
     languages: [...(options.languages ?? ['es'])],
@@ -144,7 +149,7 @@ export async function createReviewer(options: CreateReviewerOptions): Promise<Re
     // an eligibility the real rules refuse.
     personhoodConfidence: personhoodConfidence({
       accountActive: true,
-      oxyAccountVerified: false,
+      oxyRealPerson: true,
       trainingCompletedAt: now,
       calibrationPassedAt: now,
       suspectedSockPuppet: false,

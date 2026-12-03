@@ -49,13 +49,6 @@ export const OXY_API_URL_PRODUCTION = 'https://api.oxy.so';
  */
 const OXY_FILE_RECONCILIATION = 'apply' satisfies (typeof OXY_FILE_RECONCILIATION_MODES)[number];
 
-/**
- * The lowest personhood score that may decide a real case (§8.2). The right
- * value depends on how many real reviewers exist, which changes: change it here,
- * in a reviewed commit, with the eligibility tests that pin it.
- */
-const REVIEWER_MIN_PERSONHOOD_CONFIDENCE = 0.5;
-
 /** How many eligible candidates one sortition draw samples before it picks a panel. */
 const SORTITION_CANDIDATE_SAMPLE_SIZE = 400;
 
@@ -82,7 +75,6 @@ function loadConfig() {
       filesWebhookSecret: environment.OXY_FILES_WEBHOOK_SECRET,
       fileReconciliation: OXY_FILE_RECONCILIATION as (typeof OXY_FILE_RECONCILIATION_MODES)[number],
     },
-    reviewer: { minPersonhoodConfidence: REVIEWER_MIN_PERSONHOOD_CONFIDENCE },
     sortition: { candidateSampleSize: SORTITION_CANDIDATE_SAMPLE_SIZE },
   } as const;
 }

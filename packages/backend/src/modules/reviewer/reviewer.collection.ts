@@ -1,3 +1,4 @@
+import type { OxyAgeBand } from '../../domain/closedValues';
 import {
   REVIEWER_SENSITIVITY_CLASSES,
   type ReviewerState,
@@ -39,9 +40,9 @@ import type { SensitivityClass } from '../triage/triage';
  * There is no reputation figure, no karma, no Oxy `trustTier`. A reviewer's
  * standing in this service is their state, their calibration and their per-
  * category reliability — all of which CrowdSource observes itself and can move a
- * person through. Oxy contributes an authenticated account and a verification
- * flag; see `personhood.ts` for why leaning on more than that produced a jury
- * pool of five people and twenty expired cases in the system this replaces.
+ * person through. Oxy contributes an authenticated account, whether it belongs
+ * to a real person, and its age band (`modules/identity/jurorIdentity.ts`): a
+ * juror is a verified adult, and CrowdSource takes nobody's word for either.
  */
 
 /** Which application account a reviewer says is theirs (§8.5's self-exclusion). */
@@ -59,16 +60,22 @@ export interface ReviewerProfileDocument {
 
   /** §8.2's "active and authenticated Oxy account". */
   accountActive: boolean;
-  /** Oxy's verification flag as the session reported it. Absent means false. */
-  oxyAccountVerified: boolean;
   /**
-   * §8.2's age compatibility, as the single bit the routing actually needs.
-   *
-   * §13.5 minimisation: a date of birth would let this service answer questions
-   * nobody asked it, and the only question it has is whether adult-only
-   * categories are open to this person.
+   * Oxy civic personhood's `isRealPerson` (one person, one account), as last read
+   * from Oxy. Never anything the reviewer declared.
    */
-  isAdult: boolean;
+  oxyRealPerson: boolean;
+  /**
+   * The account's age band from Oxy (oxy ADR 0067), null when unknown. Only
+   * `adult` may be a juror. §13.5 minimisation: the date of birth never reaches
+   * this service.
+   */
+  oxyAgeBand: OxyAgeBand | null;
+  /**
+   * When Oxy was last asked. Only paces the re-reads: every draw and every case
+   * action asks Oxy again (`jurorGate.ts`).
+   */
+  identityCheckedAt: Date | null;
 
   /** §8.2's sock puppet, shared device and coordinated cluster signals. */
   suspectedSockPuppet: boolean;

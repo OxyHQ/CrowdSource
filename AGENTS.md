@@ -32,6 +32,8 @@ other packages import its built `dist` (why: [agent-rules](docs/agent-rules.md))
   search, shareable case link or public queue.
 - A reviewer never sees partial votes, other jurors, the reporter or anyone's reputation.
 - One qualified person, one vote; reputation affects eligibility and selection, never vote weight.
+- A juror is a verified real adult as Oxy says (`jurorIdentity.ts`), re-read at the draw and at every case action;
+  nothing about age or personhood is self-attested.
 - A published decision is never edited, only superseded by a new revision.
 - One penalty per incident, however many reports.
 - Every effect is idempotent, explainable, reversible and carries its policy version.

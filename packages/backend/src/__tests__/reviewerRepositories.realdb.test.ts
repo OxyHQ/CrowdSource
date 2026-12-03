@@ -63,8 +63,9 @@ function drawableProfile(
   return {
     state: 'community',
     accountActive: true,
-    oxyAccountVerified: true,
-    isAdult: true,
+    oxyRealPerson: true,
+    oxyAgeBand: 'adult',
+    identityCheckedAt: new Date(),
     suspectedSockPuppet: false,
     riskClusterId: null,
     languages: ['en'],
@@ -96,7 +97,6 @@ function criteriaWith(overrides: Partial<CaseEligibilityCriteria> = {}): CaseEli
     families: ['integrity'] as readonly TaxonomyFamily[],
     language: 'en',
     sensitivity: 'standard',
-    requiresAdult: false,
     ...overrides,
   };
 }
@@ -359,16 +359,24 @@ describe('the eligibility predicate narrows on every dimension it claims to', ()
     expect(await drawnReviewerIds(criteriaWith(), now)).toEqual([]);
   });
 
-  it('requires an adult attestation only when the case needs one', async () => {
-    const minor = await reviewerRepository.insertReviewerProfileIfAbsent(
+  it('samples only a verified adult, on every case', async () => {
+    const adult = await reviewerRepository.insertReviewerProfileIfAbsent(
       database.db,
-      drawableProfile({ oxyUserId: 'oxy_minor', isAdult: false }),
+      drawableProfile({ oxyUserId: 'oxy_adult' }),
     );
+    for (const [oxyUserId, overrides] of Object.entries({
+      oxy_teen: { oxyAgeBand: 'teen' },
+      oxy_child: { oxyAgeBand: 'under13' },
+      oxy_unknown_age: { oxyAgeBand: null },
+      oxy_not_a_person: { oxyRealPerson: false },
+    })) {
+      await reviewerRepository.insertReviewerProfileIfAbsent(
+        database.db,
+        drawableProfile({ oxyUserId, ...overrides }),
+      );
+    }
 
-    expect(await drawnReviewerIds(criteriaWith({ requiresAdult: false }), now)).toEqual([
-      minor.reviewerId,
-    ]);
-    expect(await drawnReviewerIds(criteriaWith({ requiresAdult: true }), now)).toEqual([]);
+    expect(await drawnReviewerIds(criteriaWith(), now)).toEqual([adult.reviewerId]);
   });
 
   it('excludes a reviewer whose consent rank is below the case', async () => {

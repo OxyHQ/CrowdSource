@@ -287,9 +287,9 @@ panel and that two draws of one case never share a seed.
   read by the draw and honoured by the cap — and no code path assigns it. Every
   cluster is `null` today, so the cluster exclusion and the per-panel cap
   currently match nothing. The mechanism is real and the *detection* that would
-  populate it is absent, by design: `personhood.ts` states that detecting sock
-  puppets, shared devices and coordinated clusters is not its job.
-  `suspectedSockPuppet` is likewise read and never set.
+  populate it is absent. `suspectedSockPuppet` is likewise read and never set.
+  What does stop one person holding several seats is that every juror must be a
+  verified real person in Oxy's civic personhood, which is one per account.
 - **Gold cases do not reach the live queue.** §9.7 wants gold items
   indistinguishable from real material as the main calibration signal;
   `packages/backend/src/modules/reviewer/calibration.ts` states plainly that
@@ -793,7 +793,7 @@ than composed** — §7.5's legal pool has no specification, and
 `sortitionRefusals.test.ts` asserts the ladder "has NO specification for the legal
 pool, and says so loudly" while
 `reviewerFailureModes.integration.test.ts` asserts a legal case records a refusal
-and opens nothing. Adult-only families gate on age. Sensitive exposure is capped in
+and opens nothing. Only adults sit on any case (Oxy's age band). Sensitive exposure is capped in
 a rolling window and rest applies only to the sensitive route. The reviewer app
 does something stronger than the plan's blur: until the reviewer asks for it,
 sensitive material is **not rendered at all** — content that was never mounted

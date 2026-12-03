@@ -1,5 +1,5 @@
 import { createOptionalOxyAuth, createOxyRateLimit } from '@oxy.so/core/server';
-import type { Request, RequestHandler } from 'express';
+import type { RequestHandler } from 'express';
 
 import { oxyMiddleware } from './oxyService';
 
@@ -31,9 +31,7 @@ import { oxyMiddleware } from './oxyService';
  * options would let whichever ran first decide — the SDK never re-resolves a
  * request that already has a user.
  *
- *  - `loadUser`: the validated session already carries the account, so the
- *    `verified` flag `sessionSaysVerified` reads costs no round trip. Without it
- *    the request holds only an id and the personhood signal is never seen.
+ *  - `loadUser`: the validated session carries the account.
  *  - `strictOptionalBearer`: a PRESENTED credential that cannot be verified is
  *    refused rather than downgraded to anonymous, and an Oxy outage is a 503 —
  *    never a 401 that tells a reviewer to sign in again. Those refusals are the
@@ -67,18 +65,4 @@ export function verifyOxySession(): RequestHandler {
  */
 export function limitOxySessions(): RequestHandler {
   return oxyMiddleware((oxy) => createOxyRateLimit(oxy, { auth: OXY_SESSION_AUTH }));
-}
-
-/**
- * Whether the Oxy session payload says this account is verified.
- *
- * `OxyRequestUser` is an open bag, so the flag is read defensively and any
- * non-boolean — including absent — means false. "We were not told" must never
- * become "verified": §8.2's personhood would otherwise be raised by a session
- * payload nobody validated.
- */
-export function sessionSaysVerified(request: Request): boolean {
-  const user: unknown = Reflect.get(request, 'user');
-  if (typeof user !== 'object' || user === null) return false;
-  return Reflect.get(user, 'verified') === true;
 }

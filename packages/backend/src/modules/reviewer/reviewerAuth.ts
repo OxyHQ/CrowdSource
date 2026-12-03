@@ -2,7 +2,8 @@ import type { Request, RequestHandler } from 'express';
 import { getOxyUserId } from '@oxy.so/core/server';
 
 import { ApiError } from '../../http/apiError';
-import { sessionSaysVerified, verifyOxySession } from '../identity/oxySession';
+import { verifyOxySession } from '../identity/oxySession';
+import { refreshJurorIdentity } from './jurorGate';
 import { ensureReviewerProfile } from './reviewer.service';
 import type { ReviewerProfileDocument } from './reviewer.collection';
 
@@ -30,7 +31,8 @@ import type { ReviewerProfileDocument } from './reviewer.collection';
 const authenticatedReviewers = new WeakMap<Request, ReviewerProfileDocument>();
 
 /**
- * Authenticates the Oxy session and resolves the reviewer's profile.
+ * Authenticates the Oxy session and resolves the reviewer's profile, with what
+ * Oxy says about the person re-read when it has aged.
  *
  * The profile is created on first sight, as §8.1's `applicant`. There is no
  * separate registration step to forget, and a person who has authenticated but
@@ -44,10 +46,7 @@ export function requireReviewerSession(): RequestHandler[] {
         throw new ApiError('unauthorized', 'This endpoint requires an Oxy session.');
       }
 
-      const profile = await ensureReviewerProfile({
-        oxyUserId,
-        oxyAccountVerified: sessionSaysVerified(request),
-      });
+      const profile = await refreshJurorIdentity(await ensureReviewerProfile(oxyUserId));
 
       authenticatedReviewers.set(request, profile);
       next();

@@ -95,12 +95,12 @@
     "threat_of_violence": "Una minaccia di violenza"
   },
   "eligibility": {
-    "age": "Un'età compatibile con le tue categorie",
+    "age": "Maggiorenne secondo il tuo account Oxy",
     "calibration_current": "Calibrazione superata e ancora valida",
     "categories_selected": "Almeno una categoria scelta",
     "languages_selected": "Almeno una lingua scelta",
     "oxy_account": "Un account Oxy attivo e autenticato",
-    "personhood": "Fiducia di personhood sufficiente per decidere casi reali",
+    "personhood": "Verificato come persona reale in Commons",
     "rules_accepted": "Hai accettato le regole di revisione",
     "training_current": "Formazione e calibrazione valide"
   },
@@ -180,15 +180,14 @@
   },
   "onboarding": {
     "action": "Salva e inizia la calibrazione",
-    "age": {
-      "confirm": "Ho l'età necessaria per le categorie che sto scegliendo.",
-      "help": "Alcune categorie hanno restrizioni di età. Questa è una dichiarazione, e il server la verifica sul tuo account Oxy.",
-      "title": "Età"
-    },
     "categories": {
       "help": "Vieni estratto solo per le categorie che accetti, e puoi cambiarlo in qualsiasi momento.",
       "specialistNote": "La tutela dei minori non è offerta qui. La revisionano solo specialisti formati.",
       "title": "Categorie che sei disposto a revisionare"
+    },
+    "identity": {
+      "help": "Per esaminare i casi devi essere verificato come persona reale in Commons e il tuo account Oxy deve indicare che sei maggiorenne. Entrambe le informazioni provengono dal tuo account Oxy; qui non devi dichiarare nulla. I minorenni non fanno mai parte di una giuria.",
+      "title": "Chi può esaminare"
     },
     "languages": {
       "help": "Scegli solo lingue che leggi abbastanza bene da valutare intenzione, sarcasmo e modi di dire. Sbagliare qui è il modo più comune in cui una revisione va male.",

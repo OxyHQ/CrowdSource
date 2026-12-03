@@ -3,6 +3,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test';
 
 import { reviewerAxesFor } from './support/reviewerAxes';
+import type { JurorIdentity } from '../modules/identity/jurorIdentity';
 import { stubOxySession } from './support/reviewers';
 
 /**
@@ -28,21 +29,24 @@ mock.module('@oxy.so/core/server', () => ({
 const { createApp } = await import('../app');
 const { CALIBRATION_ITEMS, TRAINING_MODULES } = await import('../modules/reviewer/calibration');
 const { personhoodConfidence } = await import('../modules/reviewer/personhood');
+const { oxyJurorIdentities } = await import('./support/jurorIdentity');
 const { reviewerProfiles } = await import('../modules/reviewer/reviewer.collection');
 const { promotionFor, PROMOTION } = await import('../modules/reviewer/reviewer.service');
 const { startDatabase, stopDatabase } = await import('./support/tenants');
 
 const app = createApp();
 
-function asReviewer(oxyUserId: string, verified = false) {
+function asReviewer(oxyUserId: string) {
   return {
     'x-test-oxy-user': oxyUserId,
-    ...(verified ? { 'x-test-oxy-verified': 'true' } : {}),
   };
 }
 
+/** A person Oxy has not verified yet, until a test says otherwise. */
 function newOxyUserId(): string {
-  return `oxy_onboarding_${randomUUID().replace(/-/g, '')}`;
+  const oxyUserId = `oxy_onboarding_${randomUUID().replace(/-/g, '')}`;
+  oxyJurorIdentities.set(oxyUserId, { realPerson: false, ageBand: null });
+  return oxyUserId;
 }
 
 /**
@@ -157,37 +161,55 @@ describe('the first request creates the profile (§8.1)', () => {
     expect(response.body.error.code).toBe('unauthorized');
   });
 
-  it('tracks the Oxy verification flag as it changes', async () => {
-    /**
-     * The number is asserted against the DOCUMENT and the gate against the API,
-     * because the projection does not publish `personhoodConfidence`: what a
-     * reviewer needs is whether they clear the threshold, and a bare score
-     * invites them to optimise a figure whose inputs they cannot see. Checking
-     * both keeps the stored value honest AND the disclosure minimal.
-     */
+  it('takes personhood and age from Oxy, and follows them as they change', async () => {
     const oxyUserId = newOxyUserId();
+    const age = (identity: JurorIdentity) => oxyJurorIdentities.set(oxyUserId, identity);
 
-    async function personhoodMet(verified: boolean): Promise<boolean> {
-      const response = await request(app)
-        .get('/v1/reviewer/profile')
-        .set(asReviewer(oxyUserId, verified));
+    async function eligibility(): Promise<Record<string, boolean>> {
+      const response = await request(app).get('/v1/reviewer/profile').set(asReviewer(oxyUserId));
+      expect(response.status).toBe(200);
       expect(response.body.personhoodConfidence).toBeUndefined();
-      return response.body.eligibility.some(
-        (requirement: { id: string; met: boolean }) =>
-          requirement.id === 'personhood' && requirement.met,
+      return Object.fromEntries(
+        response.body.eligibility.map((entry: { id: string; met: boolean }) => [
+          entry.id,
+          entry.met,
+        ]),
       );
     }
+    // The stored answer is re-read once it has aged past the refresh window.
+    const aged = () =>
+      reviewerProfiles.updateOne(
+        { oxyUserId },
+        { identityCheckedAt: new Date(Date.now() - 6 * 60_000) },
+      );
 
-    expect(await personhoodMet(false)).toBe(false);
+    age({ realPerson: false, ageBand: null });
+    expect(await eligibility()).toMatchObject({ personhood: false, age: false });
+
+    await aged();
+    age({ realPerson: true, ageBand: 'teen' });
+    expect(await eligibility()).toMatchObject({ personhood: true, age: false });
+
+    await aged();
+    age({ realPerson: true, ageBand: 'adult' });
+    expect(await eligibility()).toMatchObject({ personhood: true, age: true });
+    const stored = await reviewerProfiles.findOne({ oxyUserId });
+    expect(stored?.oxyAgeBand).toBe('adult');
+    expect(stored?.personhoodConfidence).toBe(0.7);
+
+    // Losing verification lowers it without the reviewer editing anything.
+    await aged();
+    age({ realPerson: false, ageBand: 'adult' });
+    expect(await eligibility()).toMatchObject({ personhood: false, age: true });
     expect((await reviewerProfiles.findOne({ oxyUserId }))?.personhoodConfidence).toBe(0.3);
+  });
 
-    expect(await personhoodMet(true)).toBe(true);
-    expect((await reviewerProfiles.findOne({ oxyUserId }))?.personhoodConfidence).toBe(0.7);
-
-    // And back down again: losing verification must lower the score without
-    // waiting for the reviewer to edit something.
-    expect(await personhoodMet(false)).toBe(false);
-    expect((await reviewerProfiles.findOne({ oxyUserId }))?.personhoodConfidence).toBe(0.3);
+  it('keeps the stored answer when Oxy is down, on the reviewer’s own screens', async () => {
+    const oxyUserId = newOxyUserId();
+    oxyJurorIdentities.set(oxyUserId, 'down');
+    const response = await request(app).get('/v1/reviewer/profile').set(asReviewer(oxyUserId));
+    expect(response.status).toBe(200);
+    expect((await reviewerProfiles.findOne({ oxyUserId }))?.identityCheckedAt).toBeNull();
   });
 });
 
@@ -264,7 +286,6 @@ describe('preferences and consent (§13.7)', () => {
       .post('/v1/reviewer/preferences')
       .set(asReviewer(oxyUserId))
       .send({
-        isAdult: true,
         maxSensitivity: 'sensitive',
         consentedSensitiveCategories: ['violence', 'harassment'],
       });
@@ -278,21 +299,6 @@ describe('preferences and consent (§13.7)', () => {
     expect(withdrawn.body.consent.maxSensitivity).toBe('standard');
   });
 
-  it('refuses adult-category consent from a profile that has not attested adulthood', async () => {
-    const oxyUserId = newOxyUserId();
-    await request(app).get('/v1/reviewer/profile').set(asReviewer(oxyUserId));
-
-    const response = await request(app)
-      .post('/v1/reviewer/preferences')
-      .set(asReviewer(oxyUserId))
-      .send({ maxSensitivity: 'sensitive', consentedSensitiveCategories: ['sexual_content'] });
-
-    // Refused rather than silently dropped: a reviewer who believes they
-    // consented and was ignored has no way to find out.
-    expect(response.status).toBe(400);
-    expect(response.body.error.code).toBe('invalid_request');
-  });
-
   it('refuses a field the schema does not know, so nothing can be mass-assigned', async () => {
     const oxyUserId = newOxyUserId();
     await request(app).get('/v1/reviewer/profile').set(asReviewer(oxyUserId));
@@ -300,6 +306,10 @@ describe('preferences and consent (§13.7)', () => {
     for (const forbidden of [
       { state: 'trusted' },
       { personhoodConfidence: 1 },
+      // Nobody declares their own age or personhood.
+      { isAdult: true },
+      { oxyAgeBand: 'adult' },
+      { oxyRealPerson: true },
       { reliabilityByCategory: { harassment: 1 } },
       { completedReviewCount: 500 },
       { samplingKey: 0.1 },
@@ -395,7 +405,7 @@ describe('training and calibration (§8.1, §9.7)', () => {
 
     const profile = await reviewerProfiles.findOne({ oxyUserId });
     expect(profile?.reliabilityByCategory.harassment).toBe(1);
-    // §8.2's threshold, reached WITHOUT Oxy verification.
+    // Training and calibration count; Oxy has not verified this person.
     expect(profile?.personhoodConfidence).toBe(0.6);
   });
 
@@ -466,7 +476,7 @@ describe('the stored personhood score is always the derived one', () => {
       expect(profile.personhoodConfidence, profile.reviewerId).toBe(
         personhoodConfidence({
           accountActive: profile.accountActive,
-          oxyAccountVerified: profile.oxyAccountVerified,
+          oxyRealPerson: profile.oxyRealPerson,
           trainingCompletedAt: profile.trainingCompletedAt,
           calibrationPassedAt: profile.calibrationPassedAt,
           suspectedSockPuppet: profile.suspectedSockPuppet,
@@ -486,8 +496,9 @@ describe('promotion (§8.1)', () => {
     reviewerId: 'rvw_p',
     oxyUserId: 'oxy_p',
     accountActive: true,
-    oxyAccountVerified: false,
-    isAdult: true,
+    oxyRealPerson: true,
+    oxyAgeBand: 'adult' as const,
+    identityCheckedAt: new Date(),
     suspectedSockPuppet: false,
     riskClusterId: null,
     languages: ['es'],

@@ -154,6 +154,13 @@ const AXES_BY_TEST_FILE: Readonly<Record<string, ReviewerAxisSlots>> = {
     revision: { family: 'integrity', language: 'eu' },
   },
 
+  /** Jurors Oxy changes its mind about, between the draw and the vote. */
+  'jurorIdentity.integration.test.ts': {
+    serve: { family: 'integrity', language: 'br-FR' },
+    draw: { family: 'integrity', language: 'cy' },
+    outage: { family: 'integrity', language: 'gd' },
+  },
+
   'postgresCollectionAdapter.realdb.test.ts': {
     adapter: { family: 'harassment', language: 'gd' },
   },
