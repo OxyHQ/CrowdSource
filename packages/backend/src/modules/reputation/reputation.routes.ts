@@ -13,7 +13,7 @@ import {
   type ReputationTransaction,
 } from '@crowdsource.you/contracts';
 import { Router, type Request, type RequestHandler } from 'express';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
 import { config } from '../../config';
 import type { ReputationTransactionRow } from '../../db/postgres/schema/reputation';
@@ -55,6 +55,26 @@ import {
  * which rule applied and shows the evidence; the figure is the catalog's.
  */
 export const reputationRouter: Router = Router();
+
+/**
+ * A coarse limit per ADDRESS in front of everything here, before any credential is
+ * looked at, so a caller who cannot authenticate still cannot hammer the guards.
+ * It is deliberately far above any legitimate caller (the per-application award
+ * limit below is the real one, and a tenant behind shared egress stays under this
+ * with room to spare); `oxyTrustProxy` makes `req.ip` the real client.
+ */
+reputationRouter.use(
+  ['/reputation', '/me'],
+  rateLimit({
+    windowMs: 60_000,
+    limit: 3_000,
+    keyGenerator: (request) => ipKeyGenerator(request.ip ?? ''),
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (_request, _response, next) =>
+      next(new ApiError('rate_limited', 'Too many requests. Retry shortly.')),
+  }),
+);
 
 const ledgerEnabled: RequestHandler = (_request, _response, next) => {
   if (!config.reputation.ledgerEnabled) {
