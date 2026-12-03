@@ -160,6 +160,23 @@ Reputation only ever moves in one direction. CrowdSource emits an authenticated 
 | [Policies](./docs/policies) | The policy sets cases are decided under |
 | [Runbooks](./docs/runbooks) | Webhook dead letters, outbox backlog, a case that cannot empanel, audit trails |
 
+### Legal and reputation
+
+The unified reputation system is **approved and not activated**: nothing in this repository computes a point yet, and it stays off until its documents are live on oxy.so, the EU representative under GDPR Article 27 is appointed and the DPIA is closed. [`docs/reputation.md`](./docs/reputation.md) describes the approved design (action catalog, tiers, formula, source weighting, juries and appeals, integration contract) and marks what the code does not do yet.
+
+The v1.0 legal texts are published verbatim in [`docs/legal/`](./docs/legal/README.md):
+
+| Document | Repository | oxy.so (intended, not yet published) |
+|---|---|---|
+| Terms of Use | [`crowdsource-terms.md`](./docs/legal/crowdsource-terms.md) | [oxy.so/transparency/legal/crowdsource-terms/](https://oxy.so/transparency/legal/crowdsource-terms/) |
+| Privacy Notice | [`crowdsource-privacy.md`](./docs/legal/crowdsource-privacy.md) | [oxy.so/transparency/legal/crowdsource-privacy/](https://oxy.so/transparency/legal/crowdsource-privacy/) |
+| API Terms and DPA (template) | [`third-party-api-terms-and-dpa.md`](./docs/legal/third-party-api-terms-and-dpa.md) | [oxy.so/transparency/legal/crowdsource-api/](https://oxy.so/transparency/legal/crowdsource-api/) |
+| Points Catalog legal rules | [`catalog-legal-rules.md`](./docs/legal/catalog-legal-rules.md) | [oxy.so/transparency/legal/crowdsource-catalog/](https://oxy.so/transparency/legal/crowdsource-catalog/) |
+| Legal rules for integrators | [`docs-reputation-legal.md`](./docs/legal/docs-reputation-legal.md) | [oxy.so/transparency/legal/crowdsource-integrators/](https://oxy.so/transparency/legal/crowdsource-integrators/) |
+| Council collaboration agreement (template) | [`council-agreement.md`](./docs/legal/council-agreement.md) | [oxy.so/transparency/legal/crowdsource-council/](https://oxy.so/transparency/legal/crowdsource-council/) |
+
+The technical reputation page is intended at [oxy.so/developers/docs/crowdsource/reputation/](https://oxy.so/developers/docs/crowdsource/reputation/), which does not resolve until CrowdSource is added to the website's docs registry.
+
 Instructions for AI coding agents live in [`AGENTS.md`](./AGENTS.md).
 
 ## Contributing
