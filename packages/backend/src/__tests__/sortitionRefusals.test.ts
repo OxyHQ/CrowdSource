@@ -130,6 +130,7 @@ describe('the reliability postcondition', () => {
       filledAs: 'reliable_general' as SlotType,
       reliability: 0.1,
       riskClusterId: null,
+      community: null,
     }));
 
     const outcome = drawPanel({
@@ -140,6 +141,7 @@ describe('the reliability postcondition', () => {
           selectionWeight: 1,
           reliability: 0.95,
           riskClusterId: null,
+          community: null,
           eligibleSlots: ['reliable_general', 'calibrated_newcomer'],
         },
       ],
@@ -163,6 +165,7 @@ describe('risk clusters carried by incumbents', () => {
       filledAs: 'reliable_general',
       reliability: 0.9,
       riskClusterId: 'cluster_a',
+      community: null,
     };
 
     const outcome = drawPanel({
@@ -173,6 +176,7 @@ describe('risk clusters carried by incumbents', () => {
           selectionWeight: 1,
           reliability: 0.9,
           riskClusterId: 'cluster_a',
+          community: null,
           eligibleSlots: ['reliable_general', 'calibrated_newcomer'],
         },
       ],

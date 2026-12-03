@@ -8,6 +8,7 @@ import {
   SEED_BYTES,
 } from '../modules/sortition/seededRandom';
 import { panelSpecFor, type SlotType } from '../modules/sortition/panelSpec';
+import { communityOf } from '../modules/reviewer/community';
 import {
   drawPanel,
   type PanelDrawInput,
@@ -36,6 +37,7 @@ function candidate(index: number, overrides: Partial<WeightedCandidate> = {}): W
     selectionWeight: 1,
     reliability: 0.8,
     riskClusterId: null,
+    community: null,
     eligibleSlots: ['reliable_general', 'intermediate', 'calibrated_newcomer'],
     ...overrides,
   };
@@ -306,6 +308,93 @@ describe('the minimum-pool guard (§8.3, §8.8)', () => {
   });
 });
 
+describe('mixed juries: one community cannot decide a case alone', () => {
+  const inCommunity = (outcome: ReturnType<typeof drawPanel>, community: string) => {
+    if (!outcome.ok) throw new Error('expected a panel');
+    return outcome.seats.filter((seat) => seat.community === community).length;
+  };
+  // Mostly one locale, a few others: the case this limit is for.
+  const lopsided = () =>
+    pool(30, (index) => ({ community: index < 25 ? 'es-ES' : 'es-AR', reliability: 0.9 }));
+
+  it('allows each rung one seat fewer than its deciding votes', () => {
+    for (const round of [1, 2, 3]) {
+      const required = { 1: 3, 2: 4, 3: 5 }[round] as number;
+      expect(panelSpecFor('community', round).constraints.maxPerCommunity).toBe(required - 1);
+      expect(panelSpecFor('specialist', round).constraints.maxPerCommunity).toBe(required - 1);
+    }
+  });
+
+  it('holds the limit while another community can take the seat', () => {
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const outcome = drawPanel(
+        input({ candidates: lopsided(), seed: Buffer.alloc(SEED_BYTES, seed) }),
+      );
+      expect(inCommunity(outcome, 'es-ES')).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('counts the incumbents of a replacement draw', () => {
+    const outcome = drawPanel(
+      input({
+        candidates: lopsided(),
+        slots: ['reliable_general'],
+        incumbents: [0, 1].map((index) => ({
+          reviewerId: `rvw_in_${index}`,
+          slotType: 'reliable_general' as const,
+          filledAs: 'reliable_general' as const,
+          reliability: 0.9,
+          riskClusterId: null,
+          community: 'es-ES',
+        })),
+      }),
+    );
+    expect(inCommunity(outcome, 'es-ES')).toBe(2);
+  });
+
+  it('still fills the panel when only one community is available', () => {
+    const outcome = drawPanel(
+      input({ candidates: pool(30, () => ({ community: 'es-ES', reliability: 0.9 })) }),
+    );
+    expect(inCommunity(outcome, 'es-ES')).toBe(3);
+  });
+
+  it('never holds back an account that has no community', () => {
+    const outcome = drawPanel(input({ candidates: pool(30, () => ({ reliability: 0.9 })) }));
+    expect(outcome.ok).toBe(true);
+  });
+
+  it('mutation: without the limit the majority locale takes the whole panel', () => {
+    const permissive = {
+      ...COMMUNITY_ROUND_1,
+      constraints: { ...COMMUNITY_ROUND_1.constraints, maxPerCommunity: 3 },
+    };
+    const whole = Array.from({ length: 40 }, (_, seed) =>
+      inCommunity(
+        drawPanel(
+          input({ spec: permissive, candidates: lopsided(), seed: Buffer.alloc(SEED_BYTES, seed) }),
+        ),
+        'es-ES',
+      ),
+    );
+    expect(whole).toContain(3);
+  });
+});
+
+describe('the community of an account', () => {
+  it('is its primary locale, language and region only', () => {
+    expect(communityOf(['es-AR', 'en-US'])).toBe('es-AR');
+    expect(communityOf(['zh-Hant-TW'])).toBe('zh-TW');
+    expect(communityOf(['es'])).toBe('es');
+  });
+
+  it('is nothing when the account names none usable', () => {
+    for (const value of [undefined, [], [''], ['not a locale'], 'es-ES', [42]]) {
+      expect(communityOf(value)).toBeNull();
+    }
+  });
+});
+
 describe('risk clusters and affinity (§8.3, §8.5)', () => {
   it('never seats more than one member of a risk cluster', () => {
     const candidates = pool(30, (index) => ({
@@ -427,6 +516,7 @@ describe('incumbents (§8.7 replacement)', () => {
     filledAs: 'reliable_general' as SlotType,
     reliability: 0.9,
     riskClusterId: null,
+    community: null,
   };
 
   it('fills only the vacated slot and leaves the rest alone', () => {

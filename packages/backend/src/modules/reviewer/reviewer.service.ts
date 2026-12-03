@@ -142,6 +142,7 @@ type ProfileMutation = Partial<
     | 'state'
     | 'suspectedSockPuppet'
     | 'riskClusterId'
+    | 'communityLocale'
     | 'suspendedUntil'
   >
 >;
@@ -246,6 +247,7 @@ export async function ensureReviewerProfile(oxyUserId: string): Promise<Reviewer
     identityCheckedAt: null,
     suspectedSockPuppet: false,
     riskClusterId: null,
+    communityLocale: null,
     languages: [],
     categories: [],
     specialistCategories: [],
@@ -275,6 +277,15 @@ export async function ensureReviewerProfile(oxyUserId: string): Promise<Reviewer
     throw new Error('Creating a reviewer profile returned no document.');
   }
   return { ...created, principalLinks: [] } as ReviewerProfileDocument;
+}
+
+/** Stores the account community the session reports, when it changed. */
+export async function recordCommunity(
+  profile: ReviewerProfileDocument,
+  communityLocale: string | null,
+): Promise<ReviewerProfileDocument> {
+  if (profile.communityLocale === communityLocale) return profile;
+  return mutateProfile(profile.reviewerId, { communityLocale });
 }
 
 /**

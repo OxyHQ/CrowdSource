@@ -501,6 +501,7 @@ describe('promotion (§8.1)', () => {
     identityCheckedAt: new Date(),
     suspectedSockPuppet: false,
     riskClusterId: null,
+    communityLocale: null,
     languages: ['es'],
     categories: ['harassment' as const],
     specialistCategories: [],

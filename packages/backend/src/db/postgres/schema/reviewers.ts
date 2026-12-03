@@ -76,6 +76,12 @@ export const reviewerProfiles = pgTable(
     oxyAgeBand: text('oxy_age_band'),
     identityCheckedAt: timestamptz(),
 
+    /**
+     * The account's primary locale from Oxy (`reviewer/community.ts`), which a
+     * panel spreads its seats across. Not residency. Null for none.
+     */
+    communityLocale: text('community_locale'),
+
     suspectedSockPuppet: boolean('suspected_sock_puppet').notNull(),
     /** Precomputed OUTSIDE the draw (§8.5, §8.8). Null for most people. */
     riskClusterId: text('risk_cluster_id'),

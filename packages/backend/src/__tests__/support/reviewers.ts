@@ -63,7 +63,11 @@ export function stubOxySession(): RequestHandler {
     const userId = request.get('x-test-oxy-user');
     if (userId) {
       Reflect.set(request, 'userId', userId);
-      Reflect.set(request, 'user', { id: userId });
+      const languages = request.get('x-test-oxy-languages');
+      Reflect.set(request, 'user', {
+        id: userId,
+        ...(languages === undefined ? {} : { languages: languages.split(',') }),
+      });
     }
     import('./jurorIdentity').then(({ installJurorIdentities }) => {
       installJurorIdentities();
@@ -86,6 +90,7 @@ export interface CreateReviewerOptions {
   readonly languages?: readonly string[];
   readonly specialistCategories?: readonly TaxonomyFamily[];
   readonly riskClusterId?: string | null;
+  readonly communityLocale?: string | null;
   readonly principalLinks?: readonly ReviewerPrincipalLink[];
   readonly declaredConflictApplications?: readonly string[];
   readonly available?: boolean;
@@ -121,6 +126,7 @@ export async function createReviewer(options: CreateReviewerOptions): Promise<Re
     identityCheckedAt: now,
     suspectedSockPuppet: false,
     riskClusterId: options.riskClusterId ?? null,
+    communityLocale: options.communityLocale ?? null,
     languages: [...(options.languages ?? ['es'])],
     categories: [options.family],
     specialistCategories: [...(options.specialistCategories ?? [])],

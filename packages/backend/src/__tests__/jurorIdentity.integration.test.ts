@@ -119,6 +119,24 @@ describe('a juror who stops being eligible after the draw', () => {
   }, 60_000);
 });
 
+describe('the juror’s community', () => {
+  it('is the primary locale of the Oxy account, followed as it changes', async () => {
+    const oxyUserId = `oxy_community_${Date.now()}`;
+    const open = (languages: string) =>
+      request(app)
+        .get('/v1/reviewer/profile')
+        .set({ ...asReviewer(oxyUserId), 'x-test-oxy-languages': languages });
+
+    const first = await open('es-AR,en-US');
+    expect((await reviewerProfiles.findOne({ oxyUserId }))?.communityLocale).toBe('es-AR');
+    // Shown to nobody, the reviewer included.
+    expect(JSON.stringify(first.body)).not.toContain('es-AR');
+
+    await open('pt-BR');
+    expect((await reviewerProfiles.findOne({ oxyUserId }))?.communityLocale).toBe('pt-BR');
+  });
+});
+
 describe('a draw', () => {
   it('asks Oxy about everybody it picks, and records who it refused', async () => {
     const pool = await createReviewerPool(axes('draw').family, 9, [axes('draw').language]);

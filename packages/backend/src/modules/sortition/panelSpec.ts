@@ -150,6 +150,13 @@ export interface PanelConstraints {
   readonly minReliableCount: number;
   /** §8.3's "máximo 1 por cluster de riesgo". */
   readonly maxPerRiskCluster: number;
+  /**
+   * Seats one account community may take (`reviewer/community.ts`): one fewer
+   * than the votes that decide at this rung, so no community decides alone.
+   * Held whenever somebody of another community can take the seat, and only
+   * then: a language most of whose reviewers share a locale still gets a jury.
+   */
+  readonly maxPerCommunity: number;
 }
 
 export interface PanelSpec {
@@ -183,7 +190,7 @@ const COMMUNITY_ROUNDS: readonly PanelSpec[] = Object.freeze([
       'reliable_general',
       'calibrated_newcomer',
     ]),
-    constraints: Object.freeze({ minReliableCount: 2, maxPerRiskCluster: 1 }),
+    constraints: Object.freeze({ minReliableCount: 2, maxPerRiskCluster: 1, maxPerCommunity: 2 }),
   }),
   Object.freeze({
     panelSpecId: 'community.round2',
@@ -196,7 +203,7 @@ const COMMUNITY_ROUNDS: readonly PanelSpec[] = Object.freeze([
       'category_specialist',
       'intermediate',
     ]),
-    constraints: Object.freeze({ minReliableCount: 3, maxPerRiskCluster: 1 }),
+    constraints: Object.freeze({ minReliableCount: 3, maxPerRiskCluster: 1, maxPerCommunity: 3 }),
   }),
   Object.freeze({
     panelSpecId: 'community.round3',
@@ -211,7 +218,7 @@ const COMMUNITY_ROUNDS: readonly PanelSpec[] = Object.freeze([
       'category_specialist',
       'reliable_general',
     ]),
-    constraints: Object.freeze({ minReliableCount: 4, maxPerRiskCluster: 1 }),
+    constraints: Object.freeze({ minReliableCount: 4, maxPerRiskCluster: 1, maxPerCommunity: 4 }),
   }),
 ]);
 
@@ -235,21 +242,21 @@ const SPECIALIST_ROUNDS: readonly PanelSpec[] = Object.freeze([
       'category_specialist',
       'category_specialist',
     ]),
-    constraints: Object.freeze({ minReliableCount: 3, maxPerRiskCluster: 1 }),
+    constraints: Object.freeze({ minReliableCount: 3, maxPerRiskCluster: 1, maxPerCommunity: 2 }),
   }),
   Object.freeze({
     panelSpecId: 'specialist.round2',
     pool: 'specialist',
     round: 2,
     slots: Object.freeze<SlotType[]>(new Array<SlotType>(5).fill('category_specialist')),
-    constraints: Object.freeze({ minReliableCount: 4, maxPerRiskCluster: 1 }),
+    constraints: Object.freeze({ minReliableCount: 4, maxPerRiskCluster: 1, maxPerCommunity: 3 }),
   }),
   Object.freeze({
     panelSpecId: 'specialist.round3',
     pool: 'specialist',
     round: 3,
     slots: Object.freeze<SlotType[]>(new Array<SlotType>(7).fill('category_specialist')),
-    constraints: Object.freeze({ minReliableCount: 5, maxPerRiskCluster: 1 }),
+    constraints: Object.freeze({ minReliableCount: 5, maxPerRiskCluster: 1, maxPerCommunity: 4 }),
   }),
 ]);
 
@@ -300,7 +307,7 @@ const COMMUNITY_APPEAL_ROUNDS: readonly PanelSpec[] = Object.freeze([
       'category_specialist',
       'intermediate',
     ]),
-    constraints: Object.freeze({ minReliableCount: 3, maxPerRiskCluster: 1 }),
+    constraints: Object.freeze({ minReliableCount: 3, maxPerRiskCluster: 1, maxPerCommunity: 3 }),
   }),
   Object.freeze({
     panelSpecId: 'community.appeal.round3',
@@ -315,7 +322,7 @@ const COMMUNITY_APPEAL_ROUNDS: readonly PanelSpec[] = Object.freeze([
       'appeals_reviewer',
       'reliable_general',
     ]),
-    constraints: Object.freeze({ minReliableCount: 4, maxPerRiskCluster: 1 }),
+    constraints: Object.freeze({ minReliableCount: 4, maxPerRiskCluster: 1, maxPerCommunity: 4 }),
   }),
 ]);
 
@@ -325,14 +332,14 @@ const SPECIALIST_APPEAL_ROUNDS: readonly PanelSpec[] = Object.freeze([
     pool: 'specialist',
     round: 2,
     slots: Object.freeze<SlotType[]>(new Array<SlotType>(5).fill('category_specialist')),
-    constraints: Object.freeze({ minReliableCount: 4, maxPerRiskCluster: 1 }),
+    constraints: Object.freeze({ minReliableCount: 4, maxPerRiskCluster: 1, maxPerCommunity: 3 }),
   }),
   Object.freeze({
     panelSpecId: 'specialist.appeal.round3',
     pool: 'specialist',
     round: 3,
     slots: Object.freeze<SlotType[]>(new Array<SlotType>(7).fill('category_specialist')),
-    constraints: Object.freeze({ minReliableCount: 5, maxPerRiskCluster: 1 }),
+    constraints: Object.freeze({ minReliableCount: 5, maxPerRiskCluster: 1, maxPerCommunity: 4 }),
   }),
 ]);
 

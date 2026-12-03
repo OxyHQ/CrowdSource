@@ -476,6 +476,7 @@ describe('§7.5: the specialist pool has no fallback, on appeal or otherwise', (
     selectionWeight: 1,
     reliability: 0.9,
     riskClusterId: null,
+    community: null,
     eligibleSlots: ['reliable_general' as const],
   }));
 
@@ -518,6 +519,7 @@ describe('§7.5: the specialist pool has no fallback, on appeal or otherwise', (
           selectionWeight: 1,
           reliability: 0.6,
           riskClusterId: null,
+          community: null,
           eligibleSlots: ['intermediate' as const],
         },
       ],

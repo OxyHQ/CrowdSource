@@ -51,6 +51,7 @@ function profile(overrides: Partial<ReviewerProfileDocument> = {}): ReviewerProf
     identityCheckedAt: NOW,
     suspectedSockPuppet: false,
     riskClusterId: null,
+    communityLocale: null,
     languages: ['es'],
     categories: ['harassment'],
     specialistCategories: [],

@@ -3,8 +3,9 @@ import { getOxyUserId } from '@oxy.so/core/server';
 
 import { ApiError } from '../../http/apiError';
 import { verifyOxySession } from '../identity/oxySession';
+import { communityOf } from './community';
 import { refreshJurorIdentity } from './jurorGate';
-import { ensureReviewerProfile } from './reviewer.service';
+import { ensureReviewerProfile, recordCommunity } from './reviewer.service';
 import type { ReviewerProfileDocument } from './reviewer.collection';
 
 /**
@@ -46,7 +47,12 @@ export function requireReviewerSession(): RequestHandler[] {
         throw new ApiError('unauthorized', 'This endpoint requires an Oxy session.');
       }
 
-      const profile = await refreshJurorIdentity(await ensureReviewerProfile(oxyUserId));
+      const user: unknown = Reflect.get(request, 'user');
+      const languages: unknown =
+        typeof user === 'object' && user !== null ? Reflect.get(user, 'languages') : undefined;
+      const profile = await refreshJurorIdentity(
+        await recordCommunity(await ensureReviewerProfile(oxyUserId), communityOf(languages)),
+      );
 
       authenticatedReviewers.set(request, profile);
       next();

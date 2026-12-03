@@ -53,6 +53,8 @@ export interface WeightedCandidate {
   readonly reliability: number;
   /** §8.3's cluster cap. Null for the overwhelming majority. */
   readonly riskClusterId: string | null;
+  /** The account community the panel spreads seats across, or null for none. */
+  readonly community: string | null;
   /** Slot classes this candidate satisfies, from `satisfiesSlot`. */
   readonly eligibleSlots: readonly SlotType[];
 }
@@ -66,6 +68,7 @@ export interface SeatedReviewer {
   readonly filledAs: SlotType;
   readonly reliability: number;
   readonly riskClusterId: string | null;
+  readonly community: string | null;
 }
 
 export interface PanelDrawInput {
@@ -165,6 +168,12 @@ export function drawPanel(input: PanelDrawInput): PanelDrawOutcome {
     clusterCounts.set(seat.riskClusterId, (clusterCounts.get(seat.riskClusterId) ?? 0) + 1);
   }
 
+  const communityCounts = new Map<string, number>();
+  for (const seat of incumbents) {
+    if (seat.community === null) continue;
+    communityCounts.set(seat.community, (communityCounts.get(seat.community) ?? 0) + 1);
+  }
+
   for (let index = 0; index < slots.length; index += 1) {
     const slot = slots[index];
 
@@ -209,27 +218,40 @@ export function drawPanel(input: PanelDrawInput): PanelDrawOutcome {
     let chosen: WeightedCandidate | null = null;
     let chosenAs: SlotType = slot;
 
-    for (const asSlot of classes) {
-      let best: WeightedCandidate | null = null;
-      let bestKey = -1;
+    /**
+     * Within the community limit first, through every class that may fill the
+     * seat; without it only when nobody within it can. The limit never lowers the
+     * bar on who may sit, and never leaves a seat empty that could be filled.
+     */
+    const withinCommunityLimit = (candidate: WeightedCandidate): boolean =>
+      candidate.community === null ||
+      (communityCounts.get(candidate.community) ?? 0) < spec.constraints.maxPerCommunity;
 
-      for (const candidate of byId.values()) {
-        if (!admissible(candidate, asSlot)) continue;
-        const key = keys.get(candidate.reviewerId) ?? 0;
-        // Strictly greater, and the ids are unique, so ties (which the 53-bit
-        // key makes vanishingly unlikely) resolve by iteration order over a map
-        // built from a sorted array — deterministic either way.
-        if (key > bestKey) {
-          best = candidate;
-          bestKey = key;
+    for (const limited of [true, false]) {
+      for (const asSlot of classes) {
+        let best: WeightedCandidate | null = null;
+        let bestKey = -1;
+
+        for (const candidate of byId.values()) {
+          if (!admissible(candidate, asSlot)) continue;
+          if (limited && !withinCommunityLimit(candidate)) continue;
+          const key = keys.get(candidate.reviewerId) ?? 0;
+          // Strictly greater, and the ids are unique, so ties (which the 53-bit
+          // key makes vanishingly unlikely) resolve by iteration order over a
+          // map built from a sorted array — deterministic either way.
+          if (key > bestKey) {
+            best = candidate;
+            bestKey = key;
+          }
+        }
+
+        if (best) {
+          chosen = best;
+          chosenAs = asSlot;
+          break;
         }
       }
-
-      if (best) {
-        chosen = best;
-        chosenAs = asSlot;
-        break;
-      }
+      if (chosen) break;
     }
 
     if (!chosen) {
@@ -242,8 +264,12 @@ export function drawPanel(input: PanelDrawInput): PanelDrawOutcome {
       filledAs: chosenAs,
       reliability: chosen.reliability,
       riskClusterId: chosen.riskClusterId,
+      community: chosen.community,
     });
     taken.add(chosen.reviewerId);
+    if (chosen.community !== null) {
+      communityCounts.set(chosen.community, (communityCounts.get(chosen.community) ?? 0) + 1);
+    }
     if (chosen.riskClusterId !== null) {
       clusterCounts.set(chosen.riskClusterId, (clusterCounts.get(chosen.riskClusterId) ?? 0) + 1);
     }
