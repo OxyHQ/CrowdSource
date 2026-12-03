@@ -60,7 +60,8 @@ application lane in both cases. Grantable to an external application credential
 `crowdsource:cases:read` · `crowdsource:appeals:write` ·
 `crowdsource:enforcement:write` · `crowdsource:webhooks:manage` ·
 `crowdsource:policies:manage` · `crowdsource:schemas:manage` ·
-`crowdsource:community-notes:write` · `crowdsource:community-notes:read`
+`crowdsource:community-notes:write` · `crowdsource:community-notes:read` ·
+`crowdsource:reputation:write` · `crowdsource:reputation:read`
 
 Not grantable at any seat (`PRIVILEGED_SCOPES`): `crowdsource:decisions:emit`,
 `reputation:moderation:apply`, `crowdsource:trust-safety:operate`. Asking for
@@ -91,6 +92,11 @@ holding `crowdsource:enforcement:write` can do nothing with it today.
 | GET | `/v1/community-notes/shown` | `crowdsource:community-notes:read` |
 | GET | `/v1/community-notes/principals/{principalId}/notes` | `crowdsource:community-notes:read` |
 | GET | `/v1/community-notes/principals/{principalId}/ratings` | `crowdsource:community-notes:read` |
+| GET | `/v1/reputation/rules` | — |
+| POST | `/v1/reputation/awards` | `crowdsource:reputation:write` |
+| GET | `/v1/reputation/subjects/{userId}/balance` | `crowdsource:reputation:read` |
+
+The reputation routes are described under [Reputation](#reputation).
 
 `GET /v1/applications/me` answers with the application and organization the
 caller authenticated as. It is the only route with no scope: it returns the
@@ -291,6 +297,73 @@ and its reason. Every `POST` requires `Idempotency-Key`.
 A note returned by any of these carries no principal, no rating count and no
 score.
 
+## Reputation
+
+One reputation system serves every person and every application: a public
+catalog of rules, an append-only ledger of every change to anyone's points, and
+a balance derived from it ([ADR 0004](../architecture/0004-one-reputation-system.md)).
+Every route below except the rules answers `503` until the ledger is enabled (a
+database setting, off when there is no row).
+
+### `GET /v1/reputation/rules`
+
+The active catalog: `{ version, rules[] }`. Each rule carries `ruleId`, `points`,
+`category`, a plain-words `description`, `cooldownInMinutes`, `oncePerUser`,
+`reportableBy`, `requiresDecision` and any `limits`. The catalog is data
+(`modules/reputation/catalog/`), versioned, and never re-prices a row already
+written: a ledger row keeps the `rulesVersion` that priced it.
+
+### `POST /v1/reputation/awards`
+
+Report that an action the catalog prices occurred.
+
+```json
+{
+  "userId": "…",
+  "ruleId": "lease_signed",
+  "sourceEventId": "lease_8841_signed",
+  "evidence": { "kind": "signed_event", "reference": "lease_8841", "digest": "sha256:…" },
+  "actorId": "…",
+  "decisionId": "dec_…"
+}
+```
+
+- **There is no `points` field, and no `reason` or `metadata`.** The figure and the
+  words the person reads both come from the rule, so an application cannot say
+  "give this person N points" and has no field to carry case material in. The body
+  is strict: an unknown field is a `400`.
+- **`sourceEventId` is required** and `(application, sourceEventId)` is unique, so a
+  retry answers `200` with the first row (`created: false`) and never pays twice.
+  The same key with a different person or rule is a `409`.
+- **`evidence` is required** and is a reference, never the material.
+- **`actorId`** names the person who caused it (an endorser). When it is the person
+  the action is about, the report is a self-claim: it is recorded at **0 points**.
+- **`decisionId`** is required for every deduction and for any gain that is not
+  objectively verifiable (`requiresDecision`), and refused for one that is. It must
+  name a FINAL decision of the caller's own application, from a panel of at least
+  five jurors with at least three of every five agreeing (the outcome must be
+  `violation` for a deduction). A deduction is appealable for 30 days.
+- **Limits are the ledger's.** A rule's `limits` (per person lifetime and per day,
+  per actor per day, once per actor and person) are enforced here under advisory
+  locks, not by each application counting; an award past one is recorded at 0
+  points with the reason, so a retry stays idempotent.
+- Only a trusted application can move points (`403` while in the sandbox), and
+  every current rule is reportable only by an Oxy service (`reportableBy:
+  first_party`): an external application holding the scope is refused with `403`.
+- One event moves at most 50 points, and the ledger refuses a deduction with no
+  decision whatever the code path.
+
+### `GET /v1/reputation/subjects/{userId}/balance`
+
+`{ userId, total, trustTier }`: the summary and nothing else. The positive and
+negative split, the per-category breakdown, the influence weights and the
+reliability scores are the platform's judgements about a person and are served
+only to that person (see [`person.md`](./person.md)).
+
+A first-party Oxy service reads it. **A third party is refused (`403`, `reason:
+consent_required`) until the person's consent for that application exists**, and
+there is no consent grant yet. There is no anonymous read.
+
 ## `POST /v1/webhook-endpoints`
 
 ```json
@@ -394,7 +467,7 @@ checked too — every documented row must exist, every served route must be
 documented, and every one of them must be behind a service credential.
 
 ```docs-claims
-application-scopes: crowdsource:reports:write, crowdsource:reports:read, crowdsource:cases:read, crowdsource:appeals:write, crowdsource:enforcement:write, crowdsource:webhooks:manage, crowdsource:policies:manage, crowdsource:schemas:manage, crowdsource:community-notes:write, crowdsource:community-notes:read
+application-scopes: crowdsource:reports:write, crowdsource:reports:read, crowdsource:cases:read, crowdsource:appeals:write, crowdsource:enforcement:write, crowdsource:webhooks:manage, crowdsource:policies:manage, crowdsource:schemas:manage, crowdsource:community-notes:write, crowdsource:community-notes:read, crowdsource:reputation:write, crowdsource:reputation:read
 privileged-scopes: crowdsource:decisions:emit, reputation:moderation:apply, crowdsource:trust-safety:operate
 decision-outcomes: violation, no_violation, insufficient_context, inconclusive, content_unavailable, duplicate, escalated
 report-statuses: received, merged, invalid, withdrawn, closed

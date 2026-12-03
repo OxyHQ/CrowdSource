@@ -1,0 +1,887 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import type postgres from 'postgres';
+
+import { deriveBalance, type LedgerLine } from '../balance';
+import { toCenti } from '../points';
+import { ACTIVE_CATALOG, LEGACY_CATALOG_VERSION } from '../catalog';
+import {
+  canonicalLine,
+  digestOfRows,
+  opaque,
+  sha256OfText,
+  utcMicros,
+  type MovedRow,
+} from './rows';
+
+/**
+ * The reputation cutover: Oxy Trust's ledger into this service, losslessly and
+ * reversibly (`docs/runbooks/reputation-cutover.md`).
+ *
+ * Freeze, export, import, reconcile, per the repository's rule for any data
+ * move, never an in-place guess:
+ *
+ *  - **export** reads Oxy Trust in one read-only `REPEATABLE READ` transaction, so
+ *    the files are one consistent snapshot, and writes a manifest of counts and
+ *    SHA-256 digests.
+ *  - **import** verifies the files against the manifest, maps each application,
+ *    writes every row under its own id with its own timestamps, recomputes the
+ *    balances, and then RE-READS what it wrote and compares it to the manifest
+ *    BEFORE committing. A mismatch rolls the whole import back.
+ *  - **reconcile** is the same comparison against a committed target, plus a
+ *    check that this service's balance derivation reproduces Oxy's own balances
+ *    from the same rows.
+ *  - **rollback** removes exactly what an import added, by its batch.
+ *
+ * It is idempotent: a row is inserted `ON CONFLICT (id) DO NOTHING`, an existing
+ * row is compared rather than trusted, and running the import twice, or again
+ * later for a delta, changes nothing it already moved.
+ *
+ * Nothing here prints an Oxy account id, a database URL or a row's content: the
+ * output is counts, digests, ledger row ids and shortened hashes.
+ */
+
+type Sql = postgres.Sql;
+/** Either the connection or a transaction on it: every read and write below works on both. */
+type Queryable = postgres.Sql | postgres.TransactionSql;
+
+const FORMAT = 'crowdsource.reputation-cutover/1';
+const TRANSACTIONS_FILE = 'reputation_transactions.ndjson';
+const VERIFIED_FILE = 'verified_subjects.ndjson';
+const BALANCES_FILE = 'reputation_balances.ndjson';
+const MANIFEST_FILE = 'manifest.json';
+const CHUNK = 500;
+/** A mismatch report lists at most this many ids, so one bad run is not a wall of text. */
+const REPORT_LIMIT = 20;
+
+/** What Oxy's own balance said about one person, for the derivation check. */
+interface SourceBalance {
+  readonly user_id: string;
+  readonly total: string;
+  readonly positive: string;
+  readonly negative: string;
+  readonly breakdown_content: string;
+  readonly breakdown_social: string;
+  readonly breakdown_trust: string;
+  readonly breakdown_moderation: string;
+  readonly breakdown_physical: string;
+  readonly breakdown_penalties: string;
+  readonly trust_tier: string;
+}
+
+export interface Manifest {
+  readonly format: typeof FORMAT;
+  readonly exportedAt: string;
+  readonly counts: {
+    readonly transactions: number;
+    readonly verifiedSubjects: number;
+    readonly balances: number;
+    readonly subjects: number;
+  };
+  /** Sum of every row's points, in hundredths: a second, independent total. */
+  readonly pointsSumCenti: number;
+  readonly byRule: Readonly<Record<string, number>>;
+  /** Digest over the canonical lines (see `rows.ts`). What import and reconcile compare to. */
+  readonly canonicalDigest: string;
+  /** Digests of the files' bytes, so a file altered in transit is caught before it is read. */
+  readonly files: Readonly<Record<string, string>>;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  export                                                                    */
+/* -------------------------------------------------------------------------- */
+
+const SOURCE_ROWS = (sql: Queryable) => sql<MovedRow[]>`
+  select
+    id, user_id, points::text as points, action_type as rule_id, category,
+    application_id, credential_id, source_action_id as source_event_id, source_action_type,
+    target_entity_id, target_entity_type, status, reversed_transaction_id, reason,
+    metadata::text as metadata, created_by_user_id, reviewed_by_user_id,
+    ${sql.unsafe(utcMicros('reviewed_at'))} as reviewed_at, caused_by, depth,
+    ${sql.unsafe(utcMicros('created_at'))} as created_at,
+    ${sql.unsafe(utcMicros('updated_at'))} as updated_at
+  from reputation_transactions
+  order by id`;
+
+function ndjson(rows: readonly unknown[]): string {
+  return rows.map((row) => JSON.stringify(row)).join('\n') + (rows.length > 0 ? '\n' : '');
+}
+
+/**
+ * Write the export. `source` must be a connection to Oxy Trust's database; it is
+ * only ever read from, inside a `READ ONLY` transaction.
+ */
+export async function exportFromSource(
+  source: Sql,
+  outDir: string,
+  now: Date = new Date(),
+): Promise<Manifest> {
+  const { rows, verified, balances } = await source.begin(
+    'isolation level repeatable read read only',
+    async (tx) => {
+      const ledger = await SOURCE_ROWS(tx);
+      const people = [...new Set(ledger.map((row) => row.user_id))];
+      // Verification is Oxy's statement about the account, and the tier's second
+      // clause. Only for people the ledger or a balance names; nobody else is relevant.
+      const verifiedRows =
+        people.length === 0
+          ? []
+          : await tx<{ user_id: string }[]>`
+            select id as user_id from users where verified = true and id = any(${people})
+            order by id`;
+      const balanceRows = await tx<SourceBalance[]>`
+      select user_id, total::text, positive::text, negative::text, breakdown_content::text,
+             breakdown_social::text, breakdown_trust::text, breakdown_moderation::text,
+             breakdown_physical::text, breakdown_penalties::text, trust_tier
+      from reputation_balances order by user_id`;
+      return { rows: ledger, verified: verifiedRows, balances: balanceRows };
+    },
+  );
+
+  await mkdir(outDir, { recursive: true, mode: 0o700 });
+  const bodies = {
+    [TRANSACTIONS_FILE]: ndjson(rows),
+    [VERIFIED_FILE]: ndjson(verified),
+    [BALANCES_FILE]: ndjson(balances),
+  };
+  for (const [name, body] of Object.entries(bodies)) {
+    await writeFile(path.join(outDir, name), body, { mode: 0o600 });
+  }
+
+  const byRule: Record<string, number> = {};
+  let pointsSumCenti = 0;
+  for (const row of rows) {
+    byRule[row.rule_id] = (byRule[row.rule_id] ?? 0) + 1;
+    pointsSumCenti += toCenti(Number(row.points));
+  }
+  const manifest: Manifest = {
+    format: FORMAT,
+    exportedAt: now.toISOString(),
+    counts: {
+      transactions: rows.length,
+      verifiedSubjects: verified.length,
+      balances: balances.length,
+      subjects: new Set(rows.map((row) => row.user_id)).size,
+    },
+    pointsSumCenti,
+    byRule,
+    canonicalDigest: digestOfRows(rows),
+    files: Object.fromEntries(
+      Object.entries(bodies).map(([name, body]) => [name, sha256OfText(body)]),
+    ),
+  };
+  await writeFile(path.join(outDir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`, {
+    mode: 0o600,
+  });
+  return manifest;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  reading an export                                                         */
+/* -------------------------------------------------------------------------- */
+
+export interface Export {
+  readonly manifest: Manifest;
+  readonly rows: readonly MovedRow[];
+  readonly verified: readonly string[];
+  readonly balances: readonly SourceBalance[];
+}
+
+async function readLines<T>(directory: string, name: string): Promise<T[]> {
+  const text = await readFile(path.join(directory, name), 'utf8');
+  return text
+    .split('\n')
+    .filter((line) => line.length > 0)
+    .map((line) => JSON.parse(line) as T);
+}
+
+/**
+ * Read an export and refuse it unless it is exactly what its manifest says: every
+ * file's bytes, every count, the points sum and the canonical digest. An export
+ * that was truncated, edited or mixed with another run never reaches a database.
+ */
+export async function readExport(directory: string): Promise<Export> {
+  const manifest = JSON.parse(
+    await readFile(path.join(directory, MANIFEST_FILE), 'utf8'),
+  ) as Manifest;
+  if (manifest.format !== FORMAT) throw new Error('This is not a reputation cutover export.');
+
+  for (const [name, expected] of Object.entries(manifest.files)) {
+    const actual = sha256OfText(await readFile(path.join(directory, name), 'utf8'));
+    if (actual !== expected) throw new Error(`${name} does not match the manifest's digest.`);
+  }
+  const rows = await readLines<MovedRow>(directory, TRANSACTIONS_FILE);
+  const verified = (await readLines<{ user_id: string }>(directory, VERIFIED_FILE)).map(
+    (row) => row.user_id,
+  );
+  const balances = await readLines<SourceBalance>(directory, BALANCES_FILE);
+
+  const problems: string[] = [];
+  if (rows.length !== manifest.counts.transactions) problems.push('transaction count');
+  if (verified.length !== manifest.counts.verifiedSubjects) problems.push('verified count');
+  if (balances.length !== manifest.counts.balances) problems.push('balance count');
+  if (rows.reduce((sum, row) => sum + toCenti(Number(row.points)), 0) !== manifest.pointsSumCenti) {
+    problems.push('points sum');
+  }
+  if (digestOfRows(rows) !== manifest.canonicalDigest) problems.push('canonical digest');
+  if (problems.length > 0) {
+    throw new Error(`The export disagrees with its manifest: ${problems.join(', ')}.`);
+  }
+  return { manifest, rows, verified, balances };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  the target                                                                */
+/* -------------------------------------------------------------------------- */
+
+/** `--target-database` must name the database the connection is actually on. */
+export async function assertTargetDatabase(target: Sql, expected: string): Promise<void> {
+  const [row] = await target<{ name: string }[]>`select current_database() as name`;
+  if (row?.name !== expected) {
+    throw new Error(
+      `--target-database=${expected} does not match the connected database; refusing to write.`,
+    );
+  }
+}
+
+/** Oxy application id to this service's, for every application bound to one. */
+async function applicationMap(target: Queryable): Promise<ReadonlyMap<string, string>> {
+  const rows = await target<{ oxy: string; mine: string }[]>`
+    select oxy_application_id as oxy, application_id as mine
+    from applications where oxy_application_id is not null`;
+  return new Map(rows.map((row) => [row.oxy, row.mine]));
+}
+
+/** The target's rows for these ids, projected into Oxy's terms. */
+async function targetRows(target: Queryable, ids: readonly string[]): Promise<MovedRow[]> {
+  const found: MovedRow[] = [];
+  for (let from = 0; from < ids.length; from += 5_000) {
+    const slice = ids.slice(from, from + 5_000);
+    found.push(
+      ...(await target<MovedRow[]>`
+        select
+          id, user_id, points::text as points, rule_id, category,
+          coalesce(legacy_application_id, application_id) as application_id,
+          coalesce(legacy_credential_id, credential_id) as credential_id,
+          source_event_id, source_action_type, target_entity_id, target_entity_type, status,
+          reversed_transaction_id, reason, metadata::text as metadata, created_by_user_id,
+          reviewed_by_user_id, ${target.unsafe(utcMicros('reviewed_at'))} as reviewed_at,
+          caused_by, depth, ${target.unsafe(utcMicros('created_at'))} as created_at,
+          ${target.unsafe(utcMicros('updated_at'))} as updated_at
+        from reputation_transactions where id = any(${slice})`),
+    );
+  }
+  return found;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  checking an export before it is written                                   */
+/* -------------------------------------------------------------------------- */
+
+export interface Findings {
+  /** Rows the target cannot hold as they are. Any one of these stops the import. */
+  readonly blocking: readonly string[];
+  /** Facts worth knowing. They stop nothing and are reported. */
+  readonly info: Readonly<Record<string, number | string[]>>;
+  /** Source application ids with no bound application here, and how many rows use each (shortened). */
+  readonly unmappedApplications: Readonly<Record<string, number>>;
+}
+
+const CATEGORIES = new Set([
+  'content',
+  'social',
+  'trust',
+  'moderation',
+  'physical',
+  'penalty',
+  'other',
+]);
+const STATUSES = new Set(['active', 'reversed']);
+
+export function inspectExport(
+  exported: Export,
+  applications: ReadonlyMap<string, string>,
+): Findings {
+  const blocking: string[] = [];
+  const unmapped: Record<string, number> = {};
+  const catalog = new Map(ACTIVE_CATALOG.rules.map((rule) => [rule.ruleId, rule]));
+  let pointsDifferFromCatalog = 0;
+  const unpricedRules = new Set<string>();
+  let reversals = 0;
+  let legacyDeductions = 0;
+
+  const ids = new Set(exported.rows.map((row) => row.id));
+  for (const row of exported.rows) {
+    const where = `row ${row.id}`;
+    const points = Number(row.points);
+    if (!Number.isInteger(points)) blocking.push(`${where}: points are not whole`);
+    if (!CATEGORIES.has(row.category)) blocking.push(`${where}: unknown category`);
+    if (!STATUSES.has(row.status)) blocking.push(`${where}: unknown status`);
+    if (row.reason === null || row.reason === '') blocking.push(`${where}: no reason`);
+    if (row.reversed_transaction_id !== null) {
+      reversals += 1;
+      if (row.reversed_transaction_id === row.id) blocking.push(`${where}: reverses itself`);
+      if (!ids.has(row.reversed_transaction_id))
+        blocking.push(`${where}: reverses a row not in the export`);
+    }
+    if (points < 0) legacyDeductions += 1;
+    const rule = catalog.get(row.rule_id);
+    if (!rule) unpricedRules.add(row.rule_id);
+    else if (rule.points !== points && row.reversed_transaction_id === null)
+      pointsDifferFromCatalog += 1;
+    if (row.application_id !== null && !applications.has(row.application_id)) {
+      const key = opaque(row.application_id);
+      unmapped[key] = (unmapped[key] ?? 0) + 1;
+    }
+  }
+  return {
+    blocking,
+    unmappedApplications: unmapped,
+    info: {
+      reversals,
+      /** Deductions Oxy wrote before the jury rule: moved as they are, never re-judged. */
+      legacyDeductions,
+      /** Moved rows whose figure differs from catalog v4's. Their own points stand. */
+      pointsDifferFromCatalog,
+      unpricedRules: [...unpricedRules].sort(),
+    },
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  import                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export interface ImportOptions {
+  readonly batch: string;
+  readonly dryRun: boolean;
+  /** Move rows whose application has no binding here, keeping Oxy's id in `legacy_application_id`. */
+  readonly allowUnmappedApplications: boolean;
+  readonly now?: Date;
+}
+
+export interface ImportReport {
+  readonly dryRun: boolean;
+  readonly batch: string;
+  readonly total: number;
+  readonly inserted: number;
+  readonly alreadyPresent: number;
+  /** Rows already present whose content DIFFERS from the export: never overwritten, always reported. */
+  readonly divergent: readonly string[];
+  readonly verifiedSubjects: number;
+  readonly balancesRecomputed: number;
+  readonly findings: Findings;
+  readonly verification: { readonly digestMatches: boolean; readonly countMatches: boolean };
+}
+
+function insertable(
+  row: MovedRow,
+  batch: string,
+  applications: ReadonlyMap<string, string>,
+): Record<string, unknown> {
+  const mapped =
+    row.application_id === null ? null : (applications.get(row.application_id) ?? null);
+  return {
+    id: row.id,
+    user_id: row.user_id,
+    points: Number(row.points),
+    rule_id: row.rule_id,
+    rules_version: LEGACY_CATALOG_VERSION,
+    category: row.category,
+    application_id: mapped,
+    // A credential of Oxy's is not one this service issued: kept as provenance only.
+    credential_id: null,
+    source_event_id: row.source_event_id,
+    source_action_type: row.source_action_type,
+    target_entity_id: row.target_entity_id,
+    target_entity_type: row.target_entity_type,
+    status: row.status,
+    reversed_transaction_id: row.reversed_transaction_id,
+    reason: row.reason,
+    // Parsed, so it lands as a jsonb OBJECT and not as a jsonb string holding JSON.
+    metadata: row.metadata === null ? null : (JSON.parse(row.metadata) as unknown),
+    created_by_user_id: row.created_by_user_id,
+    reviewed_by_user_id: row.reviewed_by_user_id,
+    reviewed_at: row.reviewed_at,
+    caused_by: row.caused_by,
+    depth: row.depth,
+    origin: 'oxy_import',
+    import_batch: batch,
+    legacy_application_id: row.application_id,
+    legacy_credential_id: row.credential_id,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+const INSERT_COLUMNS = [
+  'id',
+  'user_id',
+  'points',
+  'rule_id',
+  'rules_version',
+  'category',
+  'application_id',
+  'credential_id',
+  'source_event_id',
+  'source_action_type',
+  'target_entity_id',
+  'target_entity_type',
+  'status',
+  'reversed_transaction_id',
+  'reason',
+  'metadata',
+  'created_by_user_id',
+  'reviewed_by_user_id',
+  'reviewed_at',
+  'caused_by',
+  'depth',
+  'origin',
+  'import_batch',
+  'legacy_application_id',
+  'legacy_credential_id',
+  'created_at',
+  'updated_at',
+] as const;
+
+/**
+ * Recompute and write the balances of `userIds` from the target's own ledger.
+ * The SAME `deriveBalance` the service uses, so the balance a cutover leaves is
+ * the one the service would have written.
+ */
+export async function recomputeBalances(
+  tx: Queryable,
+  userIds: readonly string[],
+  now: Date,
+): Promise<number> {
+  let written = 0;
+  for (let from = 0; from < userIds.length; from += CHUNK) {
+    const slice = userIds.slice(from, from + CHUNK);
+    const lines = await tx<
+      (Omit<LedgerLine, 'createdAt'> & { user_id: string; created_at: Date })[]
+    >`
+      select id, user_id, points::float8 as points, rule_id as "ruleId", category, status,
+             source_action_type as "sourceActionType",
+             reversed_transaction_id as "reversedTransactionId", created_at
+      from reputation_transactions where user_id = any(${slice})`;
+    const verified = new Set(
+      (
+        await tx<{ user_id: string }[]>`
+          select user_id from reputation_subjects where verified and user_id = any(${slice})`
+      ).map((row) => row.user_id),
+    );
+    const byUser = new Map<string, LedgerLine[]>();
+    for (const line of lines) {
+      const list = byUser.get(line.user_id) ?? [];
+      list.push({ ...line, createdAt: line.created_at });
+      byUser.set(line.user_id, list);
+    }
+    for (const userId of slice) {
+      const snapshot = deriveBalance(byUser.get(userId) ?? [], verified.has(userId), now);
+      await tx`
+        insert into reputation_balances (
+          user_id, total, positive, negative, breakdown_content, breakdown_social,
+          breakdown_trust, breakdown_moderation, breakdown_physical, breakdown_penalties,
+          trust_tier, influence_default_weight, influence_report_weight,
+          influence_moderation_weight, influence_ranking_feedback_weight,
+          reliability_accurate_reports, reliability_rejected_reports,
+          reliability_report_accuracy_score, reliability_abuse_score, last_transaction_id,
+          recalculated_at
+        ) values (
+          ${userId}, ${snapshot.total}, ${snapshot.positive}, ${snapshot.negative},
+          ${snapshot.breakdownContent}, ${snapshot.breakdownSocial}, ${snapshot.breakdownTrust},
+          ${snapshot.breakdownModeration}, ${snapshot.breakdownPhysical},
+          ${snapshot.breakdownPenalties}, ${snapshot.trustTier}, ${snapshot.influenceDefaultWeight},
+          ${snapshot.influenceReportWeight}, ${snapshot.influenceModerationWeight},
+          ${snapshot.influenceRankingFeedbackWeight}, ${snapshot.reliabilityAccurateReports},
+          ${snapshot.reliabilityRejectedReports}, ${snapshot.reliabilityReportAccuracyScore},
+          ${snapshot.reliabilityAbuseScore}, ${snapshot.lastTransactionId}, ${snapshot.recalculatedAt}
+        )
+        on conflict (user_id) do update set
+          total = excluded.total, positive = excluded.positive, negative = excluded.negative,
+          breakdown_content = excluded.breakdown_content, breakdown_social = excluded.breakdown_social,
+          breakdown_trust = excluded.breakdown_trust, breakdown_moderation = excluded.breakdown_moderation,
+          breakdown_physical = excluded.breakdown_physical, breakdown_penalties = excluded.breakdown_penalties,
+          trust_tier = excluded.trust_tier,
+          influence_default_weight = excluded.influence_default_weight,
+          influence_report_weight = excluded.influence_report_weight,
+          influence_moderation_weight = excluded.influence_moderation_weight,
+          influence_ranking_feedback_weight = excluded.influence_ranking_feedback_weight,
+          reliability_accurate_reports = excluded.reliability_accurate_reports,
+          reliability_rejected_reports = excluded.reliability_rejected_reports,
+          reliability_report_accuracy_score = excluded.reliability_report_accuracy_score,
+          reliability_abuse_score = excluded.reliability_abuse_score,
+          last_transaction_id = excluded.last_transaction_id,
+          recalculated_at = excluded.recalculated_at, updated_at = now()`;
+      written += 1;
+    }
+  }
+  return written;
+}
+
+/**
+ * Move an export into the target. With `dryRun` it reads and reports and writes
+ * nothing. Otherwise everything happens in ONE transaction that verifies itself
+ * before it commits.
+ */
+export async function importExport(
+  target: Sql,
+  exported: Export,
+  options: ImportOptions,
+): Promise<ImportReport> {
+  const applications = await applicationMap(target);
+  const findings = inspectExport(exported, applications);
+  const now = options.now ?? new Date();
+  const ids = exported.rows.map((row) => row.id);
+
+  const refuse = (reason: string): never => {
+    throw new Error(`The import was refused: ${reason}`);
+  };
+  if (findings.blocking.length > 0) {
+    refuse(
+      `${findings.blocking.length} rows cannot be moved as they are (${findings.blocking.slice(0, REPORT_LIMIT).join('; ')}).`,
+    );
+  }
+  const unmappedCount = Object.keys(findings.unmappedApplications).length;
+  if (unmappedCount > 0 && !options.allowUnmappedApplications && !options.dryRun) {
+    refuse(
+      `${unmappedCount} Oxy applications have no application bound here. Bind them first, or pass --allow-unmapped-applications to keep Oxy's id in legacy_application_id with no application.`,
+    );
+  }
+
+  // What is already there, compared rather than trusted.
+  const existing = new Map((await targetRows(target, ids)).map((row) => [row.id, row]));
+  const divergent = exported.rows
+    .filter((row) => {
+      const present = existing.get(row.id);
+      return present !== undefined && canonicalLine(present) !== canonicalLine(row);
+    })
+    .map((row) => row.id);
+  if (divergent.length > 0) {
+    refuse(
+      `${divergent.length} rows already in the target differ from the export (${divergent.slice(0, REPORT_LIMIT).join(', ')}). Nothing was written.`,
+    );
+  }
+  const fresh = exported.rows.filter((row) => !existing.has(row.id));
+
+  if (options.dryRun) {
+    return {
+      dryRun: true,
+      batch: options.batch,
+      total: exported.rows.length,
+      inserted: 0,
+      alreadyPresent: existing.size,
+      divergent,
+      verifiedSubjects: 0,
+      balancesRecomputed: 0,
+      findings,
+      verification: { digestMatches: true, countMatches: true },
+    };
+  }
+
+  return target.begin(async (tx) => {
+    // Originals first: a reversal's foreign key names a row that must already exist.
+    const ordered = [
+      ...fresh.filter((row) => row.reversed_transaction_id === null),
+      ...fresh.filter((row) => row.reversed_transaction_id !== null),
+    ];
+    let inserted = 0;
+    for (let from = 0; from < ordered.length; from += CHUNK) {
+      const slice = ordered
+        .slice(from, from + CHUNK)
+        .map((row) => insertable(row, options.batch, applications));
+      // As ONE JSON document, populated by the server. A timestamp passed as a
+      // driver parameter becomes a JavaScript Date on the way and loses its last
+      // three digits; read out of JSON text by PostgreSQL itself, it keeps them.
+      // The verification below is what proved this and would catch its return.
+      const columns = INSERT_COLUMNS.join(', ');
+      const written = await tx`
+        insert into reputation_transactions (${tx.unsafe(columns)})
+        select ${tx.unsafe(columns)}
+        from jsonb_populate_recordset(null::reputation_transactions, ${tx.json(slice as never)})
+        on conflict (id) do nothing returning id`;
+      inserted += written.length;
+    }
+
+    let verifiedSubjects = 0;
+    for (let from = 0; from < exported.verified.length; from += CHUNK) {
+      const slice = exported.verified.slice(from, from + CHUNK).map((user_id) => ({
+        user_id,
+        verified: true,
+        verified_source: 'oxy_import',
+        import_batch: options.batch,
+      }));
+      const written = await tx`
+        insert into reputation_subjects ${tx(slice, 'user_id', 'verified', 'verified_source', 'import_batch')}
+        on conflict (user_id) do nothing returning user_id`;
+      verifiedSubjects += written.length;
+    }
+
+    const people = [...new Set(exported.rows.map((row) => row.user_id))];
+    const balancesRecomputed = await recomputeBalances(tx, people, now);
+
+    // Verify BEFORE committing: what is in the target now, for every id the
+    // export names, must be exactly the export. A mismatch throws and the whole
+    // import rolls back, so a bad import never becomes a committed one.
+    const after = await targetRows(tx, ids);
+    const countMatches = after.length === exported.rows.length;
+    const digestMatches = digestOfRows(after) === exported.manifest.canonicalDigest;
+    if (!countMatches || !digestMatches) {
+      const written = new Map(after.map((row) => [row.id, row]));
+      const differing = exported.rows
+        .filter((row) => {
+          const found = written.get(row.id);
+          return found === undefined || canonicalLine(found) !== canonicalLine(row);
+        })
+        .map((row) => row.id)
+        .slice(0, REPORT_LIMIT);
+      throw new Error(
+        `The import did not reproduce the export (counts ${countMatches ? 'match' : 'differ'}, digest ${digestMatches ? 'matches' : 'differs'}; rows: ${differing.join(', ') || 'none'}); rolled back.`,
+      );
+    }
+
+    return {
+      dryRun: false,
+      batch: options.batch,
+      total: exported.rows.length,
+      inserted,
+      alreadyPresent: existing.size,
+      divergent,
+      verifiedSubjects,
+      balancesRecomputed,
+      findings,
+      verification: { digestMatches, countMatches },
+    };
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/*  reconcile                                                                 */
+/* -------------------------------------------------------------------------- */
+
+export interface ReconcileReport {
+  readonly ok: boolean;
+  readonly ledger: {
+    readonly expected: number;
+    readonly found: number;
+    readonly digestMatches: boolean;
+    readonly mismatchedRowIds: readonly string[];
+  };
+  /** The service's derivation, applied to Oxy's rows, against the balances Oxy itself stored. */
+  readonly derivation: {
+    readonly people: number;
+    readonly hardMismatches: readonly string[];
+    readonly tierDifferences: number;
+  };
+  /** The target's committed balances, for people with no row this service wrote since. */
+  readonly target: { readonly compared: number; readonly mismatches: readonly string[] };
+  readonly verifiedSubjects: { readonly expected: number; readonly found: number };
+}
+
+function money(value: string): number {
+  return toCenti(Number(value));
+}
+
+/**
+ * Compare a committed target to an export. The ledger comparison is a hard
+ * requirement and so is the derivation check (it is what proves the balance a
+ * person will see is the balance Oxy had); a tier that differs is REPORTED rather
+ * than failed, because Oxy's tier can reflect conduct strikes that live outside
+ * the ledger and are not part of this move.
+ */
+export async function reconcile(target: Sql, exported: Export): Promise<ReconcileReport> {
+  const ids = exported.rows.map((row) => row.id);
+  const found = await targetRows(target, ids);
+  const foundById = new Map(found.map((row) => [row.id, row]));
+  const mismatchedRowIds = exported.rows
+    .filter((row) => {
+      const present = foundById.get(row.id);
+      return present === undefined || canonicalLine(present) !== canonicalLine(row);
+    })
+    .map((row) => row.id);
+  const digestMatches = digestOfRows(found) === exported.manifest.canonicalDigest;
+
+  // Derivation: Oxy's rows through this service's function against Oxy's own balances.
+  const verified = new Set(exported.verified);
+  const rowsByUser = new Map<string, LedgerLine[]>();
+  for (const row of exported.rows) {
+    const list = rowsByUser.get(row.user_id) ?? [];
+    list.push({
+      id: row.id,
+      points: Number(row.points),
+      ruleId: row.rule_id,
+      category: row.category,
+      status: row.status,
+      sourceActionType: row.source_action_type,
+      reversedTransactionId: row.reversed_transaction_id,
+      createdAt: new Date(row.created_at),
+    });
+    rowsByUser.set(row.user_id, list);
+  }
+  const hardMismatches: string[] = [];
+  let tierDifferences = 0;
+  for (const stored of exported.balances) {
+    const mine = deriveBalance(
+      rowsByUser.get(stored.user_id) ?? [],
+      verified.has(stored.user_id),
+      new Date(0),
+    );
+    const same =
+      money(stored.total) === toCenti(mine.total) &&
+      money(stored.positive) === toCenti(mine.positive) &&
+      money(stored.negative) === toCenti(mine.negative) &&
+      money(stored.breakdown_content) === toCenti(mine.breakdownContent) &&
+      money(stored.breakdown_social) === toCenti(mine.breakdownSocial) &&
+      money(stored.breakdown_trust) === toCenti(mine.breakdownTrust) &&
+      money(stored.breakdown_moderation) === toCenti(mine.breakdownModeration) &&
+      money(stored.breakdown_physical) === toCenti(mine.breakdownPhysical) &&
+      money(stored.breakdown_penalties) === toCenti(mine.breakdownPenalties);
+    if (!same) hardMismatches.push(opaque(stored.user_id));
+    if (stored.trust_tier !== mine.trustTier) tierDifferences += 1;
+  }
+
+  // The target's own balances, for people this service has not written to since.
+  const people = [...new Set(exported.rows.map((row) => row.user_id))];
+  const nativeSince = new Set<string>();
+  for (let from = 0; from < people.length; from += 5_000) {
+    const slice = people.slice(from, from + 5_000);
+    for (const row of await target<{ user_id: string }[]>`
+      select distinct user_id from reputation_transactions where origin = 'crowdsource' and user_id = any(${slice})`) {
+      nativeSince.add(row.user_id);
+    }
+  }
+  const targetMismatches: string[] = [];
+  let compared = 0;
+  for (const stored of exported.balances) {
+    if (nativeSince.has(stored.user_id)) continue;
+    const [mine] = await target<{ total: string; positive: string; negative: string }[]>`
+      select total::text, positive::text, negative::text from reputation_balances where user_id = ${stored.user_id}`;
+    compared += 1;
+    if (
+      !mine ||
+      money(mine.total) !== money(stored.total) ||
+      money(mine.positive) !== money(stored.positive) ||
+      money(mine.negative) !== money(stored.negative)
+    ) {
+      targetMismatches.push(opaque(stored.user_id));
+    }
+  }
+
+  const [verifiedFound] = await target<{ total: number }[]>`
+    select count(*)::int as total from reputation_subjects
+    where verified_source = 'oxy_import' and user_id = any(${exported.verified as string[]})`;
+
+  const ok =
+    found.length === exported.rows.length &&
+    digestMatches &&
+    mismatchedRowIds.length === 0 &&
+    hardMismatches.length === 0 &&
+    targetMismatches.length === 0 &&
+    (verifiedFound?.total ?? 0) === exported.verified.length;
+  return {
+    ok,
+    ledger: {
+      expected: exported.rows.length,
+      found: found.length,
+      digestMatches,
+      mismatchedRowIds: mismatchedRowIds.slice(0, REPORT_LIMIT),
+    },
+    derivation: {
+      people: exported.balances.length,
+      hardMismatches: hardMismatches.slice(0, REPORT_LIMIT),
+      tierDifferences,
+    },
+    target: { compared, mismatches: targetMismatches.slice(0, REPORT_LIMIT) },
+    verifiedSubjects: { expected: exported.verified.length, found: verifiedFound?.total ?? 0 },
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  rollback                                                                  */
+/* -------------------------------------------------------------------------- */
+
+export interface RollbackReport {
+  readonly confirmed: boolean;
+  readonly batch: string;
+  readonly transactions: number;
+  readonly subjects: number;
+  readonly balancesRecomputed: number;
+  readonly balancesDeleted: number;
+}
+
+/**
+ * Remove exactly what the batch added. A DRY RUN unless `confirm` is set.
+ *
+ * Refuses when a row this service wrote itself points into the batch (a native
+ * reversal of a moved row): removing the original would orphan or delete a row
+ * the cutover did not make. Once the ledger has live writes the way back is not a
+ * rollback but a delta export in the other direction (the runbook says so), and
+ * this refusal is what keeps that from being forgotten.
+ */
+export async function rollbackBatch(
+  target: Sql,
+  batch: string,
+  confirm: boolean,
+  now: Date = new Date(),
+): Promise<RollbackReport> {
+  return target.begin(async (tx) => {
+    const [counts] = await tx<{ transactions: number; subjects: number }[]>`
+      select
+        (select count(*)::int from reputation_transactions where import_batch = ${batch}) as transactions,
+        (select count(*)::int from reputation_subjects where import_batch = ${batch}) as subjects`;
+    const [dependants] = await tx<{ total: number }[]>`
+      select count(*)::int as total from reputation_transactions child
+      join reputation_transactions parent on parent.id = child.reversed_transaction_id
+      where parent.import_batch = ${batch} and child.origin = 'crowdsource'`;
+    if ((dependants?.total ?? 0) > 0) {
+      throw new Error(
+        `${dependants?.total} rows written by this service reverse rows of batch ${batch}; removing the batch would destroy them. Nothing was changed.`,
+      );
+    }
+    const people = (
+      await tx<{ user_id: string }[]>`
+        select distinct user_id from reputation_transactions where import_batch = ${batch}`
+    ).map((row) => row.user_id);
+
+    if (!confirm) {
+      return {
+        confirmed: false,
+        batch,
+        transactions: counts?.transactions ?? 0,
+        subjects: counts?.subjects ?? 0,
+        balancesRecomputed: 0,
+        balancesDeleted: 0,
+      };
+    }
+
+    // Reversals reference originals, and the foreign key cascades, so deleting the
+    // batch in one statement removes both halves of a pair.
+    await tx`delete from reputation_transactions where import_batch = ${batch}`;
+    await tx`delete from reputation_subjects where import_batch = ${batch}`;
+
+    // A person with rows left keeps a balance recomputed from them; a person with
+    // none loses theirs, so no balance outlives the ledger it was derived from.
+    const remaining = new Set(
+      (
+        await tx<{ user_id: string }[]>`
+          select distinct user_id from reputation_transactions where user_id = any(${people})`
+      ).map((row) => row.user_id),
+    );
+    const keep = people.filter((id) => remaining.has(id));
+    const drop = people.filter((id) => !remaining.has(id));
+    const balancesRecomputed = await recomputeBalances(tx, keep, now);
+    const deleted =
+      drop.length === 0
+        ? []
+        : await tx`delete from reputation_balances where user_id = any(${drop}) returning user_id`;
+    return {
+      confirmed: true,
+      batch,
+      transactions: counts?.transactions ?? 0,
+      subjects: counts?.subjects ?? 0,
+      balancesRecomputed,
+      balancesDeleted: deleted.length,
+    };
+  });
+}

@@ -188,6 +188,7 @@ const CALLER_CLASSES = [
   'reviewer-session',
   'console-session',
   'staff-session',
+  'person-session',
 ] as const;
 type CallerClass = (typeof CALLER_CLASSES)[number];
 
@@ -239,6 +240,8 @@ const GUARD_CLASSES: ReadonlyMap<string, CallerClass> = new Map([
   ['requireReviewerSession', 'reviewer-session'],
   ['requireConsoleSession', 'console-session'],
   ['requireStaffRole', 'staff-session'],
+  // An Oxy session and nothing more: a person reading their own standing.
+  ['requirePersonSession', 'person-session'],
 ]);
 
 /**
@@ -321,6 +324,7 @@ const integration = doc('integration.md');
 const applicationApi = doc('api/application.md');
 const reviewerApi = doc('api/reviewer.md');
 const consoleApi = doc('api/console.md');
+const personApi = doc('api/person.md');
 const webhooksApi = doc('api/webhooks.md');
 const policies = doc('policies/README.md');
 const deadLetters = doc('runbooks/webhook-dead-letters.md');
@@ -350,6 +354,7 @@ describe('the route tables describe the routes that are served', () => {
       ...documentedRoutes(applicationApi),
       ...documentedRoutes(reviewerApi),
       ...documentedRoutes(consoleApi),
+      ...documentedRoutes(personApi),
     ];
 
     expect(sorted(documented.map((route) => route.signature))).toEqual(
@@ -359,7 +364,7 @@ describe('the route tables describe the routes that are served', () => {
 
   /**
    * The property the API documentation is organised around, and the one a new
-   * route is most likely to break: four caller classes that never substitute for
+   * route is most likely to break: five caller classes that never substitute for
    * one another. A route added to the wrong router, or documented on the wrong
    * page, fails here by name.
    */
@@ -367,6 +372,7 @@ describe('the route tables describe the routes that are served', () => {
     ['api/application.md', applicationApi, ['service-credential']],
     ['api/reviewer.md', reviewerApi, ['reviewer-session']],
     ['api/console.md', consoleApi, ['console-session', 'staff-session']],
+    ['api/person.md', personApi, ['person-session']],
   ] as const)('%s documents only its own caller class', (_name, document, allowed) => {
     const classOf = new Map(served.map((route) => [route.signature, route.callerClass]));
 
@@ -406,7 +412,6 @@ describe('the route tables describe the routes that are served', () => {
     ['upload route', /\/uploads?(\/|$)/],
     ['enforcement route', /\/enforcement(\/|$)/],
     ['policy or schema registry route', /\/(policy-sets|policies|resource-schemas|schemas)(\/|$)/],
-    ['reputation route', /\/reputation(\/|$)/],
     ['reviewer route addressed by a case id', /^\w+ \/reviewer\/.*cases?\//],
     ['case-search route', /^GET \/cases$/],
     ['staff-role grant', /\/trust-safety\/staff/],
@@ -427,7 +432,6 @@ describe('the route tables describe the routes that are served', () => {
       [/\/uploads?(\/|$)/, 'POST /uploads'],
       [/\/enforcement(\/|$)/, 'POST /cases/*/enforcement'],
       [/\/(policy-sets|policies|resource-schemas|schemas)(\/|$)/, 'POST /policy-sets'],
-      [/\/reputation(\/|$)/, 'POST /reputation/effects'],
       [/^\w+ \/reviewer\/.*cases?\//, 'GET /reviewer/cases/*'],
       [/^GET \/cases$/, 'GET /cases'],
       [/\/trust-safety\/staff/, 'POST /trust-safety/staff'],

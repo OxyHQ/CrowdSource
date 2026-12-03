@@ -46,4 +46,5 @@ export * from './appeals.js';
 export * from './community-notes.js';
 export * from './webhooks.js';
 export * from './reputation-events.js';
+export * from './reputation.js';
 export * from './json-schema.js';

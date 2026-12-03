@@ -90,6 +90,8 @@ export const ID_PREFIX = {
   communityNoteRating: 'cnr',
   communityNoteAssignment: 'cna',
   communityNoteRevision: 'cnv',
+  /** One row of the reputation ledger. Moved rows keep the id Oxy gave them. */
+  reputationTransaction: 'rpx',
 } as const;
 
 export type PublicIdKind = keyof typeof ID_PREFIX;

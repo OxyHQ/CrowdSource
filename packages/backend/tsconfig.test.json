@@ -46,6 +46,12 @@
     "lib": ["ES2022"],
     "verbatimModuleSyntax": false
   },
-  "include": ["server.ts", "src/**/*.ts", "test.setup.ts", "run-tests.ts"],
+  "include": [
+    "server.ts",
+    "src/**/*.ts",
+    "src/modules/reputation/catalog/*.json",
+    "test.setup.ts",
+    "run-tests.ts"
+  ],
   "exclude": ["node_modules", "dist"]
 }

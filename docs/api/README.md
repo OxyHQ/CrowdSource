@@ -10,6 +10,7 @@ staging host. An application's own pre-production is a property of the *report*
 | [`application.md`](./application.md) | An application, with **verified workload identity or an external service credential**. |
 | [`reviewer.md`](./reviewer.md) | A reviewer, holding an **Oxy session**. |
 | [`console.md`](./console.md) | A developer with an **organization membership**, and Trust & Safety with a **staff role**. |
+| [`person.md`](./person.md) | A person reading their own reputation, holding an **Oxy session** and nothing more. |
 | [`webhooks.md`](./webhooks.md) | Not a caller — what CrowdSource sends *you*. |
 
 The request and response *documents* are published as Zod schemas and generated
@@ -18,18 +19,19 @@ server validates with. Where a shape below is not in that package — the HTTP
 error body, the report receipt, the case view — it is a shape the backend
 composes in the route file, and each section names the file.
 
-## Four caller classes, and none of them substitutes for another
+## Five caller classes, and none of them substitutes for another
 
 This is the part of the API easiest to get wrong when reading it quickly, so it
 is stated first. Application service identities and user sessions are separate
-lanes; user sessions have three distinct product authorizations.
+lanes; user sessions have four distinct product authorizations.
 
 | Class | Presents | Established by | Reaches |
 | --- | --- | --- | --- |
-| Application | Own Oxy workload bearer or bounded external service credential | `modules/tenancy/oxyApplicationAuth.ts` / `credential.service.ts` | `/v1/reports`, `/v1/cases`, `/v1/decisions`, `/v1/cases/{id}/appeals`, `/v1/webhook-endpoints` |
+| Application | Own Oxy workload bearer or bounded external service credential | `modules/tenancy/oxyApplicationAuth.ts` / `credential.service.ts` | `/v1/reports`, `/v1/cases`, `/v1/decisions`, `/v1/cases/{id}/appeals`, `/v1/webhook-endpoints`, `/v1/reputation/*` |
 | Reviewer | An Oxy session | `modules/identity/oxySession.ts` + `modules/reviewer/reviewerAuth.ts` | `/v1/reviewer/*` |
 | Developer | An Oxy session **and** an active organization membership | `modules/console/membership.service.ts` | `/v1/console/*` |
 | Trust & Safety | An Oxy session **and** a staff role | `modules/console/consoleAuth.ts` | `/v1/trust-safety/*` |
+| Person | An Oxy session, nothing else | `modules/identity/personSession.ts` | `/v1/me/*` |
 
 Three properties hold these apart, and each is structural rather than a rule
 somebody remembers at each route:
@@ -128,8 +130,18 @@ off to build it**, so each says which it is.
   `crowdsource:enforcement:write`, `crowdsource:policies:manage` and
   `crowdsource:schemas:manage` are grantable scopes
   (`modules/tenancy/scopes.ts`) with no route behind them.
-- **The reputation bridge**, which belongs in Oxy Trust rather than here.
-  CrowdSource emits a decision; it never writes a reputation figure.
+- **The reputation consequence engine** (conduct strikes, standing, identity
+  bindings and the decision-to-effect bridge). The ledger, the catalog and the
+  jury-gated deduction path are served (`modules/reputation/`); the engine that
+  turns a final decision into effects on its own is not built, and until it is,
+  a deduction reaches the ledger only when the reporting application names the
+  jury decision behind it.
+- **Any anonymous read of anyone's reputation, and any third-party read without
+  the person's consent.** Oxy served a balance to anyone without a token; that is
+  the behaviour this replaces. A third party is refused until the consent grant
+  exists (`modules/reputation/access.ts`).
+- **A leaderboard.** Oxy served a public ranking of people; ranking people
+  against each other publicly is not something the ledger offers.
 
 **Elsewhere, not missing:**
 

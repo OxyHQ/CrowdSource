@@ -77,6 +77,8 @@ export const APPLICATION_SCOPES = [
   'crowdsource:schemas:manage',
   'crowdsource:community-notes:write',
   'crowdsource:community-notes:read',
+  'crowdsource:reputation:write',
+  'crowdsource:reputation:read',
 ] as const;
 export type ApplicationScope = (typeof APPLICATION_SCOPES)[number];
 

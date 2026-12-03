@@ -247,6 +247,35 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
       'src/modules/sortition/sortition.service.ts#seatedIncumbents',
     ],
   },
+  reputation_balances: {
+    kind: 'no_tenant_dimension',
+    shape: 'neither',
+    why: 'The derived standing of a PERSON, recomputable from the ledger; a person belongs to no application, and the row carries no tenant keys.',
+    readers: [
+      'src/db/postgres/repositories/reputation.ts#eraseReputationSubject',
+      'src/db/postgres/repositories/reputation.ts#findBalance',
+      'src/db/postgres/repositories/reputation.ts#upsertBalance',
+    ],
+  },
+  reputation_settings: {
+    kind: 'no_tenant_dimension',
+    shape: 'neither',
+    why: 'The service’s own reputation switches, one row for the whole deployment; no tenant owns them and no tenant reads them.',
+    readers: [
+      'src/db/postgres/repositories/reputationSettings.ts#readReputationSettings',
+      'src/db/postgres/repositories/reputationSettings.ts#writeReputationSettings',
+    ],
+  },
+  reputation_subjects: {
+    kind: 'no_tenant_dimension',
+    shape: 'neither',
+    why: 'Facts about a PERSON the ledger cannot express (whether Oxy verified them); a person belongs to no application, and the row carries no tenant keys.',
+    readers: [
+      'src/db/postgres/repositories/reputation.ts#eraseReputationSubject',
+      'src/db/postgres/repositories/reputation.ts#findSubject',
+      'src/db/postgres/repositories/reputation.ts#setVerifiedFromLedger',
+    ],
+  },
   account_erasures: {
     kind: 'no_tenant_dimension',
     shape: 'neither',
@@ -394,6 +423,26 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
     readers: [
       'src/db/postgres/repositories/accountErasure.ts#eraseConsoleIdentity',
       'src/modules/console/staffAudit.collection.ts#appendStaffAuditEvent',
+    ],
+  },
+  reputation_transactions: {
+    kind: 'tenant_attributed_not_tenant_owned',
+    shape: 'application_nullable',
+    why: 'One ledger for every person across every application: a row is about a PERSON, and application_id names who reported it (NULL on a row moved from Oxy that no CrowdSource application is bound to), not an owner. What an application may read of it is decided by modules/reputation/access.ts, and there is no repository that takes an application’s own handle.',
+    readers: [
+      'src/db/postgres/repositories/reputation.ts#countByApplicationSince',
+      'src/db/postgres/repositories/reputation.ts#countByUserAndSourceSince',
+      'src/db/postgres/repositories/reputation.ts#countPaying',
+      'src/db/postgres/repositories/reputation.ts#eraseReputationSubject',
+      'src/db/postgres/repositories/reputation.ts#findBySourceEvent',
+      'src/db/postgres/repositories/reputation.ts#findEarned',
+      'src/db/postgres/repositories/reputation.ts#findReversalOf',
+      'src/db/postgres/repositories/reputation.ts#findTransactionById',
+      'src/db/postgres/repositories/reputation.ts#hasActiveSince',
+      'src/db/postgres/repositories/reputation.ts#insertTransaction',
+      'src/db/postgres/repositories/reputation.ts#ledgerLinesOf',
+      'src/db/postgres/repositories/reputation.ts#markReversed',
+      'src/db/postgres/repositories/reputation.ts#pageTransactions',
     ],
   },
   reviewer_relations: {
