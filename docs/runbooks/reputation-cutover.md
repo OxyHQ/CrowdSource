@@ -76,7 +76,9 @@ actually on that database.
    - this service's balance derivation, applied to Oxy's rows, reproduces **Oxy's own stored
      balances** (total, positive, negative, per category). That is the proof that the number a
      person will see is the number they had;
-   - the target's committed balances match, for everyone this service has not written to since;
+   - the target's committed balances match, for everyone this service has not written to since.
+     Oxy also stores balances for accounts with no ledger row; no balance is written for
+     those, so a zero there is a match and any other figure is a mismatch;
    - the verified count matches.
 
    A **tier** that differs is reported (`tierDifferences`), not failed: Oxy's tier can include
