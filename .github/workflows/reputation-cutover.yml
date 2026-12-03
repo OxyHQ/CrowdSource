@@ -1,0 +1,97 @@
+name: Reputation cutover (production)
+
+# The ONLY sanctioned way to move Oxy Trust's ledger in production
+# (docs/runbooks/reputation-cutover-production.md). Dispatched by a person, from
+# main, and it turns nothing on: the ledger is enabled separately.
+#
+# This repository is public, so the job log and summary carry counts, digests and
+# outcomes only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'rehearse and the previews write nothing'
+        type: choice
+        required: true
+        default: rehearse
+        options:
+          - rehearse
+          - import
+          - reconcile
+          - rollback-preview
+          - rollback
+      batch:
+        description: 'Batch to name this run (required for the rollbacks: the import to undo)'
+        type: string
+        required: false
+      confirm:
+        description: 'For import and rollback: the target database name'
+        type: string
+        required: false
+      allow_unmapped_applications:
+        description: 'Move rows of applications not bound here, with no application'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reputation-cutover
+  # Never cancel: a cancelled job would leave its task running unwatched.
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-west-2
+  AWS_ACCOUNT_ID: '237343248947'
+  APP: crowdsource
+  CONTAINER_NAME: crowdsource
+  CLUSTER: oxy-cluster
+  DEPLOY_SHA: ${{ github.sha }}
+
+# No GitHub environment: it would change the OIDC subject the deploy role trusts
+# from the main ref, and `validate:workflows` refuses it. What stands in front of
+# production here is write access to dispatch, main only, and `confirm` for a
+# mode that writes.
+jobs:
+  cutover:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      id-token: write
+      contents: read
+      # require-current-main.sh reads CI's runs for the commits after this one.
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+
+      - name: Verify current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/require-current-main.sh
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Inputs reach the script through the environment, never through the shell text.
+      - name: Run the cutover task
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+          BATCH: ${{ inputs.batch || format('gh-{0}-{1}', github.run_id, github.run_attempt) }}
+          CONFIRM: ${{ inputs.confirm }}
+          ALLOW_UNMAPPED: ${{ inputs.allow_unmapped_applications }}
+        run: |
+          if [[ "$MODE" == rollback* && "$BATCH" == gh-"$GITHUB_RUN_ID"-* ]]; then
+            echo "::error::A rollback needs the batch of the import it undoes."
+            exit 1
+          fi
+          bash .github/scripts/require-current-main.sh
+          bash .github/scripts/reputation-cutover-task.sh

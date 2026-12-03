@@ -8,6 +8,12 @@ import {
   reconcile,
   rollbackBatch,
 } from '../src/modules/reputation/cutover/cutover';
+import {
+  readsSource,
+  RUN_MODES,
+  runCutover,
+  type RunMode,
+} from '../src/modules/reputation/cutover/run';
 
 /**
  * The reputation cutover entrypoint: a process around
@@ -19,6 +25,12 @@ import {
  *                         [--allow-unmapped-applications]
  *   reconcile  --in=<dir> --target-database=<name>
  *   rollback   --batch=<id> --target-database=<name> [--confirm]
+ *   run        --mode=<rehearse|import|reconcile|rollback-preview|rollback>
+ *                         --batch=<id> --target-database=<name> [--source-database=<name>]
+ *                         [--allow-unmapped-applications]
+ *
+ * `run` is the one the `Reputation cutover` workflow uses: the steps of one mode
+ * in one process (`src/modules/reputation/cutover/run.ts`).
  *
  * Two connections, each from its own variable and neither ever printed:
  *
@@ -38,7 +50,7 @@ import {
  * content or a URL.
  */
 
-const COMMANDS = ['export', 'import', 'reconcile', 'rollback'] as const;
+const COMMANDS = ['export', 'import', 'reconcile', 'rollback', 'run'] as const;
 type Command = (typeof COMMANDS)[number];
 
 function flags(argv: readonly string[]): Map<string, string | true> {
@@ -72,12 +84,54 @@ function batchOf(parsed: Map<string, string | true>): string {
   return batch;
 }
 
+/** What the workflow copies into its public summary; every other line stays in the task log. */
+const REPORT_MARKER = 'CUTOVER-REPORT ';
+
+async function run(parsed: Map<string, string | true>): Promise<void> {
+  const mode = required(parsed, 'mode') as RunMode;
+  if (!RUN_MODES.includes(mode)) throw new Error(`--mode must be one of ${RUN_MODES.join(', ')}.`);
+  const batch = batchOf(parsed);
+  const targetDatabase = required(parsed, 'target-database');
+  const sourceDatabase = parsed.has('source-database')
+    ? required(parsed, 'source-database')
+    : undefined;
+
+  const options = { max: 1, onnotice: () => {} };
+  const source = readsSource(mode) ? postgres(url('OXY_SOURCE_DATABASE_URL'), options) : undefined;
+  const target = postgres(url('DATABASE_URL'), options);
+  try {
+    await assertTargetDatabase(target, targetDatabase);
+    process.exitCode = await runCutover(
+      {
+        source,
+        target,
+        publish: (entry) => console.log(`${REPORT_MARKER}${JSON.stringify(entry)}`),
+        detail: (message) => console.error(message),
+      },
+      {
+        mode,
+        batch,
+        sourceDatabase,
+        allowUnmappedApplications: parsed.has('allow-unmapped-applications'),
+      },
+    );
+  } finally {
+    await source?.end();
+    await target.end();
+  }
+}
+
 async function main(): Promise<void> {
   const [command, ...rest] = process.argv.slice(2);
   if (!COMMANDS.includes(command as Command)) {
     throw new Error(`Usage: reputation-cutover <${COMMANDS.join('|')}> [flags]`);
   }
   const parsed = flags(rest);
+
+  if (command === 'run') {
+    await run(parsed);
+    return;
+  }
 
   if (command === 'export') {
     const source = postgres(url('OXY_SOURCE_DATABASE_URL'), { max: 1, onnotice: () => {} });
