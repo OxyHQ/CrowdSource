@@ -73,14 +73,29 @@ the ledger what only it knows:
   Anyone else gets `403`. With none named, nobody's signals are accepted.
 - An omitted field is left as it is; `linkedUserIds` replaces the whole set.
 - Accepted whether or not the ledger is on: these facts only protect.
-- Effects: under 14, no deduction applies; outside the EEA, the activation guard does not
-  hold the person; a linked account is the same person (an award between them is a
+- Effects: under 14, no deduction applies; outside the EEA, the region gate admits the
+  person; a linked account is the same person (an award between them is a
   self-claim, and they are not independent event attendees).
 
-No date of birth and no country is ever sent.
+No date of birth and no country is ever sent. `outsideEea` is `true` only for a person
+resident outside the EU 27, Iceland, Liechtenstein and Norway; the United Kingdom and
+Switzerland are outside.
+
+While the EU/EEA is closed ([region gate](activation.md#the-region-gate)), this route is
+gated too: `outsideEea: false` stores nothing (it switches an existing record off), a
+signal that leaves residency unresolved answers `403` `region_not_eligible`, and a link to
+a person who may not be processed is not kept. Send every field in one signal.
 
 ## Errors
 
 `403` with `details.reason`: `terms_required`, `purpose_required`, `purpose_not_declared`,
-`purpose_prohibited`, `consent_required`. `503` while the ledger is off or scoring is not
+`purpose_prohibited`, `consent_required`, `region_not_eligible`. `503` while the ledger is off or scoring is not
 active.
+
+| Answer | Meaning | Your outbox |
+| --- | --- | --- |
+| `503` | Reputation is switched off. | Keep the event and retry. |
+| `403` `region_not_eligible` | The person (or the actor) is in the EU/EEA, or not yet resolved, while Oxy has it off. Nothing was recorded. | **Drop** the event. |
+
+In `@crowdsource.you/core` (5.3 and later) the second is `error.isRegionNotEligible`.
+`client.reputation.bindIdentity` gets it too: ignore it at sign-in.

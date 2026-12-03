@@ -299,6 +299,8 @@ describe('a personhood audit', () => {
     await applyCivicDecision(context(), decisionId);
     await clearSettings();
     await applyCivicDecision(context(), decisionId);
+    // Read with the switches back: with no row, a balance is not read at all.
+    await applySettings();
     expect(await total(voucher)).toBe(0);
   });
 

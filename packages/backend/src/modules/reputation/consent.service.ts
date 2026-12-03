@@ -7,13 +7,17 @@ import {
   revokeConsent,
   upsertConsent,
 } from '../../db/postgres/repositories/reputationTrust';
+import { withTransaction } from '../../db/transaction';
 import { ApiError } from '../../http/apiError';
 import { refuseThirdPartyPurposes } from './access';
+import { requireRegionEligible, requireRegionEligibleForWrite } from './region';
 
 /** A person's consents for third-party applications to read their summary. */
 
 export async function consentsOf(userId: string): Promise<ReputationConsent[]> {
-  return (await listConsents(getPostgresDatabase(), userId)).map((row) => ({
+  const db = getPostgresDatabase();
+  await requireRegionEligible(db, userId);
+  return (await listConsents(db, userId)).map((row) => ({
     applicationId: row.applicationId,
     purposes: row.purposes as ReputationPurpose[],
     grantedAt: row.grantedAt.toISOString(),
@@ -33,6 +37,8 @@ export async function grantConsent(
   now: Date = new Date(),
 ): Promise<void> {
   const db = getPostgresDatabase();
+  // Before the application is looked at.
+  await requireRegionEligible(db, userId);
   const terms = await findTenantTerms(db, applicationId);
   if (!terms) throw new ApiError('not_found', 'No application of this id reads reputation.');
   refuseThirdPartyPurposes(purposes, 'invalid_request');
@@ -42,9 +48,13 @@ export async function grantConsent(
       purposes: undeclared.join(', '),
     });
   }
-  await upsertConsent(db, userId, applicationId, [...new Set(purposes)].sort(), now);
+  await withTransaction(async (tx) => {
+    await requireRegionEligibleForWrite(tx, userId);
+    await upsertConsent(tx, userId, applicationId, [...new Set(purposes)].sort(), now);
+  });
 }
 
+/** Withdrawing only ever stops processing, so no gate stands in front of it. */
 export async function withdrawConsent(
   userId: string,
   applicationId: string,

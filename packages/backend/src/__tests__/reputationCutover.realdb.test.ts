@@ -16,6 +16,7 @@ import {
   rollbackBatch,
 } from '../modules/reputation/cutover/cutover';
 import { canonicalLine, digestOfRows, type MovedRow } from '../modules/reputation/cutover/rows';
+import { applySettings, clearSettings } from './support/reputation';
 
 /**
  * The reputation cutover, end to end between two REAL databases: a stand-in for
@@ -215,11 +216,14 @@ beforeAll(async () => {
   target = postgres(config.databaseUrl, { max: 2, onnotice: () => {} });
   directory = await mkdtemp(path.join(tmpdir(), 'reputation-cutover-'));
   await seedSource();
+  // The suite is about the move itself, so with the EU/EEA open; the gate has its own test.
+  await applySettings();
   boundApplicationId = (await provisionTenant()).applicationId;
   await target`update applications set oxy_application_id = ${OXY_APP} where application_id = ${boundApplicationId}`;
 }, 60_000);
 
 afterAll(async () => {
+  await clearSettings();
   await rm(directory, { recursive: true, force: true });
   for (const table of [
     'reputation_vouches',
@@ -407,6 +411,21 @@ describe('before anything is written', () => {
         new Map(),
       ).blocking,
     ).toEqual(expect.arrayContaining([expect.stringContaining('points are not whole')]));
+  });
+});
+
+describe('the region gate', () => {
+  it('refuses the whole import while the EU/EEA is closed, and a dry run says how many', async () => {
+    await clearSettings();
+    const exported = await readExport(directory);
+    const options = { batch: batch('region'), allowUnmappedApplications: true };
+    const report = await importExport(target, exported, { ...options, dryRun: true });
+    expect(report.notRegionEligible).toBeGreaterThan(0);
+    await expect(importExport(target, exported, { ...options, dryRun: false })).rejects.toThrow(
+      `${report.notRegionEligible} people in this export are not known to live outside the EEA`,
+    );
+    expect(await count('reputation_transactions')).toBe(0);
+    await applySettings();
   });
 });
 

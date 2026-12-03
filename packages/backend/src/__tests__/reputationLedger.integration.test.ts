@@ -670,12 +670,21 @@ describe('what the database refuses whatever the service does', () => {
     });
   });
 
-  it('refuses a scoring switch with a legal gate missing, whatever writes it', async () => {
+  it('refuses a switch with its legal gate missing, whatever writes it', async () => {
     expect(
       await constraintOf(
-        db().execute(sql`update reputation_settings set active = true, dpia_closed_at = null`),
+        db().execute(
+          sql`update reputation_settings set active = true, legal_docs_published_version = null`,
+        ),
       ),
     ).toBe('reputation_settings_active_gates_check');
+    expect(
+      await constraintOf(
+        db().execute(
+          sql`update reputation_settings set eu_eea_enabled = true, dpia_closed_at = null`,
+        ),
+      ),
+    ).toBe('reputation_settings_eu_eea_gates_check');
   });
 
   it('exempts only the rows moved from Oxy, which wrote deductions before the rule existed', async () => {

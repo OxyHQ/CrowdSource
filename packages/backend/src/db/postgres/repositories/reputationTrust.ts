@@ -12,6 +12,7 @@ import {
   type ReputationSourceWeightRow,
 } from '../schema/reputation';
 import { applications } from '../schema/tenancy';
+import { regionCondition } from '../../../modules/reputation/region';
 import type { PgHandle, PgTransactionHandle } from '../withTenant';
 
 /**
@@ -89,6 +90,7 @@ export async function reviewCountsBySource(db: PgHandle): Promise<
       and(
         isNull(reputationTransactions.reversedTransactionId),
         sql`${reputationTransactions.sourceGroupId} is not null and ${reputationTransactions.sourceContext} is not null`,
+        await regionCondition(db, reputationTransactions.userId),
       ),
     )
     .groupBy(reputationTransactions.sourceGroupId, reputationTransactions.sourceContext);

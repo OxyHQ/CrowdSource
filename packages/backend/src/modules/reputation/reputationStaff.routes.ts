@@ -23,6 +23,7 @@ const nullableDate = z.iso.datetime().nullable().optional();
 const SettingsChangeSchema = z.strictObject({
   ledgerEnabled: z.boolean().optional(),
   active: z.boolean().optional(),
+  euEeaEnabled: z.boolean().optional(),
   nextCatalogEffectiveFrom: nullableDate,
   catalogReviewedVersion: z.number().int().positive().nullable().optional(),
   legalDocsPublishedVersion: z.string().min(1).max(64).nullable().optional(),

@@ -88,6 +88,7 @@ describe('the settings routes', () => {
     expect((await request(app).get(SETTINGS).set(as(admin))).body).toMatchObject({
       ledgerEnabled: false,
       active: false,
+      euEeaEnabled: false,
       catalogReviewedVersion: null,
     });
     const early = await change({ ledgerEnabled: true, active: true });
@@ -101,7 +102,7 @@ describe('the settings routes', () => {
     expect(on.body.active).toBe(true);
 
     // A gate cannot be removed from under a running switch.
-    expect((await change({ dpiaClosedAt: null })).status).toBe(409);
+    expect((await change({ legalDocsPublishedVersion: null })).status).toBe(409);
     // Nor can v6 be scheduled without its notice.
     const soon = await change({ nextCatalogEffectiveFrom: '2026-12-10T00:00:00.000Z' });
     expect(soon.status).toBe(409);

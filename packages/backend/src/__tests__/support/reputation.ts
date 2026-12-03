@@ -91,11 +91,12 @@ export async function signTerms(
   );
 }
 
-/** Every gate recorded and scoring on. */
+/** Every gate recorded, scoring on and the EU/EEA open: what the ledger suites test under. */
 export const ACTIVE_SETTINGS: ReputationSettings = {
   ...SETTINGS_OFF,
   ledgerEnabled: true,
   active: true,
+  euEeaEnabled: true,
   catalogReviewedVersion: 6,
   legalDocsPublishedVersion: '1.0',
   art27RepresentativeAppointedAt: new Date('2026-12-01T00:00:00.000Z'),
