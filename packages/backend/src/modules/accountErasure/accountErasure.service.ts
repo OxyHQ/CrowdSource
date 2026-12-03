@@ -29,6 +29,7 @@ import type { AccountErasureSource } from '../../db/postgres/schema/accountErasu
 import { withTenant } from '../../db/postgres/withTenant';
 import { createTenantContext, type TenantContext } from '../../db/tenantScope';
 import { withTransaction } from '../../db/transaction';
+import { eraseReputation } from '../reputation/reputation.service';
 import { logger } from '../../utils/logger';
 import { principalReporterKey, reporterFingerprint } from '../cases/case.service';
 import { ERASED_ACCOUNT, ERASED_PREFIX, erasedRowIdentity } from './erasedIdentity';
@@ -197,6 +198,14 @@ export async function eraseAccount(
     add(counts, 'console.invitationsAnonymised', consoleCounts.invitationsAnonymised);
     add(counts, 'console.staffAuditAnonymised', consoleCounts.staffAuditAnonymised);
     add(counts, 'console.standingChangesAnonymised', consoleCounts.standingChangesAnonymised);
+  });
+
+  await withTransaction(async (tx) => {
+    const reputation = await eraseReputation(tx, oxyUserId);
+    add(counts, 'reputation.transactionsDeleted', reputation.transactionsDeleted);
+    add(counts, 'reputation.actorsDetached', reputation.actorsDetached);
+    add(counts, 'reputation.balancesDeleted', reputation.balancesDeleted);
+    add(counts, 'reputation.subjectsDeleted', reputation.subjectsDeleted);
   });
 
   const reviewerId = await findReviewerIdByOxyUserId(db, oxyUserId);

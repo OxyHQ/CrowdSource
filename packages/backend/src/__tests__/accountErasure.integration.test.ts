@@ -406,6 +406,31 @@ beforeAll(async () => {
   });
   await db.insert(schema.webhookDeliveries).values([delivery(PERSON), delivery(OTHER)]);
 
+  // The reputation ledger: the person's own rows, balance and verification, and a
+  // stranger's row that the person caused (the erasure detaches it and keeps it).
+  const ledgerRow = (id: string, userId: string, createdBy: string | null) => ({
+    id,
+    userId,
+    points: 10,
+    ruleId: 'lease_signed',
+    rulesVersion: 4,
+    category: 'trust' as const,
+    reason: 'Lease fully signed',
+    evidenceKind: 'signed_event' as const,
+    evidenceReference: 'lease_1',
+    createdByUserId: createdBy,
+  });
+  await db
+    .insert(schema.reputationTransactions)
+    .values([
+      ledgerRow(`rpx_${randomUUID().replace(/-/g, '')}`, PERSON, null),
+      ledgerRow(`rpx_${randomUUID().replace(/-/g, '')}`, OTHER, PERSON),
+    ]);
+  await db.insert(schema.reputationBalances).values({ userId: PERSON, recalculatedAt: new Date() });
+  await db
+    .insert(schema.reputationSubjects)
+    .values({ userId: PERSON, verified: true, verifiedSource: 'ledger' });
+
   await recordAccountErasure(db, {
     eventId: EVENT,
     oxyUserId: PERSON,
@@ -440,6 +465,9 @@ describe('before the erasure', () => {
         'organization_members',
         'organizations',
         'reports',
+        'reputation_balances',
+        'reputation_subjects',
+        'reputation_transactions',
         'reviewer_principal_links',
         'reviewer_profiles',
         'reviewer_relations',
@@ -511,6 +539,10 @@ describe('the erasure', () => {
       'reviewer.affinitiesDeleted': 1,
       'reviewer.reviewNotesCleared': 1,
       'reviewer.profilesAnonymised': 1,
+      'reputation.transactionsDeleted': 1,
+      'reputation.actorsDetached': 1,
+      'reputation.balancesDeleted': 1,
+      'reputation.subjectsDeleted': 1,
     });
     expect(JSON.stringify(counts)).not.toContain(PERSON);
   });
@@ -649,6 +681,15 @@ describe('the erasure', () => {
       );
     const writers = rows.map((row) => JSON.parse(row.body).data.authorPrincipalId).sort();
     expect(writers).toEqual(['erased-account', OTHER].sort());
+  });
+
+  it('deletes the person\u2019s ledger and keeps the stranger\u2019s row, detached from them', async () => {
+    const [kept] = await db
+      .select()
+      .from(schema.reputationTransactions)
+      .where(eq(schema.reputationTransactions.userId, OTHER));
+    expect(kept?.createdByUserId).toBeNull();
+    expect(kept?.points).toBe(10);
   });
 
   it('is a no-op the second time, and never claims a completed row again', async () => {

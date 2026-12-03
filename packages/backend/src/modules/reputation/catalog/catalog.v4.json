@@ -1,0 +1,144 @@
+{
+  "version": 4,
+  "status": "active",
+  "formula": "fixed",
+  "notes": [
+    "Oxy Trust's REPUTATION_RULES at version 4, moved unchanged. Every ledger row Oxy wrote under versions 1 to 4 keeps its own points; this file prices only what is awarded from here on.",
+    "Version history: 1 the initial set. 2 endorsement_received pays once per (endorser, member) pair, for at most 10 endorsers, an endorser paying at most 300 members a day. 3 adds personhood_verified (+10, once per person). 4 adds vouch_cascade_slashed (stake x 0.5^(depth - 1), never more than the stake); the listed points are the default stake at depth 1.",
+    "Every rule is reportable by a first-party Oxy service only. An application-reportable rule is a deliberate, reviewed addition, never a default.",
+    "Every deduction needs a jury decision, so none of the penalties below is automatic."
+  ],
+  "rules": [
+    {
+      "ruleId": "endorsement_received",
+      "points": 2,
+      "category": "social",
+      "description": "Endorsed by another user in a connected app (once per endorser, for up to 10 endorsers)",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": true,
+      "limits": { "perPersonLifetime": 10, "perActorPerDay": 300, "oncePerActorPerPerson": true }
+    },
+    {
+      "ruleId": "real_life_attested",
+      "points": 25,
+      "category": "physical",
+      "description": "A real-world interaction a counterparty cryptographically attested",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": true
+    },
+    {
+      "ruleId": "peer_validated",
+      "points": 8,
+      "category": "trust",
+      "description": "Validated by a randomly-selected jury of peers",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": false
+    },
+    {
+      "ruleId": "validation_correct",
+      "points": 3,
+      "category": "trust",
+      "description": "Voted with the resolving majority on a peer validation",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": true
+    },
+    {
+      "ruleId": "validation_incorrect",
+      "points": -10,
+      "category": "penalty",
+      "description": "Endorsed a verdict later reverted as fraud",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": false
+    },
+    {
+      "ruleId": "personhood_verified",
+      "points": 10,
+      "category": "trust",
+      "description": "Became a verified real person (earned once; never assigned or bought)",
+      "cooldownInMinutes": 0,
+      "oncePerUser": true,
+      "reportableBy": "first_party",
+      "automatic": true
+    },
+    {
+      "ruleId": "personhood_vouched",
+      "points": 5,
+      "category": "trust",
+      "description": "Vouched for as a real person by a staking voucher",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": true
+    },
+    {
+      "ruleId": "vouch_slashed",
+      "points": -20,
+      "category": "penalty",
+      "description": "Vouched for a person found to be fake (staking slash; superseded by vouch_cascade_slashed from rules version 4)",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": false
+    },
+    {
+      "ruleId": "vouch_cascade_slashed",
+      "points": -10,
+      "category": "penalty",
+      "description": "A person you vouched for, directly or through others, was proven fake (staked, attenuated by distance, never more than your stake)",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": false
+    },
+    {
+      "ruleId": "lease_signed",
+      "points": 10,
+      "category": "trust",
+      "description": "Lease fully signed by landlord and tenant (Homiio)",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": true
+    },
+    {
+      "ruleId": "lease_completed",
+      "points": 15,
+      "category": "trust",
+      "description": "Lease completed without early termination (Homiio)",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": true
+    },
+    {
+      "ruleId": "clean_moveout",
+      "points": 8,
+      "category": "trust",
+      "description": "Clean move-out with no damage or outstanding obligations (Homiio)",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": true
+    },
+    {
+      "ruleId": "lease_default",
+      "points": -12,
+      "category": "penalty",
+      "description": "Lease ended in default: unpaid rent, abandonment, or breach (Homiio)",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": false
+    }
+  ]
+}

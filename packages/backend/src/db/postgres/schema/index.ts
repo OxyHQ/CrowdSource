@@ -17,6 +17,7 @@ export * from './evidence';
 export * from './governance';
 export * from './infrastructure';
 export * from './reports';
+export * from './reputation';
 export * from './reviewers';
 export * from './sortition';
 export * from './tenancy';

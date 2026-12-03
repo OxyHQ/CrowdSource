@@ -162,6 +162,13 @@
       "when": 1793769040132,
       "tag": "0022_retire_trust_safety_staff",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796262468499,
+      "tag": "0023_reputation_ledger",
+      "breakpoints": true
     }
   ]
 }

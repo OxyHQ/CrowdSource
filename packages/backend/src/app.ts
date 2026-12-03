@@ -19,6 +19,7 @@ import { decisionsRouter } from './modules/decision/decisions.routes';
 import { identityRouter } from './modules/tenancy/identity.routes';
 import { reportsRouter } from './modules/ingestion/reports.routes';
 import { reviewsRouter } from './modules/review/reviews.routes';
+import { reputationRouter } from './modules/reputation/reputation.routes';
 import { reviewerRouter } from './modules/reviewer/reviewer.routes';
 import { assignmentsRouter } from './modules/sortition/assignments.routes';
 import { webhookEndpointsRouter } from './modules/webhooks/webhookEndpoints.routes';
@@ -124,7 +125,15 @@ export function createApp({ traffic }: { traffic?: EcosystemTraffic } = {}): Exp
    * not under it: its callers are tenants behind shared egress, already held to
    * their per-tenant quota (`modules/trust/quota.ts`).
    */
-  v1.use(['/reviewer', '/console', '/trust-safety'], verifyOxySession(), limitOxySessions());
+  v1.use(['/reviewer', '/console', '/trust-safety', '/me'], verifyOxySession(), limitOxySessions());
+
+  /**
+   * The reputation ledger, after the session limiter so `/me` is limited per
+   * person. Its `/reputation/*` routes are service-credential routes and are not
+   * under that limiter (an application is held to its own limit). Each `/me` route also carries `requirePersonSession()`, so a person's
+   * own standing needs a session and never a tenant.
+   */
+  v1.use(reputationRouter);
 
   /**
    * The reviewer API (§10.3). A different caller class entirely: an Oxy session,

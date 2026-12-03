@@ -444,6 +444,47 @@ do not exist. Neither does the
 penalty per incident" true at the database. And the readiness blockers in ADR 0003
 gate switching it on regardless.
 
+### 6a. An application writing the ledger directly (since ADR 0004)
+
+The ledger now lives here, so an application can reach it: by reporting an action
+the catalog prices, by inventing a figure, by reporting for a rule it must not, by
+deducting from someone without a jury, by reading a person's standing it has no
+right to, or by replaying one award until the person is rich.
+
+**What stops it** ([ADR 0004](0004-one-reputation-system.md)):
+
+1. **There is no field to name a figure.** The award body is strict and has no
+   `points`, `category`, `tier`, `weight`, `reason` or `metadata`; the figure and the
+   words the person reads are the catalog's, and the catalog is data with no endpoint
+   that edits it.
+2. **Every current rule is first-party reportable only**, so an external application
+   holding `crowdsource:reputation:write` is refused (`403`). Only an application whose
+   standing is `trusted` can move anyone's points at all.
+3. **No deduction without a jury.** A `CHECK` refuses a row that subtracts and names no
+   decision; the service checks the decision is the caller's own, final, from a panel of
+   five with three of every five agreeing, and that its outcome is `violation`. One
+   decision justifies one change to one person under one rule.
+4. **The ledger enforces its own limits** (lifetime, per day, per actor, once per pair)
+   under advisory locks, so a burst of concurrent awards cannot overshoot them, and a
+   self-claim earns nothing.
+5. **Replay is idempotent** on `(application, sourceEventId)`, and the same key reused for
+   a different award is a `409`.
+6. **One event moves at most 50 points**, by `CHECK`; an application is held to 600 awards
+   a minute and velocity anomalies are logged.
+7. **A person's standing is not public.** The summary is served to a first-party service
+   and to a third party only with consent, which does not exist yet and so refuses; the
+   fuller view is served to its subject only. There is no anonymous read.
+
+**Tested.** `reputationLedger.integration.test.ts` (each of the above against the service
+and the database, including the `CHECK`s on their own), `reputationRoutes.integration.test.ts`
+(the routing, the flag and what a third party is refused), `reputationCatalog.test.ts`.
+
+**Gap.** The jury decision proves a jury decided something of the caller's; it does not prove
+the decision is ABOUT this person, because the link from a case to an Oxy account is the
+tenant's own statement. The principal binding the envelope already carries is the stronger
+link and is a later change. Source weighting, decay, collusion detection and tenant fraud
+reversal are phase 2.
+
 ## 7. Trust & Safety staff — or a compromised staff session — reading case content across tenants
 
 **The attack.** An Oxy operator with Trust & Safety access, or an attacker holding

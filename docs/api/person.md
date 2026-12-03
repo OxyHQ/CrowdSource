@@ -1,0 +1,39 @@
+# The person API
+
+A person, holding an **Oxy session** and nothing more, reading their own
+reputation. No profile, membership or role is involved and none is created as a
+side effect: unlike `requireReviewerSession`, this guard does not make a reviewer
+profile for somebody who only asked how many points they have.
+
+The person is the session's. **No route here takes a person as a parameter**, so
+"a person reads only their own" is a property of the routing table rather than a
+check somebody remembers in each handler (`modules/identity/personSession.ts`).
+Every route answers `503` until `REPUTATION_LEDGER_ENABLED` is on.
+
+| Method | Path | Returns |
+| --- | --- | --- |
+| GET | `/v1/me/reputation` | The full balance. |
+| GET | `/v1/me/reputation/transactions` | Their own ledger, newest first. |
+| GET | `/v1/me/reputation/influence` | The weight on one axis. |
+
+## `GET /v1/me/reputation`
+
+`total`, `trustTier`, `positive`, `negative`, a per-category `breakdown`,
+`influence` and `reliability`. This is the one view that carries the platform's
+internal judgements about the person, which is why nobody else is served it: the
+split of earned and deducted points is a sanction history, and the influence
+weights are a live readout of what an account is worth to ranking and moderation.
+
+## `GET /v1/me/reputation/transactions`
+
+`?limit` (1 to 100, default 50) and `?offset`. Every row explains itself: the
+`ruleId` and `rulesVersion` that priced it, a `reason` in words the person can
+read, the `decisionId` of the jury decision behind a deduction, the reference to
+the evidence (never the material) and, on a deduction, `appealableUntil`, which is
+30 days from the row. A row never carries case content.
+
+## `GET /v1/me/reputation/influence`
+
+`?context=default|report|moderation|ranking`. A weight on how often a person is
+drawn, how their reports are prioritised or how their feedback is read. **None of
+them is the weight of a vote**: one qualified person, one vote.

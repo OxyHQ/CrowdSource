@@ -6,6 +6,7 @@
 | [`outbox-backlog.md`](./outbox-backlog.md) | Reports are accepted and nothing happens to them. |
 | [`case-cannot-empanel.md`](./case-cannot-empanel.md) | Cases sit without a jury. |
 | [`audit-trails.md`](./audit-trails.md) | Reconstructing who did what. There are **two** trails. |
+| [`reputation-cutover.md`](./reputation-cutover.md) | Moving Oxy Trust's ledger into this service, and undoing it. |
 
 AWS account, region, role and infrastructure facts are **not** duplicated here —
 `~/Oxy/oxy-infra` owns them.

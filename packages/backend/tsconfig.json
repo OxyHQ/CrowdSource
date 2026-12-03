@@ -54,7 +54,13 @@
   // ships in the image. Omit it and `tsc` succeeds, the image builds, and the
   // deploy's migration task fails at run time with "module not found" — after
   // the image has been pushed.
-  "include": ["server.ts", "scripts/**/*.ts", "src/**/*.ts", "package.json"],
+  "include": [
+    "server.ts",
+    "scripts/**/*.ts",
+    "src/**/*.ts",
+    "src/modules/reputation/catalog/*.json",
+    "package.json"
+  ],
   "exclude": ["dist", "src/__tests__", "**/*.test.ts", "**/*.spec.ts"],
   "references": [{ "path": "../contracts" }]
 }

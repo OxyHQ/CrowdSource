@@ -23,6 +23,19 @@ export const APPLICATION_SCOPES = [
   'crowdsource:community-notes:write',
   /** Read shown notes and a principal's own notes and ratings (the community notes ADR). */
   'crowdsource:community-notes:read',
+  /**
+   * Report an action to the reputation ledger. Holding it prices nothing: the
+   * catalog says which rules an application may report, and every current rule is
+   * first-party only, so an external application holding this still cannot move a
+   * person's points.
+   */
+  'crowdsource:reputation:write',
+  /**
+   * Read a person's reputation summary. Holding it reads nothing on its own:
+   * a third party additionally needs that person's consent for its tenant, and
+   * until consent exists a third party is refused.
+   */
+  'crowdsource:reputation:read',
 ] as const;
 
 /**
