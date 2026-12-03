@@ -25,8 +25,9 @@
  *   * **The binding proof is the Oxy `sub`.** §11.14 requires proof that a
  *     pseudonymous ref corresponds to a real identity before anything can touch
  *     Oxy Trust. Sign in with Oxy already produced exactly that: a subject
- *     issued for this `applicationId`. There is no separate binding step to
- *     implement, and this module does not invent one.
+ *     issued for this `applicationId`. That names who the case is about. A
+ *     reputation DEDUCTION additionally needs the person's own proof, made before
+ *     the action: `client.reputation.bindIdentity` (`reputation.ts`).
  *   * **`applicationId` comes from the credential** (see `credential.ts`). No
  *     input on this page can carry one.
  */

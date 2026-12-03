@@ -1,0 +1,204 @@
+/**
+ * The reputation namespace: an application says what happened and never what it is
+ * worth, every write carries a key derived from the event, and the identity binding
+ * travels as the person and nobody else.
+ */
+
+import { describe, expect, it } from 'vitest';
+
+import { CrowdSource } from '../client.js';
+import { formatServiceKey } from '../credential.js';
+import { CrowdSourceApiError, CrowdSourceTransportError } from '../errors.js';
+import { CrowdSourceReputationInputError } from '../reputation.js';
+
+const APPLICATION = 'app_0123456789abcdef0123456789abcdef';
+const SERVICE_KEY = formatServiceKey({
+  applicationId: APPLICATION,
+  credentialId: 'csk_fedcba9876543210fedcba9876543210',
+  secret: 'secret-value',
+});
+
+interface Call {
+  readonly url: string;
+  readonly method: string;
+  readonly authorization: string | null;
+  readonly idempotencyKey: string | null;
+  readonly body: unknown;
+}
+
+function recording(responses: readonly Response[], calls: Call[]): typeof globalThis.fetch {
+  const queue = [...responses];
+  return async (input, init) => {
+    const request = new Request(input, init);
+    const text = await request.text();
+    calls.push({
+      url: request.url,
+      method: request.method,
+      authorization: request.headers.get('authorization'),
+      idempotencyKey: request.headers.get('idempotency-key'),
+      body: text ? (JSON.parse(text) as unknown) : null,
+    });
+    const next = queue.shift();
+    if (next === undefined) throw new Error('no stubbed response left');
+    return next;
+  };
+}
+
+function client(...responses: Response[]): { crowdsource: CrowdSource; calls: Call[] } {
+  const calls: Call[] = [];
+  return {
+    crowdsource: new CrowdSource({
+      serviceKey: SERVICE_KEY,
+      baseUrl: 'https://api.crowdsource.oxy.so',
+      fetch: recording(responses, calls),
+    }),
+    calls,
+  };
+}
+
+const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', ...headers },
+  });
+const noContent = () => new Response(null, { status: 204 });
+
+const ROW = {
+  id: 'rpx_1',
+  userId: 'user_1',
+  points: 10,
+  ruleId: 'lease_signed',
+  rulesVersion: 4,
+  category: 'trust',
+  status: 'active',
+  reason: 'Lease fully signed',
+  createdAt: '2026-12-03T00:00:00.000Z',
+  updatedAt: '2026-12-03T00:00:00.000Z',
+};
+
+const EVENT = {
+  userId: 'user_1',
+  ruleId: 'lease_signed',
+  sourceEventId: 'lease.42.signed',
+  evidence: { kind: 'signed_event' as const, reference: 'lease_42' },
+};
+
+describe('reporting an action', () => {
+  it('sends what happened, keyed by the event, so a retry is the same call', async () => {
+    const answer = () => json(201, { transaction: ROW, created: true });
+    const { crowdsource, calls } = client(answer(), answer());
+    const first = await crowdsource.reputation.report(EVENT);
+    await crowdsource.reputation.report(EVENT);
+    expect(first.created).toBe(true);
+    expect(first.transaction.points).toBe(10);
+    expect(calls[0]).toMatchObject({
+      method: 'POST',
+      url: 'https://api.crowdsource.oxy.so/v1/reputation/awards',
+      body: EVENT,
+    });
+    expect(calls[0]?.idempotencyKey).toMatch(/^reputation-event\.[0-9a-f]{64}$/);
+    expect(calls[1]?.idempotencyKey).toBe(calls[0]?.idempotencyKey);
+  });
+
+  it('refuses a figure, or an event with no evidence, before anything is sent', async () => {
+    const { crowdsource, calls } = client();
+    await expect(
+      crowdsource.reputation.report({ ...EVENT, points: 500 } as typeof EVENT),
+    ).rejects.toThrow(CrowdSourceReputationInputError);
+    const { evidence: _evidence, ...bare } = EVENT;
+    await expect(crowdsource.reputation.report(bare as typeof EVENT)).rejects.toThrow('evidence');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('waits out a rate limit and surfaces the switched-off ledger as retryable', async () => {
+    const limited = json(
+      429,
+      { error: { code: 'rate_limited', message: 'Too fast.' } },
+      { 'retry-after': '0' },
+    );
+    const { crowdsource, calls } = client(limited, json(200, { transaction: ROW, created: false }));
+    expect((await crowdsource.reputation.report(EVENT)).created).toBe(false);
+    expect(calls).toHaveLength(2);
+
+    const off = () =>
+      json(
+        503,
+        { error: { code: 'service_unavailable', message: 'Off.' } },
+        { 'retry-after': '0' },
+      );
+    const dark = client(off(), off(), off());
+    const failure = await dark.crowdsource.reputation
+      .report(EVENT)
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(CrowdSourceApiError);
+    expect((failure as CrowdSourceApiError).retryable).toBe(true);
+  });
+
+  it('refuses an answer it does not recognise', async () => {
+    const { crowdsource } = client(json(201, { ok: true }));
+    await expect(crowdsource.reputation.report(EVENT)).rejects.toThrow(CrowdSourceTransportError);
+  });
+});
+
+describe('the rest of the surface', () => {
+  it('reads the rules and a summary, naming the purpose when there is one', async () => {
+    const summary = { userId: 'user_1', total: 3, trustTier: 'new', reviewableByJury: true };
+    const { crowdsource, calls } = client(
+      json(200, { version: 4, rules: [] }),
+      json(200, summary),
+      json(200, summary),
+    );
+    expect((await crowdsource.reputation.rules()).version).toBe(4);
+    await crowdsource.reputation.balanceOf('user_1');
+    await crowdsource.reputation.balanceOf('user_1', { purpose: 'housing' });
+    expect(calls.map((call) => call.url.replace('https://api.crowdsource.oxy.so', ''))).toEqual([
+      '/v1/reputation/rules',
+      '/v1/reputation/subjects/user_1/balance',
+      '/v1/reputation/subjects/user_1/balance?purpose=housing',
+    ]);
+  });
+
+  it('restores a deduction and reports identity signals', async () => {
+    const { crowdsource, calls } = client(json(200, ROW), noContent());
+    await crowdsource.reputation.restore({
+      sourceEventId: 'lease.42.default',
+      reason: 'obligation_settled',
+    });
+    await crowdsource.reputation.reportIdentitySignals('user_1', { underFourteen: true });
+    expect(calls.map((call) => [call.method, call.url.split('/v1/')[1]])).toEqual([
+      ['POST', 'reputation/restorations'],
+      ['PUT', 'reputation/subjects/user_1/identity-signals'],
+    ]);
+  });
+
+  it('binds an identity as the person, with the application read off the credential', async () => {
+    const { crowdsource, calls } = client(noContent());
+    await crowdsource.reputation.bindIdentity('the-persons-token');
+    expect(calls[0]).toMatchObject({
+      method: 'PUT',
+      url: `https://api.crowdsource.oxy.so/v1/me/reputation/bindings/${APPLICATION}`,
+      authorization: 'Bearer the-persons-token',
+      body: null,
+    });
+    // The key never carries the token itself.
+    expect(calls[0]?.idempotencyKey).not.toContain('the-persons-token');
+    await expect(crowdsource.reputation.bindIdentity('')).rejects.toThrow(
+      CrowdSourceReputationInputError,
+    );
+  });
+
+  it('never presents the Oxy service identity on the person’s route', async () => {
+    const service: Call[] = [];
+    const person: Call[] = [];
+    const crowdsource = new CrowdSource({
+      baseUrl: 'https://api.crowdsource.oxy.so',
+      oxyTransport: {
+        fetch: recording([json(200, { applicationId: APPLICATION })], service),
+      },
+      fetch: recording([noContent()], person),
+    });
+    await crowdsource.reputation.bindIdentity('the-persons-token');
+    expect(service.map((call) => call.url.split('/v1/')[1])).toEqual(['applications/me']);
+    expect(person.map((call) => call.authorization)).toEqual(['Bearer the-persons-token']);
+  });
+});

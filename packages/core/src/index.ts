@@ -106,6 +106,9 @@ export type { CaseView, ReadOptions } from './cases.js';
 export { CommunityNotes } from './communityNotes.js';
 export type { CommunityNoteReadOptions, CommunityNoteRequestOptions } from './communityNotes.js';
 
+export { CrowdSourceReputationInputError, Reputation } from './reputation.js';
+export type { ReputationRequestOptions } from './reputation.js';
+
 export { WebhookEndpoints } from './webhookEndpoints.js';
 export type {
   RegisterWebhookEndpointInput,
