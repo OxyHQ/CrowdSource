@@ -6,6 +6,8 @@ import type {
   ReputationInfluenceContext,
   ReputationInfluenceResult,
   ReputationReporter,
+  ReputationRestoration,
+  ReputationRestorationReason,
 } from '@crowdsource.you/contracts';
 
 import {
@@ -26,6 +28,7 @@ import {
   markReversed,
   pageTransactions,
   setVerifiedFromLedger,
+  sumPositiveFromSource,
   upsertBalance,
   type ReputationErasureCounts,
 } from '../../db/postgres/repositories/reputation';
@@ -46,7 +49,21 @@ import {
   applicationTrustFor,
 } from '../trust/applicationTrust.service';
 import { raiseAnomaly } from './anomaly';
-import { ACTIVE_CATALOG, findRule, requiresDecision, type CatalogRule } from './catalog';
+import { findSourceWeight, findTenantTerms } from '../../db/postgres/repositories/reputationTrust';
+import {
+  readReputationSettings,
+  type ReputationSettings,
+} from '../../db/postgres/repositories/reputationSettings';
+import type { ReputationReversalBasis } from '../../db/postgres/schema/reputation';
+import {
+  catalogAt,
+  findRule,
+  requiresDecision,
+  type CatalogFile,
+  type CatalogRule,
+} from './catalog';
+import { priceAward, type PricingContext } from './formula';
+import { DAY_MS, judgeAward, lockKeysFor, type StopKind } from './ledgerRules';
 import { deriveBalance } from './balance';
 import {
   ANOMALY_APPLICATION_ROWS_PER_HOUR,
@@ -54,7 +71,8 @@ import {
   APPEAL_WINDOW_DAYS,
   PERSONHOOD_VERIFIED_ACTION,
 } from './constants';
-import { requireJuryDecision } from './decisionAuthority';
+import { requireDecisionAbout } from './decisionAuthority';
+import { sourceHasFraudFinding } from './integrity.service';
 
 /**
  * The reputation ledger.
@@ -96,43 +114,24 @@ export interface AwardOutcome {
   readonly created: boolean;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** The words a person reads when a limit stopped a row paying. */
-const LIMIT_REASONS = {
-  perPersonLifetime: 'The lifetime limit for this action was reached; no points were awarded.',
-  perPersonPerDay: 'The daily limit for this action was reached; no points were awarded.',
-  perActorPerDay:
-    'The daily limit for what one person can award was reached; no points were awarded.',
-  oncePerActorPerPerson:
-    'This person has already been credited by the same person for this action; no points were awarded.',
-} as const;
-
-const SELF_CLAIM_REASON =
-  'Reported by the person it is about. A self-reported action does not earn points.';
-
-/** The catalog, as the rules endpoint serves it. */
-export function activeRules(): { version: number; rules: readonly CatalogRule[] } {
-  return { version: ACTIVE_CATALOG.version, rules: ACTIVE_CATALOG.rules };
+/** The catalog in force at `now`, as the settings schedule it. */
+export function catalogInForce(settings: ReputationSettings, now: Date = new Date()): CatalogFile {
+  return catalogAt(now, settings.nextCatalogEffectiveFrom);
 }
 
-/**
- * Report an action. The figures come from the rule; the caller says only what
- * happened and shows the evidence.
- */
-export async function awardReputation(
+/** Everything about an award that is decided before the ledger transaction. */
+async function admit(
   reporter: Reporter,
   award: ReputationAward,
-  now: Date = new Date(),
-): Promise<AwardOutcome> {
-  const rule = findRule(award.ruleId);
+  catalog: CatalogFile,
+): Promise<CatalogRule> {
+  const rule = findRule(catalog, award.ruleId);
   if (!rule) {
     throw new ApiError('invalid_request', 'Unknown reputation rule.', { ruleId: award.ruleId });
   }
+  const details = { ruleId: rule.ruleId };
   if (rule.reportableBy === 'first_party' && reporter.authority !== 'first_party') {
-    throw new ApiError('forbidden', 'This action can be reported only by an Oxy service.', {
-      ruleId: award.ruleId,
-    });
+    throw new ApiError('forbidden', 'This action can be reported only by an Oxy service.', details);
   }
   // §11.13, §16.2: an application that has not been trusted cannot move a global
   // figure. Refused, not recorded at zero: an unverified tenant has no business
@@ -140,27 +139,113 @@ export async function awardReputation(
   if (!mayProduceGlobalReputationEffects(await applicationTrustFor(reporter.tenant))) {
     throw new ApiError('forbidden', 'This application cannot yet produce reputation effects.');
   }
-
-  const needsDecision = requiresDecision(rule);
-  if (needsDecision) {
-    if (!award.decisionId) {
-      throw new ApiError(
-        'invalid_request',
-        'This action needs the decisionId of a jury decision.',
-        {
-          ruleId: award.ruleId,
-        },
-      );
-    }
-    await requireJuryDecision(reporter.tenant, award.decisionId, { deduction: rule.points < 0 });
-  } else if (award.decisionId) {
-    throw new ApiError('invalid_request', 'This action is automatic and takes no decisionId.', {
-      ruleId: award.ruleId,
-    });
+  // A fraud finding stops the whole operator, whichever catalog prices.
+  if (await sourceHasFraudFinding(reporter.tenant.organizationId)) {
+    throw new ApiError('forbidden', 'This application\u2019s operator is under a fraud finding.');
   }
+  // A third party is bound by the signed terms; without them it moves nothing,
+  // whatever credential it holds.
+  if (
+    reporter.authority !== 'first_party' &&
+    !(await findTenantTerms(getPostgresDatabase(), reporter.tenant.applicationId))
+  ) {
+    throw new ApiError('forbidden', 'This application has no signed reputation terms.');
+  }
+  const refuse = (message: string): never => {
+    throw new ApiError('invalid_request', message, details);
+  };
+  if (rule.requiresActor && !award.actorId)
+    refuse('This action names the person who caused it (actorId).');
+  if (rule.requiresTarget && !award.targetEntityId) {
+    refuse('This action names what it is about (targetEntityId).');
+  }
+  // Points are never about buying anything, whatever an application calls it.
+  if (award.targetEntityType === 'purchase') refuse('Reputation is never about a purchase.');
+  if (rule.evidence && !rule.evidence.kinds.includes(award.evidence.kind)) {
+    refuse('This kind of evidence is not accepted for this action.');
+  }
+  const required = rule.attestations ?? [];
+  const attested = new Set(award.attestations ?? []);
+  if (required.some((a) => !attested.has(a)))
+    refuse(`This action must attest: ${required.join(', ')}.`);
+  if (attested.size > 0 && required.length === 0) refuse('This action takes no attestations.');
 
+  if (requiresDecision(rule)) {
+    if (!award.decisionId || !award.caseId) {
+      refuse('This action needs the decisionId of a jury decision and the caseId it decided.');
+    }
+    await requireDecisionAbout(reporter.tenant, {
+      decisionId: award.decisionId as string,
+      caseId: award.caseId as string,
+      userId: award.userId,
+      deduction: rule.points < 0,
+      role: rule.subjectRole ?? 'author',
+      findingCodes: rule.findingCodes,
+    });
+  } else if (award.decisionId || award.caseId) {
+    refuse('This action is automatic and takes no decision.');
+  }
+  return rule;
+}
+
+/** What the formula needs, read inside the award's transaction under its locks. */
+async function pricingContext(
+  tx: PgTransactionHandle,
+  catalog: CatalogFile,
+  rule: CatalogRule,
+  award: ReputationAward,
+  sourceGroupId: string,
+  now: Date,
+): Promise<PricingContext> {
+  const generic = catalog.generic;
+  if (!generic) return { sourceWeight: 1, priorToday: 0, positiveFromSource: 0 };
+  // "Today" is the UTC day: strictly after the last millisecond of yesterday.
+  const startOfDay = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 1,
+  );
+  const weight = await findSourceWeight(
+    tx,
+    sourceGroupId,
+    rule.context as NonNullable<CatalogRule['context']>,
+  );
+  return {
+    sourceWeight: weight ? weight.weight : generic.sourceWeight.newSource,
+    priorToday: await countPaying(tx, {
+      ruleId: rule.ruleId,
+      userId: award.userId,
+      since: startOfDay,
+    }),
+    positiveFromSource: await sumPositiveFromSource(
+      tx,
+      award.userId,
+      sourceGroupId,
+      new Date(now.getTime() - generic.perSourceDecay.windowDays * DAY_MS),
+    ),
+  };
+}
+
+function monthsAfter(date: Date, months: number): Date {
+  const result = new Date(date);
+  result.setUTCMonth(result.getUTCMonth() + months);
+  return result;
+}
+
+/**
+ * Report an action. The figures come from the catalog and the fixed formula; the
+ * caller says only what happened and shows the evidence.
+ */
+export async function awardReputation(
+  reporter: Reporter,
+  award: ReputationAward,
+  now: Date = new Date(),
+): Promise<AwardOutcome> {
+  const settings = await readReputationSettings(getPostgresDatabase());
+  const catalog = catalogInForce(settings, now);
+  const rule = await admit(reporter, award, catalog);
   const { applicationId, organizationId } = reporter.tenant;
-  const outcome = await writeAward<AwardOutcome & { stopped?: Stop['limit'] }>(async (tx) => {
+  const weighted = catalog.generic !== undefined;
+
+  const outcome = await writeAward<AwardOutcome & { stopped?: StopKind }>(async (tx) => {
     const existing = await findBySourceEvent(tx, applicationId, award.sourceEventId);
     if (existing) return replayOf(existing, award);
 
@@ -173,16 +258,7 @@ export async function awardReputation(
       }
     }
 
-    // Serialise everything a limit counts. A limit is a read then a write.
-    const limits = rule.limits;
-    const locks: string[] = [];
-    if (rule.oncePerUser || limits?.perPersonLifetime || limits?.perPersonPerDay) {
-      locks.push(`person:${award.userId}:${rule.ruleId}`);
-    }
-    if (award.actorId && (limits?.perActorPerDay || limits?.oncePerActorPerPerson)) {
-      locks.push(`actor:${award.actorId}:${rule.ruleId}`);
-      locks.push(`pair:${award.actorId}:${award.userId}:${rule.ruleId}`);
-    }
+    const locks = lockKeysFor(rule, award, organizationId, weighted);
     if (locks.length > 0) await lockKeys(tx, locks);
 
     if (rule.oncePerUser) {
@@ -190,16 +266,25 @@ export async function awardReputation(
       if (earned) return { transaction: earned, created: false };
     }
 
-    const stopped = await stoppedBy(tx, rule, award, now);
-    const pays = stopped === null;
-    const points = pays ? rule.points : 0;
+    const verdict = await judgeAward(tx, rule, award, now);
+    const priced = verdict.stop
+      ? { points: 0, sourceWeight: 1, sourceWeightVersion: 0, dailyDecay: 1, perSourceDecay: 1 }
+      : priceAward(
+          catalog,
+          rule,
+          await pricingContext(tx, catalog, rule, award, organizationId, now),
+        );
+    const points =
+      verdict.deductionRoom === null
+        ? priced.points
+        : Math.max(priced.points, -verdict.deductionRoom);
 
     const inserted = await insertTransaction(tx, {
       id: newPublicId('reputationTransaction'),
       userId: award.userId,
       points,
       ruleId: rule.ruleId,
-      rulesVersion: ACTIVE_CATALOG.version,
+      rulesVersion: catalog.version,
       category: rule.category,
       applicationId,
       credentialId: reporter.credentialId,
@@ -208,14 +293,25 @@ export async function awardReputation(
       targetEntityId: award.targetEntityId ?? null,
       targetEntityType: award.targetEntityType ?? null,
       status: 'active',
-      reason: stopped?.reason ?? rule.description,
+      reason: verdict.stop?.reason ?? rule.description,
       decisionId: award.decisionId ?? null,
+      caseId: award.caseId ?? null,
+      attestations: award.attestations ?? null,
       evidenceKind: award.evidence.kind,
       evidenceReference: award.evidence.reference,
       evidenceDigest: award.evidence.digest ?? null,
       appealableUntil: points < 0 ? new Date(now.getTime() + APPEAL_WINDOW_DAYS * DAY_MS) : null,
+      expiresAt:
+        points < 0 && rule.expiresAfterMonths ? monthsAfter(now, rule.expiresAfterMonths) : null,
       createdByUserId: award.actorId ?? null,
       sourceGroupId: organizationId,
+      sourceContext: rule.context ?? null,
+      sourceWeight: priced.sourceWeight,
+      sourceWeightVersion: priced.sourceWeightVersion,
+      dailyDecay: priced.dailyDecay,
+      perSourceDecay: priced.perSourceDecay,
+      createdAt: now,
+      updatedAt: now,
     });
     if (!inserted) {
       // A concurrent retry took the slot between our read and our insert. The
@@ -228,11 +324,11 @@ export async function awardReputation(
       return replayOf(winner, award);
     }
 
-    if (rule.ruleId === PERSONHOOD_VERIFIED_ACTION && pays) {
+    if (rule.ruleId === PERSONHOOD_VERIFIED_ACTION && verdict.stop === null) {
       await setVerifiedFromLedger(tx, award.userId, true);
     }
     await recalculateBalance(tx, award.userId, now);
-    return { transaction: inserted, created: true, stopped: stopped?.limit };
+    return { transaction: inserted, created: true, stopped: verdict.stop?.kind };
   });
 
   // Alerts read the committed state and never change the outcome.
@@ -240,70 +336,10 @@ export async function awardReputation(
   return { transaction: outcome.transaction, created: outcome.created };
 }
 
-interface Stop {
-  readonly limit: keyof typeof LIMIT_REASONS | 'self_claim';
-  readonly reason: string;
-}
-
-/** Whether something stops this award from paying, and why. Counts PAYING rows only. */
-async function stoppedBy(
-  tx: PgTransactionHandle,
-  rule: CatalogRule,
-  award: ReputationAward,
-  now: Date,
-): Promise<Stop | null> {
-  // A person cannot vouch for, endorse or attest themselves into points.
-  if (award.actorId !== undefined && award.actorId === award.userId) {
-    return { limit: 'self_claim', reason: SELF_CLAIM_REASON };
-  }
-  // Only a gain is capped. A deduction stops at the jury decision and the cap of
-  // 50, never at a repetition limit: repeat offences stay at full price.
-  if (rule.points <= 0) return null;
-
-  const limits = rule.limits;
-  if (!limits) return null;
-  const dayAgo = new Date(now.getTime() - DAY_MS);
-
-  if (
-    limits.perPersonLifetime !== undefined &&
-    (await countPaying(tx, { ruleId: rule.ruleId, userId: award.userId })) >=
-      limits.perPersonLifetime
-  ) {
-    return { limit: 'perPersonLifetime', reason: LIMIT_REASONS.perPersonLifetime };
-  }
-  if (
-    limits.perPersonPerDay !== undefined &&
-    (await countPaying(tx, { ruleId: rule.ruleId, userId: award.userId, since: dayAgo })) >=
-      limits.perPersonPerDay
-  ) {
-    return { limit: 'perPersonPerDay', reason: LIMIT_REASONS.perPersonPerDay };
-  }
-  if (award.actorId !== undefined) {
-    if (
-      limits.perActorPerDay !== undefined &&
-      (await countPaying(tx, { ruleId: rule.ruleId, actorId: award.actorId, since: dayAgo })) >=
-        limits.perActorPerDay
-    ) {
-      return { limit: 'perActorPerDay', reason: LIMIT_REASONS.perActorPerDay };
-    }
-    if (
-      limits.oncePerActorPerPerson &&
-      (await countPaying(tx, {
-        ruleId: rule.ruleId,
-        actorId: award.actorId,
-        userId: award.userId,
-      })) > 0
-    ) {
-      return { limit: 'oncePerActorPerPerson', reason: LIMIT_REASONS.oncePerActorPerPerson };
-    }
-  }
-  return null;
-}
-
 async function raiseAlerts(
   tenant: TenantContext,
   award: ReputationAward,
-  stopped: Stop['limit'] | undefined,
+  stopped: StopKind | undefined,
   now: Date,
 ): Promise<void> {
   const db = getPostgresDatabase();
@@ -374,7 +410,9 @@ export interface ReviewInput {
   readonly reviewedByUserId: string | null;
   /** Why, in words the person can read. */
   readonly reason: string;
-  /** The jury decision behind a reversal that TAKES points away. A restoring one needs none. */
+  /** What kind of reversal this is. See `REPUTATION_REVERSAL_BASES`. */
+  readonly basis: ReputationReversalBasis;
+  /** The jury decision behind a `decision` reversal that takes points away. */
   readonly decisionId?: string;
 }
 
@@ -383,74 +421,127 @@ export interface ReviewInput {
  * `active` row with negated points that names it. Never deletes, and the pair nets
  * to zero. Idempotent: reversing what is already reversed returns the existing pair.
  *
- * A reversal that restores points (it undoes a deduction) needs nothing but a
- * reason. One that takes points away is a subtraction like any other and needs the
- * decision behind it. There is deliberately no HTTP route to this: it is written
- * only by policy-driven code, because nobody reverses a person's standing by hand.
+ * A reversal that restores points (it undoes a deduction) needs only its reason. One
+ * that TAKES points away is a subtraction and needs a jury decision, except the two
+ * integrity reversals, which remove points that were never earned (`collusion`,
+ * `tenant_fraud`). There is no HTTP route that takes points away.
  */
 export async function reverseTransaction(
   transactionId: string,
   review: ReviewInput,
   now: Date = new Date(),
 ): Promise<{ original: ReputationTransactionRow; reversal: ReputationTransactionRow }> {
+  return withTransaction((tx) => reverseWithin(tx, transactionId, review, now));
+}
+
+export async function reverseWithin(
+  tx: PgTransactionHandle,
+  transactionId: string,
+  review: ReviewInput,
+  now: Date,
+): Promise<{ original: ReputationTransactionRow; reversal: ReputationTransactionRow }> {
+  const original = await findTransactionById(tx, transactionId);
+  if (!original) throw new ApiError('not_found', 'No such transaction.');
+  if (original.reversedTransactionId) {
+    throw new ApiError('conflict', 'A reversal cannot itself be reversed.');
+  }
+  const takes = original.points > 0;
+  const integrity = review.basis === 'collusion' || review.basis === 'tenant_fraud';
+  if (takes && !integrity && !(review.basis === 'decision' && review.decisionId)) {
+    throw new ApiError('invalid_request', 'Taking points away needs the decision behind it.');
+  }
+
+  const flipped = await markReversed(tx, original.id, {
+    reviewedByUserId: review.reviewedByUserId,
+    reviewedAt: now,
+    reason: review.reason,
+  });
+  if (!flipped) {
+    const existing = await findReversalOf(tx, original.id);
+    /* v8 ignore next -- a reversed original always has its reversal. */
+    if (!existing) throw new Error('A reversed reputation transaction has no reversal.');
+    return { original, reversal: existing };
+  }
+
+  const reversal = await insertTransaction(tx, {
+    id: newPublicId('reputationTransaction'),
+    userId: original.userId,
+    points: -original.points,
+    ruleId: original.ruleId,
+    rulesVersion: original.rulesVersion,
+    sourceWeight: original.sourceWeight,
+    sourceWeightVersion: original.sourceWeightVersion,
+    dailyDecay: original.dailyDecay,
+    perSourceDecay: original.perSourceDecay,
+    sourceGroupId: original.sourceGroupId,
+    sourceContext: original.sourceContext,
+    category: original.category,
+    applicationId: original.applicationId,
+    credentialId: original.credentialId,
+    sourceActionType: original.sourceActionType,
+    targetEntityId: original.targetEntityId,
+    targetEntityType: original.targetEntityType,
+    status: 'active',
+    reversedTransactionId: original.id,
+    causedBy: original.causedBy,
+    depth: original.depth,
+    reason: review.reason,
+    reversalBasis: review.basis,
+    decisionId: review.decisionId ?? null,
+    // The pair expires together, so an expired deduction never turns into a gain.
+    expiresAt: original.expiresAt,
+    createdByUserId: review.reviewedByUserId,
+    reviewedByUserId: review.reviewedByUserId,
+    reviewedAt: now,
+  });
+  /* v8 ignore next -- the reversal carries no source key, so it cannot collide. */
+  if (!reversal) throw new Error('A reputation reversal collided with an existing key.');
+
+  if (original.ruleId === PERSONHOOD_VERIFIED_ACTION && original.points > 0) {
+    await setVerifiedFromLedger(tx, original.userId, false);
+  }
+  await recalculateBalance(tx, original.userId, now);
+  return { original: flipped, reversal };
+}
+
+const RESTORATION_REASONS: Record<ReputationRestorationReason, string> = {
+  obligation_settled: 'The obligation was settled, so the points were returned.',
+  decision_overturned: 'The decision was overturned, so the points were returned.',
+  appeal_upheld: 'Your appeal was upheld, so the points were returned.',
+  reported_in_error: 'This was reported in error, so the points were returned.',
+};
+
+/**
+ * Give back a deduction the same application reported. It can only RESTORE: a gain
+ * cannot be taken back through here, and another application's row does not exist
+ * for this caller.
+ */
+export async function restoreDeduction(
+  reporter: Reporter,
+  restoration: ReputationRestoration,
+  now: Date = new Date(),
+): Promise<ReputationTransactionRow> {
   return withTransaction(async (tx) => {
-    const original = await findTransactionById(tx, transactionId);
-    if (!original) throw new ApiError('not_found', 'No such transaction.');
-    if (original.reversedTransactionId) {
-      throw new ApiError('conflict', 'A reversal cannot itself be reversed.');
+    const original = await findBySourceEvent(
+      tx,
+      reporter.tenant.applicationId,
+      restoration.sourceEventId,
+    );
+    if (!original) throw new ApiError('not_found', 'No such report from this application.');
+    if (original.points >= 0) {
+      throw new ApiError('invalid_request', 'Only a deduction can be restored.');
     }
-    if (original.points > 0 && !review.decisionId) {
-      throw new ApiError('invalid_request', 'Taking points away needs the decision behind it.');
-    }
-
-    const flipped = await markReversed(tx, original.id, {
-      reviewedByUserId: review.reviewedByUserId,
-      reviewedAt: now,
-      reason: review.reason,
-    });
-    if (!flipped) {
-      const existing = await findReversalOf(tx, original.id);
-      /* v8 ignore next -- a reversed original always has its reversal. */
-      if (!existing) throw new Error('A reversed reputation transaction has no reversal.');
-      return { original, reversal: existing };
-    }
-
-    const reversal = await insertTransaction(tx, {
-      id: newPublicId('reputationTransaction'),
-      userId: original.userId,
-      points: -original.points,
-      ruleId: original.ruleId,
-      rulesVersion: original.rulesVersion,
-      sourceWeight: original.sourceWeight,
-      sourceWeightVersion: original.sourceWeightVersion,
-      dailyDecay: original.dailyDecay,
-      perSourceDecay: original.perSourceDecay,
-      sourceGroupId: original.sourceGroupId,
-      sourceContext: original.sourceContext,
-      category: original.category,
-      applicationId: original.applicationId,
-      credentialId: original.credentialId,
-      sourceActionType: original.sourceActionType,
-      targetEntityId: original.targetEntityId,
-      targetEntityType: original.targetEntityType,
-      status: 'active',
-      reversedTransactionId: original.id,
-      causedBy: original.causedBy,
-      depth: original.depth,
-      reason: review.reason,
-      decisionId: review.decisionId ?? null,
-      createdByUserId: review.reviewedByUserId,
-      reviewedByUserId: review.reviewedByUserId,
-      reviewedAt: now,
-    });
-    /* v8 ignore next -- the reversal carries no source key, so it cannot collide. */
-    if (!reversal) throw new Error('A reputation reversal collided with an existing key.');
-
-    if (original.ruleId === PERSONHOOD_VERIFIED_ACTION && original.points > 0) {
-      await setVerifiedFromLedger(tx, original.userId, false);
-    }
-    await recalculateBalance(tx, original.userId, now);
-    return { original: flipped, reversal };
+    const { reversal } = await reverseWithin(
+      tx,
+      original.id,
+      {
+        reviewedByUserId: null,
+        reason: RESTORATION_REASONS[restoration.reason],
+        basis: 'resolved',
+      },
+      now,
+    );
+    return reversal;
   });
 }
 
@@ -482,14 +573,26 @@ export async function getBalance(
   now: Date = new Date(),
 ): Promise<BalanceView> {
   const cached = await findBalance(db, userId);
-  if (cached) return cached;
+  // A cached snapshot whose earliest expiry has passed is stale: derive afresh.
+  if (cached && !(cached.nextExpiryAt && cached.nextExpiryAt.getTime() <= now.getTime())) {
+    return cached;
+  }
   const lines = await ledgerLinesOf(db, userId);
   const subject = await findSubject(db, userId);
   return { userId, ...deriveBalance(lines, subject?.verified === true, now), updatedAt: now };
 }
 
-export function toSummary(balance: BalanceView): ReputationBalanceSummary {
-  return { userId: balance.userId, total: balance.total, trustTier: balance.trustTier };
+/**
+ * What a service or a third party is shown. The total never falls below the
+ * catalog's floor, so a figure can never be low enough to shut a person out of an
+ * essential service; the person's own view and the ledger are the true figures.
+ */
+export function toSummary(balance: BalanceView, floorTotal?: number): ReputationBalanceSummary {
+  return {
+    userId: balance.userId,
+    total: floorTotal === undefined ? balance.total : Math.max(balance.total, floorTotal),
+    trustTier: balance.trustTier,
+  };
 }
 
 /** The subject's own view, with the platform's internal judgements about them. */
@@ -547,6 +650,7 @@ export async function listTransactions(userId: string, limit: number, offset: nu
 export function eraseReputation(
   tx: PgTransactionHandle,
   userId: string,
+  standIn: string,
 ): Promise<ReputationErasureCounts> {
-  return eraseReputationSubject(tx, userId);
+  return eraseReputationSubject(tx, userId, standIn);
 }

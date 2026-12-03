@@ -201,11 +201,14 @@ export async function eraseAccount(
   });
 
   await withTransaction(async (tx) => {
-    const reputation = await eraseReputation(tx, oxyUserId);
+    const reputation = await eraseReputation(tx, oxyUserId, ERASED_ACCOUNT);
     add(counts, 'reputation.transactionsDeleted', reputation.transactionsDeleted);
     add(counts, 'reputation.actorsDetached', reputation.actorsDetached);
     add(counts, 'reputation.balancesDeleted', reputation.balancesDeleted);
     add(counts, 'reputation.subjectsDeleted', reputation.subjectsDeleted);
+    add(counts, 'reputation.consentsDeleted', reputation.consentsDeleted);
+    add(counts, 'reputation.flagsDeleted', reputation.flagsDeleted);
+    add(counts, 'reputation.recordersReplaced', reputation.recordersReplaced);
   });
 
   const reviewerId = await findReviewerIdByOxyUserId(db, oxyUserId);

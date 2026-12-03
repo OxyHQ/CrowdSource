@@ -95,6 +95,7 @@ holding `crowdsource:enforcement:write` can do nothing with it today.
 | GET | `/v1/reputation/rules` | — |
 | POST | `/v1/reputation/awards` | `crowdsource:reputation:write` |
 | GET | `/v1/reputation/subjects/{userId}/balance` | `crowdsource:reputation:read` |
+| POST | `/v1/reputation/restorations` | `crowdsource:reputation:write` |
 
 The reputation routes are described under [Reputation](#reputation).
 
@@ -299,70 +300,23 @@ score.
 
 ## Reputation
 
-One reputation system serves every person and every application: a public
-catalog of rules, an append-only ledger of every change to anyone's points, and
-a balance derived from it ([ADR 0004](../architecture/0004-one-reputation-system.md)).
-Every route below except the rules answers `503` until the ledger is enabled (a
-database setting, off when there is no row).
+One reputation system serves every person and every application: a public catalog,
+an append-only ledger and a balance derived from it. The full description is in
+[`../reputation/`](../reputation/README.md); the request shapes are in
+[integration](../reputation/integration.md).
 
-### `GET /v1/reputation/rules`
-
-The active catalog: `{ version, rules[] }`. Each rule carries `ruleId`, `points`,
-`category`, a plain-words `description`, `cooldownInMinutes`, `oncePerUser`,
-`reportableBy`, `requiresDecision` and any `limits`. The catalog is data
-(`modules/reputation/catalog/`), versioned, and never re-prices a row already
-written: a ledger row keeps the `rulesVersion` that priced it.
-
-### `POST /v1/reputation/awards`
-
-Report that an action the catalog prices occurred.
-
-```json
-{
-  "userId": "…",
-  "ruleId": "lease_signed",
-  "sourceEventId": "lease_8841_signed",
-  "evidence": { "kind": "signed_event", "reference": "lease_8841", "digest": "sha256:…" },
-  "actorId": "…",
-  "decisionId": "dec_…"
-}
-```
-
-- **There is no `points` field, and no `reason` or `metadata`.** The figure and the
-  words the person reads both come from the rule, so an application cannot say
-  "give this person N points" and has no field to carry case material in. The body
-  is strict: an unknown field is a `400`.
-- **`sourceEventId` is required** and `(application, sourceEventId)` is unique, so a
-  retry answers `200` with the first row (`created: false`) and never pays twice.
-  The same key with a different person or rule is a `409`.
-- **`evidence` is required** and is a reference, never the material.
-- **`actorId`** names the person who caused it (an endorser). When it is the person
-  the action is about, the report is a self-claim: it is recorded at **0 points**.
-- **`decisionId`** is required for every deduction and for any gain that is not
-  objectively verifiable (`requiresDecision`), and refused for one that is. It must
-  name a FINAL decision of the caller's own application, from a panel of at least
-  five jurors with at least three of every five agreeing (the outcome must be
-  `violation` for a deduction). A deduction is appealable for 30 days.
-- **Limits are the ledger's.** A rule's `limits` (per person lifetime and per day,
-  per actor per day, once per actor and person) are enforced here under advisory
-  locks, not by each application counting; an award past one is recorded at 0
-  points with the reason, so a retry stays idempotent.
-- Only a trusted application can move points (`403` while in the sandbox), and
-  every current rule is reportable only by an Oxy service (`reportableBy:
-  first_party`): an external application holding the scope is refused with `403`.
-- One event moves at most 50 points, and the ledger refuses a deduction with no
-  decision whatever the code path.
-
-### `GET /v1/reputation/subjects/{userId}/balance`
-
-`{ userId, total, trustTier }`: the summary and nothing else. The positive and
-negative split, the per-category breakdown, the influence weights and the
-reliability scores are the platform's judgements about a person and are served
-only to that person (see [`person.md`](./person.md)).
-
-A first-party Oxy service reads it. **A third party is refused (`403`, `reason:
-consent_required`) until the person's consent for that application exists**, and
-there is no consent grant yet. There is no anonymous read.
+- A reputation credential is issued only once the application's signed API terms and
+  DPA are on record.
+- `POST /v1/reputation/awards` names a rule and shows evidence. There is no `points`,
+  `reason` or `metadata` field. Deductions need `decisionId` and `caseId`, and the
+  ledger checks the case names the person ([juries](../reputation/jury-and-appeals.md)).
+- `POST /v1/reputation/restorations` gives back a deduction the same application
+  reported. No route takes points away without a decision.
+- `GET /v1/reputation/subjects/{userId}/balance` returns `total`, `trustTier` and
+  `reviewableByJury`. A third party needs a declared `purpose` and the person's consent
+  ([purposes](../reputation/purposes-and-consent.md)). There is no anonymous read.
+- Writes answer `503` while the ledger is off; reads while scoring is not active
+  ([gates](../reputation/gates.md)).
 
 ## `POST /v1/webhook-endpoints`
 

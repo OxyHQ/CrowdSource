@@ -247,3 +247,16 @@ advertised:
   application already has is exempt.
 - `globalReputationEffects` — the gate the reputation bridge will read. Nothing
   calls it yet, because the bridge is not built.
+
+## Reputation (Trust & Safety)
+
+Switches, legal-gate records, a third party's signed terms and fraud findings
+([reputation](../reputation/gates.md)). Every change is audited. None of them moves one
+person's points: no route does.
+
+| Method | Path | Role |
+| --- | --- | --- |
+| GET | `/v1/trust-safety/reputation/settings` | `security`, `policy` |
+| POST | `/v1/trust-safety/reputation/settings` | `security` |
+| POST | `/v1/trust-safety/applications/{applicationId}/reputation-terms` | `security` |
+| POST | `/v1/trust-safety/applications/{applicationId}/reputation-fraud` | `security` |

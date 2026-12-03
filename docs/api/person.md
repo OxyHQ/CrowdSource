@@ -8,14 +8,17 @@ profile for somebody who only asked how many points they have.
 The person is the session's. **No route here takes a person as a parameter**, so
 "a person reads only their own" is a property of the routing table rather than a
 check somebody remembers in each handler (`modules/identity/personSession.ts`).
-Every route answers `503` until the ledger is enabled (a database setting, off when there
-is no row).
+Every route but the withdrawal answers `503` until scoring is active for the person
+([gates](../reputation/gates.md)).
 
 | Method | Path | Returns |
 | --- | --- | --- |
 | GET | `/v1/me/reputation` | The full balance. |
 | GET | `/v1/me/reputation/transactions` | Their own ledger, newest first. |
 | GET | `/v1/me/reputation/influence` | The weight on one axis. |
+| GET | `/v1/me/reputation/consents` | Which applications may read their summary, and for what. |
+| PUT | `/v1/me/reputation/consents/{applicationId}` | Grant consent for stated purposes. |
+| DELETE | `/v1/me/reputation/consents/{applicationId}` | Withdraw it. Works even while scoring is off. |
 
 ## `GET /v1/me/reputation`
 

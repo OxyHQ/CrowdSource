@@ -142,6 +142,15 @@ Rebuild `contracts` before you believe a red type check. Every other package imp
 
 </details>
 
+## Reputation
+
+CrowdSource also holds Oxy's one reputation system: a public, versioned catalog of
+actions with fixed point tiers, an append-only ledger that explains every change, no
+deduction without a jury of five (three of every five agreeing), a fixed formula with no
+machine learning, source weights that money cannot move, collusion checks, and reads only
+for stated purposes with the person's consent. It ships off until the switches and legal
+gates are recorded. Start at [`docs/reputation/`](./docs/reputation/README.md).
+
 ## How it fits the Oxy platform
 
 CrowdSource is a product of its own, not a feature of any application that uses it. It began as a fork of [Mention](https://github.com/OxyHQ/Mention), taken for the Expo and Bloom monorepo foundation only, and shares no data, identity, service or deployment with it.

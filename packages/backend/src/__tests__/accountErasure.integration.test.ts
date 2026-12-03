@@ -430,6 +430,33 @@ beforeAll(async () => {
   await db
     .insert(schema.reputationSubjects)
     .values({ userId: PERSON, verified: true, verifiedSource: 'ledger' });
+  await db.insert(schema.reputationConsents).values({
+    userId: PERSON,
+    applicationId: 'app_reader',
+    purposes: ['housing'],
+    grantedAt: new Date(),
+  });
+  await db.insert(schema.reputationFlags).values({
+    id: `aud_${randomUUID().replace(/-/g, '')}`,
+    kind: 'reciprocity',
+    subjectUserId: PERSON,
+    detail: { gains: 3 },
+  });
+  // The person as the STAFF MEMBER who recorded a switch and a tenant's terms.
+  await db
+    .insert(schema.reputationSettings)
+    .values({ id: 'reputation', updatedBy: PERSON })
+    .onConflictDoUpdate({ target: schema.reputationSettings.id, set: { updatedBy: PERSON } });
+  await db.insert(schema.reputationTenantTerms).values({
+    applicationId: `app_${randomUUID().replace(/-/g, '')}`,
+    apiTermsVersion: '1.0',
+    dpaVersion: '1.0',
+    signedAt: new Date(),
+    signerName: 'A Signer',
+    signerEmail: 'signer@example.test',
+    purposes: ['housing'],
+    recordedByOxyUserId: PERSON,
+  });
 
   await recordAccountErasure(db, {
     eventId: EVENT,
@@ -441,6 +468,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // The settings row is one for the whole shared database: leave it dark.
+  await db.delete(schema.reputationSettings);
   // Nothing may leave a due seat behind for another suite's expiry sweep.
   if (seeded.assignmentId) {
     await db
@@ -466,7 +495,11 @@ describe('before the erasure', () => {
         'organizations',
         'reports',
         'reputation_balances',
+        'reputation_consents',
+        'reputation_flags',
+        'reputation_settings',
         'reputation_subjects',
+        'reputation_tenant_terms',
         'reputation_transactions',
         'reviewer_principal_links',
         'reviewer_profiles',
@@ -543,6 +576,9 @@ describe('the erasure', () => {
       'reputation.actorsDetached': 1,
       'reputation.balancesDeleted': 1,
       'reputation.subjectsDeleted': 1,
+      'reputation.consentsDeleted': 1,
+      'reputation.flagsDeleted': 1,
+      'reputation.recordersReplaced': 2,
     });
     expect(JSON.stringify(counts)).not.toContain(PERSON);
   });

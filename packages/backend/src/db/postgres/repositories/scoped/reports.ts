@@ -125,3 +125,15 @@ export async function markCaseReportMerged(
 export async function listRecentReports(db: TenantScopedHandle, limit = 50) {
   return await db.select().from(reports).orderBy(desc(reports.receivedAt)).limit(limit);
 }
+
+/** The delivered envelopes of every report on one case. The reputation ledger reads whom they bind. */
+export async function listEnvelopesForCase(
+  db: TenantScopedHandle,
+  caseId: string,
+): Promise<unknown[]> {
+  const rows = await db
+    .select({ envelope: reports.envelope })
+    .from(reports)
+    .where(eq(reports.caseId, caseId));
+  return rows.map((row) => row.envelope);
+}

@@ -7,7 +7,7 @@ import { stubOxySession } from './support/reviewers';
 
 /**
  * The reputation routes, end to end through the real application: what each
- * caller class may reach, what the flag does, and the shapes that cross the wire.
+ * caller class may reach, what the switches do, and the shapes that cross the wire.
  *
  * Only session VERIFICATION is stubbed (it belongs to `@oxy.so/core`); the guards,
  * the service and the database are real. The first-party happy path is not driven
@@ -46,25 +46,25 @@ const { createApp } = await import('../app');
 const { setApplicationStanding } = await import('../modules/trust/applicationTrust.service');
 const { createTenantContext } = await import('../db/tenantScope');
 const { getPostgresDatabase } = await import('../db/postgres/database');
-const { readReputationSettings, writeReputationSettings } = await import(
+const { readReputationSettings, SETTINGS_OFF } = await import(
   '../db/postgres/repositories/reputationSettings'
 );
 const { provisionTenant, startDatabase, stopDatabase } = await import('./support/tenants');
+const { ACTIVE_SETTINGS, clearSettings, person, provisionWithTerms, applySettings } = await import(
+  './support/reputation'
+);
 
 const app = createApp();
-const setLedger = (ledgerEnabled: boolean) =>
-  writeReputationSettings(getPostgresDatabase(), { ledgerEnabled, updatedBy: 'staff_test' });
 
 beforeAll(async () => {
   await startDatabase();
+  await applySettings();
 });
 afterAll(async () => {
-  // The suite shares one database: leave it as a fresh deployment reads, dark.
-  await getPostgresDatabase().execute(sql`delete from reputation_settings`);
+  await clearSettings();
   await stopDatabase();
 });
 
-const person = () => `user_${randomUUID().replace(/-/g, '')}`;
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 const body = (over: Record<string, unknown> = {}) => ({
   userId: person(),
@@ -73,59 +73,76 @@ const body = (over: Record<string, unknown> = {}) => ({
   evidence: { kind: 'signed_event', reference: 'lease_1' },
   ...over,
 });
+const mine = (userId: string) =>
+  request(app).get('/v1/me/reputation').set('x-test-oxy-user', userId);
+const read = (token: string, userId: string, purpose?: string) =>
+  request(app)
+    .get(`/v1/reputation/subjects/${userId}/balance${purpose ? `?purpose=${purpose}` : ''}`)
+    .set(bearer(token));
 
-describe('the ledger setting', () => {
-  it('is OFF when there is no row, which is what a fresh deployment has', async () => {
-    await getPostgresDatabase().execute(sql`delete from reputation_settings`);
-    expect(await readReputationSettings(getPostgresDatabase())).toEqual({ ledgerEnabled: false });
+describe('the settings switch', () => {
+  it('reads everything off when there is no row, which is what a fresh deployment has', async () => {
+    await clearSettings();
+    try {
+      expect(await readReputationSettings(getPostgresDatabase())).toEqual(SETTINGS_OFF);
+    } finally {
+      await applySettings();
+    }
   });
 
-  it('records who changed it, and refuses any second row', async () => {
-    await setLedger(true);
-    await setLedger(false);
-    const rows = (await getPostgresDatabase().execute(
-      sql`select id, ledger_enabled, updated_by from reputation_settings`,
-    )) as unknown as Record<string, unknown>[];
-    expect(rows).toEqual([{ id: 'reputation', ledger_enabled: false, updated_by: 'staff_test' }]);
+  it('refuses any second row', async () => {
     const second = async () => {
       await getPostgresDatabase().execute(
-        sql`insert into reputation_settings (id, ledger_enabled, updated_by) values ('other', true, 'x')`,
+        sql`insert into reputation_settings (id, updated_by) values ('other', 'x')`,
       );
     };
     await expect(second()).rejects.toThrow();
   });
 
-  it('answers 503 on every data route while off, after the caller has authenticated', async () => {
-    await setLedger(false);
+  it('answers 503 on writes while the ledger is off, and on anything showing a score while inactive', async () => {
+    const tenant = await provisionWithTerms([
+      'crowdsource:reputation:write',
+      'crowdsource:reputation:read',
+    ]);
+    const post = () =>
+      request(app).post('/v1/reputation/awards').set(bearer(tenant.token)).send(body());
     try {
-      const tenant = await provisionTenant([
-        'crowdsource:reputation:write',
-        'crowdsource:reputation:read',
-      ]);
-      const post = await request(app)
-        .post('/v1/reputation/awards')
-        .set(bearer(tenant.token))
-        .send(body());
-      expect(post.status).toBe(503);
-      expect(post.body.error.code).toBe('service_unavailable');
-      const read = await request(app)
-        .get(`/v1/reputation/subjects/${person()}/balance`)
-        .set(bearer(tenant.token));
-      expect(read.status).toBe(503);
-      expect(
-        (await request(app).get('/v1/me/reputation').set('x-test-oxy-user', person())).status,
-      ).toBe(503);
-      // The guard is first: nobody learns whether the ledger is on without a credential.
+      await clearSettings();
+      expect((await post()).status).toBe(503);
+      expect((await read(tenant.token, person(), 'housing')).status).toBe(503);
+      expect((await mine(person())).status).toBe(503);
+
+      // The ledger on and scoring off: writes reach their own checks, reads stay dark.
+      await applySettings({ active: false });
+      expect((await post()).status).toBe(403);
+      expect((await read(tenant.token, person(), 'housing')).status).toBe(503);
+      expect((await mine(person())).status).toBe(503);
+
+      // The guard is first: nobody learns the state without a credential.
+      await clearSettings();
       expect((await request(app).post('/v1/reputation/awards').send(body())).status).toBe(401);
       expect((await request(app).get('/v1/me/reputation')).status).toBe(401);
     } finally {
-      await setLedger(true);
+      await applySettings();
     }
+  });
+
+  it('cannot be made active with a legal gate missing', async () => {
+    await expect(applySettings({ ...ACTIVE_SETTINGS, dpiaClosedAt: null })).rejects.toThrow();
+    await expect(
+      applySettings({ ...ACTIVE_SETTINGS, art27RepresentativeAppointedAt: null }),
+    ).rejects.toThrow();
+    await expect(
+      applySettings({ ...ACTIVE_SETTINGS, legalDocsPublishedVersion: null }),
+    ).rejects.toThrow();
+    await expect(
+      applySettings({ ...ACTIVE_SETTINGS, catalogReviewedVersion: null }),
+    ).rejects.toThrow();
   });
 });
 
 describe('the rules', () => {
-  it('serves the active catalog to any credential, with no scope', async () => {
+  it('serves the catalog in force to any credential, with no scope', async () => {
     const tenant = await provisionTenant(['crowdsource:reports:read']);
     const response = await request(app).get('/v1/reputation/rules').set(bearer(tenant.token));
     expect(response.status).toBe(200);
@@ -157,7 +174,7 @@ describe('an award over HTTP', () => {
   });
 
   it('refuses a first-party rule to an external application, whatever scope it holds', async () => {
-    const tenant = await provisionTenant(['crowdsource:reputation:write']);
+    const tenant = await provisionWithTerms(['crowdsource:reputation:write']);
     const response = await request(app)
       .post('/v1/reputation/awards')
       .set(bearer(tenant.token))
@@ -167,7 +184,7 @@ describe('an award over HTTP', () => {
   });
 
   it('rejects a body that tries to name points, a reason or an application', async () => {
-    const tenant = await provisionTenant(['crowdsource:reputation:write']);
+    const tenant = await provisionWithTerms(['crowdsource:reputation:write']);
     for (const extra of [
       { points: 50 },
       { reason: 'trust me' },
@@ -187,7 +204,7 @@ describe('an award over HTTP', () => {
       .send(body({ evidence: undefined }));
     expect(noEvidence.status).toBe(400);
 
-    // None of those refusals, nor the 403s above, left a row behind.
+    // None of those refusals left a row behind.
     const [row] = (await getPostgresDatabase().execute(
       sql`select count(*)::int as n from reputation_transactions where application_id = ${tenant.applicationId}`,
     )) as unknown as { n: number }[];
@@ -195,25 +212,78 @@ describe('an award over HTTP', () => {
   });
 });
 
-describe('reading a person’s reputation as a service', () => {
-  it('refuses a third party until the person has consented, and says why', async () => {
-    const tenant = await provisionTenant(['crowdsource:reputation:read']);
-    const response = await request(app)
-      .get(`/v1/reputation/subjects/${person()}/balance`)
-      .set(bearer(tenant.token));
-    expect(response.status).toBe(403);
-    expect(response.body.error.details.reason).toBe('consent_required');
+describe('a reputation credential', () => {
+  it('cannot be issued without the signed terms on record', async () => {
+    await expect(provisionTenant(['crowdsource:reputation:read'])).rejects.toThrow(
+      'signed API terms',
+    );
+    await expect(provisionTenant(['crowdsource:reputation:write'])).rejects.toThrow(
+      'signed API terms',
+    );
+  });
+});
+
+describe('reading a person’s reputation as a third party', () => {
+  it.each(['credit', 'employment', 'insurance', 'immigration', 'policing'])(
+    'refuses %s outright, whatever was declared or consented',
+    async (purpose) => {
+      const tenant = await provisionWithTerms(['crowdsource:reputation:read']);
+      const response = await read(tenant.token, person(), purpose);
+      expect(response.status).toBe(403);
+      expect(response.body.error.details.reason).toBe('purpose_prohibited');
+    },
+  );
+
+  it('needs a declared purpose and the person’s consent for it, and allows housing', async () => {
+    const tenant = await provisionWithTerms(['crowdsource:reputation:read'], ['housing']);
+    const userId = person();
+    const reason = async (purpose?: string) =>
+      (await read(tenant.token, userId, purpose)).body.error?.details.reason;
+    expect(await reason()).toBe('purpose_required');
+    expect(await reason('marketplace_trust')).toBe('purpose_not_declared');
+    expect(await reason('housing')).toBe('consent_required');
+
+    const consent = (purposes: string[]) =>
+      request(app)
+        .put(`/v1/me/reputation/consents/${tenant.applicationId}`)
+        .set('x-test-oxy-user', userId)
+        .send({ purposes });
+    // A person cannot be asked to consent to what the application never declared.
+    expect((await consent(['marketplace_trust'])).status).toBe(400);
+    expect((await consent(['credit'])).status).toBe(400);
+    expect((await consent(['housing'])).status).toBe(204);
+
+    const allowed = await read(tenant.token, userId, 'housing');
+    expect(allowed.status).toBe(200);
+    expect(allowed.body).toEqual({ userId, total: 0, trustTier: 'new', reviewableByJury: true });
+
+    const listed = await request(app)
+      .get('/v1/me/reputation/consents')
+      .set('x-test-oxy-user', userId);
+    expect(listed.body.items).toHaveLength(1);
+
+    const withdrawn = await request(app)
+      .delete(`/v1/me/reputation/consents/${tenant.applicationId}`)
+      .set('x-test-oxy-user', userId);
+    expect(withdrawn.status).toBe(204);
+    expect(await reason('housing')).toBe('consent_required');
+  });
+
+  it('does not let consent given to one application open another', async () => {
+    const first = await provisionWithTerms(['crowdsource:reputation:read']);
+    const other = await provisionWithTerms(['crowdsource:reputation:read']);
+    const userId = person();
+    await request(app)
+      .put(`/v1/me/reputation/consents/${first.applicationId}`)
+      .set('x-test-oxy-user', userId)
+      .send({ purposes: ['housing'] });
+    expect((await read(other.token, userId, 'housing')).status).toBe(403);
+    expect((await read(first.token, userId, 'housing')).status).toBe(200);
   });
 
   it('needs the read scope, and there is no anonymous read', async () => {
     const tenant = await provisionTenant(['crowdsource:reports:read']);
-    expect(
-      (
-        await request(app)
-          .get(`/v1/reputation/subjects/${person()}/balance`)
-          .set(bearer(tenant.token))
-      ).status,
-    ).toBe(403);
+    expect((await read(tenant.token, person(), 'housing')).status).toBe(403);
     expect((await request(app).get(`/v1/reputation/subjects/${person()}/balance`)).status).toBe(
       401,
     );
@@ -223,7 +293,7 @@ describe('reading a person’s reputation as a service', () => {
 describe('a person over their own session', () => {
   it('reads their own full balance, and an unknown person reads as a plain zero', async () => {
     const userId = person();
-    const response = await request(app).get('/v1/me/reputation').set('x-test-oxy-user', userId);
+    const response = await mine(userId);
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
       userId,
@@ -240,15 +310,14 @@ describe('a person over their own session', () => {
   it('serves a person only their own, because no route takes a person as a parameter', async () => {
     const me = person();
     const other = person();
-    const response = await request(app).get('/v1/me/reputation').set('x-test-oxy-user', me);
-    expect(response.body.userId).toBe(me);
+    expect((await mine(me)).body.userId).toBe(me);
     expect(
       (await request(app).get(`/v1/me/${other}/reputation`).set('x-test-oxy-user', me)).status,
     ).toBe(404);
   });
 
   it('is refused to a service credential, which is not an Oxy session', async () => {
-    const tenant = await provisionTenant(['crowdsource:reputation:read']);
+    const tenant = await provisionWithTerms(['crowdsource:reputation:read']);
     expect((await request(app).get('/v1/me/reputation').set(bearer(tenant.token))).status).toBe(
       401,
     );
@@ -340,7 +409,7 @@ describe('a first-party service over HTTP', () => {
       .set(bearer(token));
     expect(summary.status).toBe(200);
     // The summary and nothing else: no split, no weights, no reliability.
-    expect(summary.body).toEqual({ userId, total: 10, trustTier: 'new' });
+    expect(summary.body).toEqual({ userId, total: 10, trustTier: 'new', reviewableByJury: true });
 
     const mineRows = await request(app)
       .get('/v1/me/reputation/transactions')
@@ -363,6 +432,18 @@ describe('a first-party service over HTTP', () => {
     }
     expect(limited?.body.error.code).toBe('rate_limited');
   }, 60_000);
+
+  it('restores over HTTP only what exists, and refuses a first party a prohibited purpose', async () => {
+    const token = await service();
+    const missing = await request(app)
+      .post('/v1/reputation/restorations')
+      .set(bearer(token))
+      .send({ sourceEventId: 'evt_missing', reason: 'reported_in_error' });
+    expect(missing.status).toBe(404);
+    const prohibited = await read(token, person(), 'credit');
+    expect(prohibited.status).toBe(403);
+    expect((await read(token, person(), 'nonsense')).status).toBe(400);
+  });
 
   it('answers a person id it cannot be with a 404', async () => {
     const token = await service();

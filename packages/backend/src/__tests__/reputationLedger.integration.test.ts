@@ -1,47 +1,48 @@
 import { randomUUID } from 'node:crypto';
-import { beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { sql } from 'drizzle-orm';
 import type { ReputationAward } from '@crowdsource.you/contracts';
 
 import type { ApiErrorCode } from '../http/apiError';
 
 const { getPostgresDatabase } = await import('../db/postgres/database');
-const { insertDecision } = await import('../db/postgres/repositories/scoped/decisions');
-const { withTenant } = await import('../db/postgres/withTenant');
 const { createTenantContext } = await import('../db/tenantScope');
 const { withTransaction } = await import('../db/transaction');
 const { ApiError } = await import('../http/apiError');
-const { setApplicationStanding } = await import('../modules/trust/applicationTrust.service');
-const { awardReputation, eraseReputation, getBalance, listTransactions, reverseTransaction } =
-  await import('../modules/reputation/reputation.service');
+const {
+  awardReputation,
+  eraseReputation,
+  getBalance,
+  listTransactions,
+  restoreDeduction,
+  reverseTransaction,
+} = await import('../modules/reputation/reputation.service');
 const { provisionTenant, startDatabase } = await import('./support/tenants');
-const { findRule } = await import('../modules/reputation/catalog');
+const { BASELINE_CATALOG, findRule } = await import('../modules/reputation/catalog');
 const { logger } = await import('../utils/logger');
-const { newPublicId } = await import('../utils/identifiers');
+const { boundCase, clearSettings, decisionFor, eventId, person, trust, applySettings } =
+  await import('./support/reputation');
+type Tenant = Awaited<ReturnType<typeof provisionTenant>>;
 
 /**
- * The reputation ledger against real PostgreSQL: what the service enforces and,
- * separately, what the database refuses whatever the service does.
+ * The reputation ledger against real PostgreSQL under catalog v4: what the service
+ * enforces and, separately, what the database refuses whatever the service does.
  *
- * Both halves are asserted on purpose. A rule only the service holds is one a
- * second code path forgets, and a rule only the database holds answers with a 500
- * where it should answer with the reason; each rule here is checked in the place
- * that owns it.
+ * Both halves are asserted on purpose. A rule only the service holds is one a second
+ * code path forgets, and a rule only the database holds answers with a 500 where it
+ * should answer with the reason.
  */
 
-beforeAll(startDatabase);
-
-type Tenant = Awaited<ReturnType<typeof provisionTenant>>;
+beforeAll(async () => {
+  await startDatabase();
+  await applySettings();
+});
+afterAll(clearSettings);
 
 /** A tenant whose application is trusted, which is what lets it move anyone's points. */
 async function trustedTenant(): Promise<Tenant> {
   const tenant = await provisionTenant();
-  await setApplicationStanding({
-    applicationId: tenant.applicationId,
-    standing: 'trusted',
-    reason: 'promotion_review_passed',
-    byOxyUserId: 'staff_test',
-  });
+  await trust(tenant);
   return tenant;
 }
 
@@ -51,8 +52,7 @@ const reporterOf = (tenant: Tenant, authority: 'first_party' | 'application' = '
   authority,
 });
 
-const person = () => `user_${randomUUID().replace(/-/g, '')}`;
-const event = () => `evt_${randomUUID().replace(/-/g, '')}`;
+const event = eventId;
 
 function award(
   over: Partial<ReputationAward> & Pick<ReputationAward, 'userId' | 'ruleId'>,
@@ -64,47 +64,14 @@ function award(
   };
 }
 
-/** A final decision of the tenant's own, from a panel that did or did not meet the rule. */
-async function decision(
+/** A decided case that names `userId` as the author: the pair a deduction has to name. */
+async function decided(
   tenant: Tenant,
-  over: Partial<{
-    status: string;
-    outcome: string;
-    jurySize: number;
-    juryWinningVotes: number;
-  }> = {},
-): Promise<string> {
-  const decisionId = newPublicId('decision');
-  await withTenant(
-    getPostgresDatabase(),
-    createTenantContext(tenant.organizationId, tenant.applicationId),
-    (tx) =>
-      insertDecision(tx, {
-        decisionId,
-        organizationId: tenant.organizationId,
-        applicationId: tenant.applicationId,
-        caseId: newPublicId('case'),
-        revision: 1,
-        status: over.status ?? 'final',
-        outcome: over.outcome ?? 'violation',
-        contextSufficiency: 'sufficient',
-        confidence: 0.9,
-        findings: [],
-        recommendedActions: [],
-        jurySize: over.jurySize ?? 5,
-        juryDecisiveVotes: over.jurySize ?? 5,
-        juryWinningVotes: over.juryWinningVotes ?? 3,
-        juryAgreement: 0.6,
-        jurySpecialistPresent: false,
-        policyVersionTaxonomy: 't',
-        policyVersionApplication: 'a',
-        policyVersionOxyConduct: 'o',
-        supersedesDecisionId: null,
-        agreeingReviewerIds: [],
-        publishedAt: new Date(),
-      }),
-  );
-  return decisionId;
+  userId: string,
+  over: Parameters<typeof decisionFor>[2] = {},
+): Promise<{ caseId: string; decisionId: string }> {
+  const caseId = await boundCase(tenant, userId);
+  return { caseId, decisionId: await decisionFor(tenant, caseId, over) };
 }
 
 async function refusal(promise: Promise<unknown>): Promise<InstanceType<typeof ApiError>> {
@@ -347,39 +314,91 @@ describe('the limits the ledger enforces', () => {
 });
 
 describe('a human decision before any deduction', () => {
-  it('refuses a deduction that names no decision', async () => {
+  it('refuses a deduction that names no decision, or a decision with no case', async () => {
     const tenant = await trustedTenant();
-    const error = await refusal(
-      awardReputation(reporterOf(tenant), award({ userId: person(), ruleId: 'lease_default' })),
-    );
-    expect(error.code).toBe('invalid_request');
-    expect(error.message).toContain('decisionId');
+    const userId = person();
+    const { decisionId } = await decided(tenant, userId);
+    for (const extra of [{}, { decisionId }]) {
+      const error = await refusal(
+        awardReputation(reporterOf(tenant), award({ userId, ruleId: 'lease_default', ...extra })),
+      );
+      expect(error.code).toBe('invalid_request');
+      expect(error.message).toContain('caseId');
+    }
   });
 
-  it('refuses a decisionId on an automatic action', async () => {
+  it('refuses a decision on an automatic action', async () => {
     const tenant = await trustedTenant();
+    const userId = person();
     const error = await refusal(
       awardReputation(
         reporterOf(tenant),
-        award({ userId: person(), ruleId: 'lease_signed', decisionId: await decision(tenant) }),
+        award({ userId, ruleId: 'lease_signed', ...(await decided(tenant, userId)) }),
       ),
     );
     expect(error.code).toBe('invalid_request');
   });
 
-  it('refuses a decision that does not exist for this application, including another tenant’s', async () => {
+  it('refuses a decision that does not exist for this application, including another tenant\u2019s', async () => {
     const tenant = await trustedTenant();
     const other = await trustedTenant();
-    const theirs = await decision(other);
-    for (const decisionId of ['dec_does_not_exist', theirs]) {
+    const userId = person();
+    const theirs = await decided(other, userId);
+    const caseId = await boundCase(tenant, userId);
+    for (const decisionId of ['dec_does_not_exist', theirs.decisionId]) {
       const error = await refusal(
         awardReputation(
           reporterOf(tenant),
-          award({ userId: person(), ruleId: 'lease_default', decisionId }),
+          award({ userId, ruleId: 'lease_default', caseId, decisionId }),
         ),
       );
       expect(error.code, decisionId).toBe('invalid_request');
     }
+  });
+
+  it('binds the decision to the case: a decision about another case is refused', async () => {
+    const tenant = await trustedTenant();
+    const userId = person();
+    const first = await decided(tenant, userId);
+    const otherCase = await boundCase(tenant, userId);
+    const error = await refusal(
+      awardReputation(
+        reporterOf(tenant),
+        award({ userId, ruleId: 'lease_default', decisionId: first.decisionId, caseId: otherCase }),
+      ),
+    );
+    expect(error.code).toBe('unprocessable_envelope');
+    expect(error.message).toContain('not about this case');
+  });
+
+  it('binds the decision to the person: nobody else can be charged with it', async () => {
+    const tenant = await trustedTenant();
+    const subject = person();
+    const stranger = person();
+    const pair = await decided(tenant, subject);
+    const error = await refusal(
+      awardReputation(
+        reporterOf(tenant),
+        award({ userId: stranger, ruleId: 'lease_default', ...pair }),
+      ),
+    );
+    expect(error.code).toBe('unprocessable_envelope');
+    expect(error.message).toContain('does not name this person');
+    expect((await listTransactions(stranger, 50, 0)).total).toBe(0);
+  });
+
+  it('does not accept the reporter of the case as its author', async () => {
+    const tenant = await trustedTenant();
+    const reporter = person();
+    const caseId = await boundCase(tenant, reporter, 'reporter');
+    const decisionId = await decisionFor(tenant, caseId);
+    const error = await refusal(
+      awardReputation(
+        reporterOf(tenant),
+        award({ userId: reporter, ruleId: 'lease_default', caseId, decisionId }),
+      ),
+    );
+    expect(error.message).toContain('does not name this person');
   });
 
   it.each([
@@ -390,30 +409,36 @@ describe('a human decision before any deduction', () => {
     ['a bare majority of seven', { jurySize: 7, juryWinningVotes: 4 }, 'unprocessable_envelope'],
     ['an inconclusive outcome', { outcome: 'inconclusive' }, 'unprocessable_envelope'],
     ['a no-violation outcome', { outcome: 'no_violation' }, 'unprocessable_envelope'],
+    ['no finding against the author', { findings: [] }, 'unprocessable_envelope'],
   ])('refuses %s', async (_name, over, code) => {
     const tenant = await trustedTenant();
     const userId = person();
     const error = await refusal(
       awardReputation(
         reporterOf(tenant),
-        award({ userId, ruleId: 'lease_default', decisionId: await decision(tenant, over) }),
+        award({ userId, ruleId: 'lease_default', ...(await decided(tenant, userId, over)) }),
       ),
     );
     expect(error.code).toBe(code as ApiErrorCode);
     expect((await listTransactions(userId, 50, 0)).total).toBe(0);
   });
 
-  it('writes the deduction with its decision, an appeal window and the same reason the catalog gives', async () => {
+  it('writes the deduction with its decision and case, and an appeal window', async () => {
     const tenant = await trustedTenant();
     const userId = person();
-    const decisionId = await decision(tenant, { jurySize: 5, juryWinningVotes: 3 });
+    const pair = await decided(tenant, userId);
     const now = new Date('2026-12-03T10:00:00.000Z');
     const { transaction } = await awardReputation(
       reporterOf(tenant),
-      award({ userId, ruleId: 'lease_default', decisionId }),
+      award({ userId, ruleId: 'lease_default', ...pair }),
       now,
     );
-    expect(transaction).toMatchObject({ points: -12, decisionId, category: 'penalty' });
+    expect(transaction).toMatchObject({
+      points: -12,
+      ...pair,
+      category: 'penalty',
+      expiresAt: null,
+    });
     expect(transaction.appealableUntil?.toISOString()).toBe('2027-01-02T10:00:00.000Z');
     expect(await getBalance(userId)).toMatchObject({
       total: -12,
@@ -426,13 +451,10 @@ describe('a human decision before any deduction', () => {
   it('lets one decision change one person under one rule once', async () => {
     const tenant = await trustedTenant();
     const userId = person();
-    const decisionId = await decision(tenant);
-    await awardReputation(
-      reporterOf(tenant),
-      award({ userId, ruleId: 'lease_default', decisionId }),
-    );
+    const pair = await decided(tenant, userId);
+    await awardReputation(reporterOf(tenant), award({ userId, ruleId: 'lease_default', ...pair }));
     const error = await refusal(
-      awardReputation(reporterOf(tenant), award({ userId, ruleId: 'lease_default', decisionId })),
+      awardReputation(reporterOf(tenant), award({ userId, ruleId: 'lease_default', ...pair })),
     );
     expect(error.code).toBe('conflict');
     expect((await getBalance(userId)).total).toBe(-12);
@@ -450,76 +472,122 @@ describe('a human decision before any deduction', () => {
       award({
         userId,
         ruleId: 'peer_validated',
-        decisionId: await decision(tenant, { outcome: 'no_violation' }),
+        ...(await decided(tenant, userId, { outcome: 'no_violation' })),
       }),
     );
     expect(transaction.points).toBe(8);
   });
+
+  it('records no deduction against an account marked as protected from them', async () => {
+    const tenant = await trustedTenant();
+    const userId = person();
+    await getPostgresDatabase().execute(
+      sql`insert into reputation_subjects (user_id, no_deductions) values (${userId}, true)`,
+    );
+    const { transaction } = await awardReputation(
+      reporterOf(tenant),
+      award({ userId, ruleId: 'lease_default', ...(await decided(tenant, userId)) }),
+    );
+    expect(transaction.points).toBe(0);
+    expect(transaction.reason).toContain('No deduction applies');
+  });
 });
 
 describe('a reversal', () => {
-  it('undoes a deduction with only a reason, nets to zero and is idempotent', async () => {
+  const deduct = async (tenant: Tenant, userId: string) => {
+    const sourceEventId = event();
+    const { transaction } = await awardReputation(
+      reporterOf(tenant),
+      award({ userId, sourceEventId, ruleId: 'lease_default', ...(await decided(tenant, userId)) }),
+    );
+    return { transaction, sourceEventId };
+  };
+
+  it('restores a deduction for the application that reported it, once', async () => {
+    const tenant = await trustedTenant();
+    const userId = person();
+    const { transaction, sourceEventId } = await deduct(tenant, userId);
+    const reversal = await restoreDeduction(reporterOf(tenant), {
+      sourceEventId,
+      reason: 'obligation_settled',
+    });
+    expect(reversal).toMatchObject({
+      points: 12,
+      reversedTransactionId: transaction.id,
+      reversalBasis: 'resolved',
+      reason: 'The obligation was settled, so the points were returned.',
+    });
+    expect((await getBalance(userId)).total).toBe(0);
+
+    const again = await restoreDeduction(reporterOf(tenant), {
+      sourceEventId,
+      reason: 'obligation_settled',
+    });
+    expect(again.id).toBe(reversal.id);
+    expect((await listTransactions(userId, 50, 0)).total).toBe(2);
+  });
+
+  it('never restores another application\u2019s report, or a gain', async () => {
+    const tenant = await trustedTenant();
+    const other = await trustedTenant();
+    const userId = person();
+    const { sourceEventId } = await deduct(tenant, userId);
+    expect(
+      (
+        await refusal(
+          restoreDeduction(reporterOf(other), { sourceEventId, reason: 'reported_in_error' }),
+        )
+      ).code,
+    ).toBe('not_found');
+    const gain = event();
+    await awardReputation(
+      reporterOf(tenant),
+      award({ userId, sourceEventId: gain, ruleId: 'lease_signed' }),
+    );
+    expect(
+      (
+        await refusal(
+          restoreDeduction(reporterOf(tenant), {
+            sourceEventId: gain,
+            reason: 'reported_in_error',
+          }),
+        )
+      ).code,
+    ).toBe('invalid_request');
+  });
+
+  it('will not take points away without a decision, except as an integrity reversal', async () => {
     const tenant = await trustedTenant();
     const userId = person();
     const { transaction } = await awardReputation(
       reporterOf(tenant),
-      award({ userId, ruleId: 'lease_default', decisionId: await decision(tenant) }),
+      award({ userId, ruleId: 'lease_signed' }),
     );
-    const done = await reverseTransaction(transaction.id, {
+    for (const basis of ['decision', 'resolved'] as const) {
+      const error = await refusal(
+        reverseTransaction(transaction.id, { reviewedByUserId: null, reason: 'No.', basis }),
+      );
+      expect(error.code, basis).toBe('invalid_request');
+    }
+    const fraud = await reverseTransaction(transaction.id, {
       reviewedByUserId: null,
-      reason: 'The debt was paid.',
+      reason: 'Fabricated.',
+      basis: 'tenant_fraud',
     });
-    expect(done.original.status).toBe('reversed');
-    expect(done.reversal).toMatchObject({
-      points: 12,
-      reversedTransactionId: transaction.id,
-      reason: 'The debt was paid.',
-      ruleId: 'lease_default',
+    expect(fraud.reversal).toMatchObject({
+      points: -10,
+      reversalBasis: 'tenant_fraud',
+      decisionId: null,
     });
-    expect((await getBalance(userId)).total).toBe(0);
-
-    const again = await reverseTransaction(transaction.id, { reviewedByUserId: null, reason: 'x' });
-    expect(again.reversal.id).toBe(done.reversal.id);
-    expect((await listTransactions(userId, 50, 0)).total).toBe(2);
-  });
-
-  it('will not take points away without the decision behind it', async () => {
-    const tenant = await trustedTenant();
-    const { transaction } = await awardReputation(
-      reporterOf(tenant),
-      award({ userId: person(), ruleId: 'lease_signed' }),
-    );
-    const error = await refusal(
-      reverseTransaction(transaction.id, { reviewedByUserId: null, reason: 'No.' }),
-    );
-    expect(error.code).toBe('invalid_request');
-
-    const withDecision = await reverseTransaction(transaction.id, {
-      reviewedByUserId: null,
-      reason: 'The lease was never signed.',
-      decisionId: await decision(tenant),
-    });
-    expect(withDecision.reversal.points).toBe(-10);
   });
 
   it('never reverses a reversal, and an unknown id is a 404', async () => {
     const tenant = await trustedTenant();
-    const { transaction } = await awardReputation(
-      reporterOf(tenant),
-      award({ userId: person(), ruleId: 'lease_default', decisionId: await decision(tenant) }),
-    );
-    const { reversal } = await reverseTransaction(transaction.id, {
-      reviewedByUserId: null,
-      reason: 'paid',
-    });
-    expect(
-      (await refusal(reverseTransaction(reversal.id, { reviewedByUserId: null, reason: 'x' })))
-        .code,
-    ).toBe('conflict');
-    expect(
-      (await refusal(reverseTransaction('rpx_missing', { reviewedByUserId: null, reason: 'x' })))
-        .code,
-    ).toBe('not_found');
+    const { transaction } = await deduct(tenant, person());
+    const review = { reviewedByUserId: null, reason: 'paid', basis: 'resolved' as const };
+    const { reversal } = await reverseTransaction(transaction.id, review);
+    expect((await refusal(reverseTransaction(reversal.id, review))).code).toBe('conflict');
+    expect((await refusal(reverseTransaction('rpx_missing', review))).code).toBe('not_found');
   });
 
   it('clears the verification a reversal of personhood_verified undoes', async () => {
@@ -533,7 +601,8 @@ describe('a reversal', () => {
     await reverseTransaction(transaction.id, {
       reviewedByUserId: null,
       reason: 'Found to be a duplicate account.',
-      decisionId: await decision(tenant),
+      basis: 'decision',
+      decisionId: 'dec_duplicate_review',
     });
     expect(await getBalance(userId)).toMatchObject({ total: 0, trustTier: 'new' });
   });
@@ -578,6 +647,35 @@ describe('what the database refuses whatever the service does', () => {
     );
     // With a decision it is accepted.
     await insert({ points: -1, category: 'penalty', decision_id: 'dec_x' });
+  });
+
+  it('lets only a collusion or fraud reversal take points without a decision', async () => {
+    const original = `rpx_${randomUUID().replace(/-/g, '')}`;
+    await insert({ id: original, points: 5 });
+    expect(
+      await constraintOf(
+        insert({
+          points: -5,
+          category: 'penalty',
+          reversed_transaction_id: original,
+          reversal_basis: 'resolved',
+        }),
+      ),
+    ).toBe('reputation_transactions_deduction_decision_check');
+    await insert({
+      points: -5,
+      category: 'penalty',
+      reversed_transaction_id: original,
+      reversal_basis: 'collusion',
+    });
+  });
+
+  it('refuses a scoring switch with a legal gate missing, whatever writes it', async () => {
+    expect(
+      await constraintOf(
+        db().execute(sql`update reputation_settings set active = true, dpia_closed_at = null`),
+      ),
+    ).toBe('reputation_settings_active_gates_check');
   });
 
   it('exempts only the rows moved from Oxy, which wrote deductions before the rule existed', async () => {
@@ -692,7 +790,7 @@ describe('account erasure', () => {
       award({ userId: bystander, actorId: erased, ruleId: 'endorsement_received' }),
     );
 
-    const counts = await withTransaction((tx) => eraseReputation(tx, erased));
+    const counts = await withTransaction((tx) => eraseReputation(tx, erased, 'erased-account'));
     expect(counts).toMatchObject({
       transactionsDeleted: 2,
       actorsDetached: 1,
@@ -709,7 +807,9 @@ describe('account erasure', () => {
     // The bystander keeps the points: their ledger is not the erased person's to take.
     expect((await getBalance(bystander)).total).toBe(2);
 
-    expect(await withTransaction((tx) => eraseReputation(tx, erased))).toMatchObject({
+    expect(
+      await withTransaction((tx) => eraseReputation(tx, erased, 'erased-account')),
+    ).toMatchObject({
       transactionsDeleted: 0,
       balancesDeleted: 0,
     });
@@ -719,7 +819,7 @@ describe('account erasure', () => {
 describe('cooldowns and anomaly alerts', () => {
   it('refuses a repeat inside a rule\u2019s cooldown', async () => {
     // No v4 rule has a cooldown; the field is part of the catalog and is enforced.
-    const rule = findRule('lease_completed') as { cooldownInMinutes: number };
+    const rule = findRule(BASELINE_CATALOG, 'lease_completed') as { cooldownInMinutes: number };
     rule.cooldownInMinutes = 60;
     try {
       const tenant = await trustedTenant();

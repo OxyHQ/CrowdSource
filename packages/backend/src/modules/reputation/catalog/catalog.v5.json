@@ -1,0 +1,653 @@
+{
+  "version": 5,
+  "status": "proposed",
+  "formula": "generic",
+  "announcedAt": "2026-12-03T00:00:00.000Z",
+  "legalReview": {
+    "reviewed": true,
+    "reviewedBy": "Legal",
+    "reviewedOn": "2026-12-03"
+  },
+  "notes": [
+    "The generic catalog: generic actions with fixed severity tiers 0.01 / 1 / 10 / 50. An application reports which action happened and shows the evidence; it never sends a points value and has no catalog of its own.",
+    "Takes effect only from the date recorded in the reputation settings (nextCatalogEffectiveFrom), at least 30 days after announcement, never retroactive except fraud and collusion reversals. A row keeps the version that priced it.",
+    "Never about purchases, payments, subscriptions or Plus, donations, FairCoin holdings, municipal debts or fines, completing a public-service procedure, protected grounds, criminal, police or court data, opinions, health, private life, being reported, losing as a jury minority, exercising a right or not using a product.",
+    "A losing jury minority costs nothing; good-faith mistakes and mere repetition of a report cost nothing."
+  ],
+  "generic": {
+    "severityPoints": {
+      "minimal": 0.01,
+      "minor": 1,
+      "serious": 10,
+      "very_serious": 50
+    },
+    "clamp": {
+      "min": -50,
+      "max": 50
+    },
+    "dailyDecay": {
+      "base": 0.5,
+      "day": "utc",
+      "appliesTo": [
+        "content_published",
+        "content_commented",
+        "content_shared",
+        "event_attended",
+        "report_confirmed"
+      ]
+    },
+    "perSourceDecay": {
+      "windowDays": 30,
+      "freePoints": 1,
+      "divisor": 50
+    },
+    "sourceWeight": {
+      "version": 1,
+      "formula": "sw-v1",
+      "intercept": 0.5,
+      "reliability": {
+        "coefficient": 0.6,
+        "priorReviewed": 20
+      },
+      "users": {
+        "coefficient": 0.25,
+        "saturationLog10": 6,
+        "windowDays": 90
+      },
+      "age": {
+        "coefficient": 0.15,
+        "saturationMonths": 36
+      },
+      "clamp": {
+        "min": 0.5,
+        "max": 1.5
+      },
+      "newSource": 0.5,
+      "recompute": "monthly",
+      "smoothing": 0.5,
+      "fraud": {
+        "weight": 0,
+        "revokeCredentials": true,
+        "reverseEvents": true
+      }
+    },
+    "reciprocity": {
+      "windowDays": 90,
+      "mutualShare": 0.7,
+      "maxCounterparties": 3,
+      "minAwards": 3
+    },
+    "floorTotal": 0,
+    "prohibitedPurposes": ["credit", "employment", "insurance", "immigration", "policing"]
+  },
+  "rules": [
+    {
+      "ruleId": "content_published",
+      "severity": "minimal",
+      "direction": "gain",
+      "context": "content",
+      "basis": "content_authored",
+      "category": "content",
+      "description": "You published something",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": true,
+      "evidence": {
+        "kinds": ["signed_event"],
+        "counterpartyAloneCounts": false
+      },
+      "limits": {
+        "perPersonPerDay": 100
+      }
+    },
+    {
+      "ruleId": "content_commented",
+      "severity": "minimal",
+      "direction": "gain",
+      "context": "content",
+      "basis": "content_authored",
+      "category": "content",
+      "description": "You commented",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": true,
+      "evidence": {
+        "kinds": ["signed_event"],
+        "counterpartyAloneCounts": false
+      },
+      "limits": {
+        "perPersonPerDay": 100
+      }
+    },
+    {
+      "ruleId": "content_shared",
+      "severity": "minimal",
+      "direction": "gain",
+      "context": "content",
+      "basis": "content_authored",
+      "category": "content",
+      "description": "You shared or reposted something",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": true,
+      "evidence": {
+        "kinds": ["signed_event"],
+        "counterpartyAloneCounts": false
+      },
+      "limits": {
+        "perPersonPerDay": 100
+      }
+    },
+    {
+      "ruleId": "content_breach_minor",
+      "severity": "minor",
+      "direction": "deduction",
+      "context": "content",
+      "basis": "content_policy_finding",
+      "category": "penalty",
+      "description": "A jury confirmed a mild rule breach in something you posted, such as spam",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": false,
+      "subjectRole": "author",
+      "expiresAfterMonths": 12,
+      "evidence": {
+        "kinds": ["jury_decision"],
+        "counterpartyAloneCounts": false
+      }
+    },
+    {
+      "ruleId": "content_breach_serious",
+      "severity": "serious",
+      "direction": "deduction",
+      "context": "content",
+      "basis": "content_policy_finding",
+      "category": "penalty",
+      "description": "A jury confirmed serious harm, such as harassment, impersonation or content fraud",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": false,
+      "subjectRole": "author",
+      "expiresAfterMonths": 12,
+      "evidence": {
+        "kinds": ["jury_decision"],
+        "counterpartyAloneCounts": false
+      }
+    },
+    {
+      "ruleId": "content_breach_very_serious",
+      "severity": "very_serious",
+      "direction": "deduction",
+      "context": "content",
+      "basis": "content_policy_finding",
+      "category": "penalty",
+      "description": "A jury confirmed very serious harm. Crimes go to the authorities, and criminal records are never imported",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": false,
+      "subjectRole": "author",
+      "expiresAfterMonths": 12,
+      "evidence": {
+        "kinds": ["jury_decision"],
+        "counterpartyAloneCounts": false
+      }
+    },
+    {
+      "ruleId": "endorsement_received",
+      "severity": "minor",
+      "direction": "gain",
+      "context": "community",
+      "basis": "community_signal",
+      "category": "social",
+      "description": "Another person endorsed you (once per endorser, for up to 10 endorsers)",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": true,
+      "supersedes": ["endorsement_received"],
+      "requiresActor": true,
+      "evidence": {
+        "kinds": ["signed_event"],
+        "counterpartyAloneCounts": false
+      },
+      "limits": {
+        "perPersonLifetime": 10,
+        "perActorPerDay": 300,
+        "oncePerActorPerPerson": true
+      },
+      "actor": {
+        "excludeTiers": ["restricted"],
+        "minTenureDays": 30
+      }
+    },
+    {
+      "ruleId": "personhood_verified",
+      "severity": "serious",
+      "direction": "gain",
+      "context": "community",
+      "basis": "identity_verification",
+      "category": "trust",
+      "description": "You became a verified real person (earned once; never assigned or bought)",
+      "cooldownInMinutes": 0,
+      "oncePerUser": true,
+      "reportableBy": "first_party",
+      "automatic": true,
+      "evidence": {
+        "kinds": ["signed_event"],
+        "counterpartyAloneCounts": false
+      },
+      "supersedes": ["personhood_verified"]
+    },
+    {
+      "ruleId": "juror_vote_accurate",
+      "severity": "minor",
+      "direction": "gain",
+      "context": "community",
+      "basis": "jury_service",
+      "category": "trust",
+      "description": "Your jury vote matched the answer on a control case",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": true,
+      "evidence": {
+        "kinds": ["signed_event"],
+        "counterpartyAloneCounts": false
+      },
+      "limits": {
+        "perPersonPerDay": 10
+      },
+      "supersedes": ["validation_correct"]
+    },
+    {
+      "ruleId": "vouch_proven_fake",
+      "severity": "serious",
+      "direction": "deduction",
+      "context": "community",
+      "basis": "identity_verification",
+      "category": "penalty",
+      "description": "Someone you vouched for was proven fake (up to your stake, at most 50 points in 30 days)",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": false,
+      "subjectRole": "author",
+      "expiresAfterMonths": 12,
+      "evidence": {
+        "kinds": ["jury_decision"],
+        "counterpartyAloneCounts": false
+      },
+      "limits": {
+        "deductionCap": {
+          "points": 50,
+          "windowDays": 30
+        }
+      },
+      "supersedes": ["vouch_cascade_slashed", "vouch_slashed"]
+    },
+    {
+      "ruleId": "agreement_formalized",
+      "severity": "serious",
+      "direction": "gain",
+      "context": "dealings",
+      "basis": "agreement_event",
+      "category": "trust",
+      "description": "An agreement was formalized, with third-party evidence",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": true,
+      "requiresActor": true,
+      "evidence": {
+        "kinds": ["signed_event", "document_digest", "counterparty_attestation"],
+        "counterpartyAloneCounts": false
+      },
+      "pair": {
+        "windowDays": 90
+      },
+      "supersedes": ["lease_signed"]
+    },
+    {
+      "ruleId": "agreement_fulfilled",
+      "severity": "serious",
+      "direction": "gain",
+      "context": "dealings",
+      "basis": "agreement_event",
+      "category": "trust",
+      "description": "An agreement was fulfilled, with third-party evidence",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": true,
+      "requiresActor": true,
+      "evidence": {
+        "kinds": ["signed_event", "document_digest", "counterparty_attestation"],
+        "counterpartyAloneCounts": false
+      },
+      "pair": {
+        "windowDays": 90
+      },
+      "supersedes": ["lease_completed"]
+    },
+    {
+      "ruleId": "agreement_fulfilled_clean",
+      "severity": "serious",
+      "direction": "gain",
+      "context": "dealings",
+      "basis": "agreement_event",
+      "category": "trust",
+      "description": "An agreement ended cleanly, with third-party evidence",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": true,
+      "requiresActor": true,
+      "evidence": {
+        "kinds": ["signed_event", "document_digest", "counterparty_attestation"],
+        "counterpartyAloneCounts": false
+      },
+      "pair": {
+        "windowDays": 90
+      },
+      "supersedes": ["clean_moveout"]
+    },
+    {
+      "ruleId": "dispute_resolved",
+      "severity": "minor",
+      "direction": "gain",
+      "context": "dealings",
+      "basis": "agreement_event",
+      "category": "trust",
+      "description": "A dispute was resolved by agreement, signed by both sides",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": true,
+      "requiresActor": true,
+      "requiresTarget": true,
+      "evidence": {
+        "kinds": ["signed_event"],
+        "counterpartyAloneCounts": false
+      },
+      "limits": {
+        "oncePerTarget": true
+      }
+    },
+    {
+      "ruleId": "agreement_breach_minor",
+      "severity": "minor",
+      "direction": "deduction",
+      "context": "dealings",
+      "basis": "agreement_event",
+      "category": "penalty",
+      "description": "A jury confirmed a late or minor breach, after prior notice",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": false,
+      "subjectRole": "author",
+      "expiresAfterMonths": 12,
+      "evidence": {
+        "kinds": ["jury_decision"],
+        "counterpartyAloneCounts": false
+      },
+      "attestations": ["prior_notice_given"]
+    },
+    {
+      "ruleId": "agreement_default",
+      "severity": "serious",
+      "direction": "deduction",
+      "context": "dealings",
+      "basis": "agreement_event",
+      "category": "penalty",
+      "description": "A jury confirmed a default on a certain, due and undisputed debt after prior notice. Reversed when it is paid",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": false,
+      "subjectRole": "author",
+      "expiresAfterMonths": 12,
+      "evidence": {
+        "kinds": ["jury_decision"],
+        "counterpartyAloneCounts": false
+      },
+      "attestations": ["debt_certain", "debt_due", "debt_undisputed", "prior_notice_given"],
+      "supersedes": ["lease_default"]
+    },
+    {
+      "ruleId": "event_attended",
+      "severity": "minimal",
+      "direction": "gain",
+      "context": "in_person",
+      "basis": "in_person_event",
+      "category": "physical",
+      "description": "You attended an event, attested by its organizer",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": true,
+      "requiresActor": true,
+      "requiresTarget": true,
+      "evidence": {
+        "kinds": ["signed_event"],
+        "counterpartyAloneCounts": false
+      },
+      "limits": {
+        "oncePerTarget": true,
+        "perPersonPerDay": 20
+      }
+    },
+    {
+      "ruleId": "interaction_attested",
+      "severity": "serious",
+      "direction": "gain",
+      "context": "in_person",
+      "basis": "in_person_event",
+      "category": "physical",
+      "description": "A counterparty attested an in-person interaction with you",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": true,
+      "requiresActor": true,
+      "evidence": {
+        "kinds": ["counterparty_attestation"],
+        "counterpartyAloneCounts": true
+      },
+      "pair": {
+        "windowDays": 90
+      },
+      "supersedes": ["real_life_attested"]
+    },
+    {
+      "ruleId": "event_organized",
+      "severity": "minor",
+      "direction": "gain",
+      "context": "in_person",
+      "basis": "in_person_event",
+      "category": "physical",
+      "description": "You organized an event that at least five independent verified people attended",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": true,
+      "requiresTarget": true,
+      "evidence": {
+        "kinds": ["signed_event"],
+        "counterpartyAloneCounts": false
+      },
+      "limits": {
+        "oncePerTarget": true
+      },
+      "independentAttendees": {
+        "min": 5,
+        "attendanceRuleId": "event_attended",
+        "reciprocalWindowDays": 90
+      }
+    },
+    {
+      "ruleId": "good_deed_verified",
+      "severity": "minor",
+      "direction": "gain",
+      "context": "in_person",
+      "basis": "in_person_event",
+      "category": "physical",
+      "description": "A good deed of yours was verified, with the consent of those involved",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": true,
+      "evidence": {
+        "kinds": ["signed_event", "counterparty_attestation"],
+        "counterpartyAloneCounts": true
+      },
+      "requiresActor": true,
+      "limits": {
+        "perPersonPerDay": 3
+      }
+    },
+    {
+      "ruleId": "vouched_in_person",
+      "severity": "minor",
+      "direction": "gain",
+      "context": "in_person",
+      "basis": "identity_verification",
+      "category": "physical",
+      "description": "Someone vouched for you in person, putting a stake on it",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": true,
+      "requiresActor": true,
+      "evidence": {
+        "kinds": ["counterparty_attestation"],
+        "counterpartyAloneCounts": true
+      },
+      "limits": {
+        "oncePerActorPerPerson": true
+      },
+      "supersedes": ["personhood_vouched"]
+    },
+    {
+      "ruleId": "misconduct_minor",
+      "severity": "minor",
+      "direction": "deduction",
+      "context": "in_person",
+      "basis": "in_person_conduct_finding",
+      "category": "penalty",
+      "description": "A jury confirmed mild in-person misconduct",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": false,
+      "subjectRole": "author",
+      "expiresAfterMonths": 12,
+      "evidence": {
+        "kinds": ["jury_decision"],
+        "counterpartyAloneCounts": false
+      }
+    },
+    {
+      "ruleId": "misconduct_serious",
+      "severity": "serious",
+      "direction": "deduction",
+      "context": "in_person",
+      "basis": "in_person_conduct_finding",
+      "category": "penalty",
+      "description": "A jury confirmed serious in-person misconduct",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": false,
+      "subjectRole": "author",
+      "expiresAfterMonths": 12,
+      "evidence": {
+        "kinds": ["jury_decision"],
+        "counterpartyAloneCounts": false
+      }
+    },
+    {
+      "ruleId": "misconduct_very_serious",
+      "severity": "very_serious",
+      "direction": "deduction",
+      "context": "in_person",
+      "basis": "in_person_conduct_finding",
+      "category": "penalty",
+      "description": "A jury confirmed very serious in-person misconduct",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": false,
+      "subjectRole": "author",
+      "expiresAfterMonths": 12,
+      "evidence": {
+        "kinds": ["jury_decision"],
+        "counterpartyAloneCounts": false
+      }
+    },
+    {
+      "ruleId": "report_confirmed",
+      "severity": "minor",
+      "direction": "gain",
+      "context": "moderation",
+      "basis": "report_accuracy",
+      "category": "moderation",
+      "description": "A jury confirmed a report you made",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": false,
+      "subjectRole": "reporter",
+      "evidence": {
+        "kinds": ["jury_decision"],
+        "counterpartyAloneCounts": false
+      }
+    },
+    {
+      "ruleId": "report_bad_faith",
+      "severity": "minor",
+      "direction": "deduction",
+      "context": "moderation",
+      "basis": "report_accuracy",
+      "category": "penalty",
+      "description": "A jury found a report of yours was clearly made in bad faith (DSA art. 23)",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "application",
+      "automatic": false,
+      "subjectRole": "reporter",
+      "expiresAfterMonths": 12,
+      "findingCodes": ["platform_abuse.report_abuse"],
+      "evidence": {
+        "kinds": ["jury_decision"],
+        "counterpartyAloneCounts": false
+      }
+    },
+    {
+      "ruleId": "juror_vote_against_evidence",
+      "severity": "serious",
+      "direction": "deduction",
+      "context": "moderation",
+      "basis": "jury_service",
+      "category": "penalty",
+      "description": "A control case showed you voted against the evidence",
+      "cooldownInMinutes": 0,
+      "oncePerUser": false,
+      "reportableBy": "first_party",
+      "automatic": false,
+      "subjectRole": "author",
+      "expiresAfterMonths": 12,
+      "evidence": {
+        "kinds": ["jury_decision"],
+        "counterpartyAloneCounts": false
+      },
+      "supersedes": ["validation_incorrect"]
+    }
+  ]
+}

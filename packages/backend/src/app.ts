@@ -20,6 +20,7 @@ import { identityRouter } from './modules/tenancy/identity.routes';
 import { reportsRouter } from './modules/ingestion/reports.routes';
 import { reviewsRouter } from './modules/review/reviews.routes';
 import { reputationRouter } from './modules/reputation/reputation.routes';
+import { reputationStaffRouter } from './modules/reputation/reputationStaff.routes';
 import { reviewerRouter } from './modules/reviewer/reviewer.routes';
 import { assignmentsRouter } from './modules/sortition/assignments.routes';
 import { webhookEndpointsRouter } from './modules/webhooks/webhookEndpoints.routes';
@@ -165,6 +166,8 @@ export function createApp({ traffic }: { traffic?: EcosystemTraffic } = {}): Exp
    */
   v1.use(consoleRouter);
   v1.use(trustSafetyRouter);
+  // Trust & Safety's reputation controls: the same session and staff roles.
+  v1.use(reputationStaffRouter);
 
   app.use('/v1', v1);
 
