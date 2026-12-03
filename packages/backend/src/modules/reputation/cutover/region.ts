@@ -15,9 +15,11 @@ import { digestOfRows, type MovedRow } from './rows';
  *
  *  - somebody who may not be processed moves nothing;
  *  - somebody who may, but has a ledger row naming somebody who may not (as its
- *    creator, reviewer, target or in its metadata), is held back too;
+ *    creator or reviewer, or anywhere in its target, source id, reason or
+ *    metadata), is held back too;
  *  - a reversal and the row it reverses move together;
- *  - a vouch or a civic history record moves only if everybody it names moves.
+ *  - a vouch or a civic history record moves only if everybody it names moves,
+ *    its payload included.
  *
  * What a row only implies is not seen here: Oxy's `endorsement:<sha256>` source id
  * is a pseudonym of the (endorser, member) pair, and the endorser is not resolved
@@ -57,23 +59,44 @@ function strings(value: unknown): string[] {
 }
 
 /**
- * Who a ledger row names. A target or a metadata value counts when it is an account
- * the export knows: other targets (an endorsement edge) are not people.
+ * The accounts written anywhere inside a value, bare or as a part of a longer key
+ * (a DID ends in one). Only ids the export knows count: an endorsement edge or a
+ * post is not a person.
  */
+function mentions(value: unknown, accounts: ReadonlySet<string>): string[] {
+  return strings(value)
+    .flatMap((text) => text.split(/[^A-Za-z0-9_-]+/))
+    .filter((part) => accounts.has(part));
+}
+
+/** Who a ledger row names: its person columns, and anyone its free fields mention. */
 function peopleOfRow(row: MovedRow, accounts: ReadonlySet<string>): string[] {
-  const mentioned = [
-    ...(row.target_entity_type === 'user' ? ids(row.target_entity_id) : []),
-    ...(row.metadata === null ? [] : strings(JSON.parse(row.metadata))),
-  ].filter((value) => accounts.has(value));
-  return [...ids(row.user_id, row.created_by_user_id, row.reviewed_by_user_id), ...mentioned];
+  return [
+    ...ids(row.user_id, row.created_by_user_id, row.reviewed_by_user_id),
+    ...mentions(
+      [
+        row.target_entity_id,
+        row.source_event_id,
+        row.reason,
+        row.metadata === null ? null : JSON.parse(row.metadata),
+      ],
+      accounts,
+    ),
+  ];
 }
 
 const vouchPeople = (row: Export['civic']['vouches'][number]): string[] => {
   const vouch = parseDocument(row);
   return ids(vouch.voucher_user_id, vouch.subject_user_id);
 };
-const historyPeople = (row: Export['civic']['history'][number]): string[] =>
-  ids(...(parseDocument(row).userIds as unknown[]));
+/** A history record is stored verbatim, and its payload can name more than `userIds`. */
+function historyPeople(
+  row: Export['civic']['history'][number],
+  accounts: ReadonlySet<string>,
+): string[] {
+  const record = parseDocument(row);
+  return [...ids(...(record.userIds as unknown[])), ...mentions(record.body, accounts)];
+}
 const bindingPeople = (row: Export['conduct']['bindings'][number]): string[] =>
   ids(parseDocument(row).user_id);
 const effectPeople = (row: Export['conduct']['effects'][number]): string[] =>
@@ -87,14 +110,26 @@ function peopleNamed(exported: Export, accounts: ReadonlySet<string>): Set<strin
     ...exported.conduct.bindings.flatMap(bindingPeople),
     ...exported.conduct.effects.flatMap(effectPeople),
     ...exported.civic.vouches.flatMap(vouchPeople),
-    ...exported.civic.history.flatMap(historyPeople),
+    ...exported.civic.history.flatMap((row) => historyPeople(row, accounts)),
   ]);
 }
 
+/**
+ * Every account id the export holds in a person column: what a free field is
+ * searched for. Somebody mentioned there and nowhere else, with no balance, is not
+ * recognised.
+ */
 function accountsOf(exported: Export): Set<string> {
   return new Set([
     ...exported.balances.map((row) => row.user_id),
-    ...exported.rows.map((row) => row.user_id),
+    ...exported.rows.flatMap((row) =>
+      ids(row.user_id, row.created_by_user_id, row.reviewed_by_user_id),
+    ),
+    ...exported.verified,
+    ...exported.conduct.bindings.flatMap(bindingPeople),
+    ...exported.conduct.effects.flatMap(effectPeople),
+    ...exported.civic.vouches.flatMap(vouchPeople),
+    ...exported.civic.history.flatMap((row) => ids(...(parseDocument(row).userIds as unknown[]))),
   ]);
 }
 
@@ -138,7 +173,11 @@ function heldBack(
   return held;
 }
 
-function partOf(exported: Export, moved: ReadonlySet<string>): Export {
+function partOf(
+  exported: Export,
+  accounts: ReadonlySet<string>,
+  moved: ReadonlySet<string>,
+): Export {
   const all = (people: readonly string[]) => people.every((id) => moved.has(id));
   const rows = exported.rows.filter((row) => moved.has(row.user_id));
   const verified = exported.verified.filter((id) => moved.has(id));
@@ -146,7 +185,7 @@ function partOf(exported: Export, moved: ReadonlySet<string>): Export {
   const bindings = exported.conduct.bindings.filter((row) => all(bindingPeople(row)));
   const effects = exported.conduct.effects.filter((row) => all(effectPeople(row)));
   const vouches = exported.civic.vouches.filter((row) => all(vouchPeople(row)));
-  const history = exported.civic.history.filter((row) => all(historyPeople(row)));
+  const history = exported.civic.history.filter((row) => all(historyPeople(row, accounts)));
   const byRule: Record<string, number> = {};
   for (const row of rows) byRule[row.rule_id] = (byRule[row.rule_id] ?? 0) + 1;
   return {
@@ -199,7 +238,7 @@ export async function selectMovable(
   const moved = new Set(
     [...eligible].filter((id) => !held.has(id) && (only === undefined || only.has(id))),
   );
-  const part = partOf(exported, moved);
+  const part = partOf(exported, accounts, moved);
   return {
     exported: part,
     moved,

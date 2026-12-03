@@ -109,10 +109,11 @@ reported as living outside it**, and stores nothing naming anybody else. A perso
 moves whole or not at all, so the balance derived here is the one Oxy stored:
 
 - somebody who may not be processed moves nothing;
-- somebody who may, but has a ledger row naming somebody who may not (creator, reviewer,
-  target or metadata), is **held back** too;
+- somebody who may, but has a ledger row naming somebody who may not (creator, reviewer, or
+  anywhere in its target, source id, reason or metadata), is **held back** too;
 - a reversal and the row it reverses move together;
-- a vouch or a civic history record moves only if everybody it names moves.
+- a vouch or a civic history record moves only if everybody it names moves, its payload
+  included (an account id counts bare or inside a DID).
 
 Every report carries `region`, counts only: `peopleMoved`, `notRegionEligible`,
 `heldForRegion`, `rowsMoved`, `rowsLeft` and `ledgerDigest`, the canonical digest of the

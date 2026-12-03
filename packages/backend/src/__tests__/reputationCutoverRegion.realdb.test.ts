@@ -192,6 +192,43 @@ describe('a mixed batch while the EU/EEA is closed', () => {
     expect((await selectMovable(target, mentioned)).moved.has(id('carol'))).toBe(false);
   });
 
+  it('leaves a history record whose payload names somebody outside its userIds', async () => {
+    await reportOutside('alice', 'bob', 'carol');
+    const withPayload = (about: string) => ({
+      ...exported,
+      civic: {
+        ...exported.civic,
+        history: [
+          {
+            id: id('h1'),
+            doc: JSON.stringify({
+              kind: 'validation_request',
+              userIds: [id('carol')],
+              body: { request: { payload: { subjectDid: `did:web:oxy.so:u:${id(about)}` } } },
+            }),
+          },
+        ],
+      },
+    });
+    expect((await selectMovable(target, withPayload('staff'))).exported.civic.history).toEqual([]);
+    expect((await selectMovable(target, withPayload('alice'))).exported.civic.history).toHaveLength(
+      1,
+    );
+  });
+
+  it('holds a person whose reason or source id names somebody inside', async () => {
+    await reportOutside('alice', 'bob', 'carol');
+    for (const field of ['reason', 'source_event_id'] as const) {
+      const named = {
+        ...exported,
+        rows: exported.rows.map((row) =>
+          row.id === id('t5') ? { ...row, [field]: `vote:${id('staff')}.` } : row,
+        ),
+      };
+      expect((await selectMovable(target, named)).moved.has(id('carol'))).toBe(false);
+    }
+  });
+
   it('keeps a reversal and what it reverses together', async () => {
     await reportOutside('alice', 'bob', 'carol', 'candidate');
     // Only the reversal names somebody inside: the original stays with it.
