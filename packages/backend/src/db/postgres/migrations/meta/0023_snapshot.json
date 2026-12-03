@@ -1,5 +1,5 @@
 {
-  "id": "396d4a11-aa33-4ed7-ad02-6b89726d8fcc",
+  "id": "87b5e474-cc7d-414c-99b5-69562271ea0e",
   "prevId": "d3ef162f-6e66-4c67-bbbf-ad3e6118221e",
   "version": "7",
   "dialect": "postgresql",
@@ -3262,6 +3262,57 @@
         "reputation_balances_trust_tier_check": {
           "name": "reputation_balances_trust_tier_check",
           "value": "\"reputation_balances\".\"trust_tier\" in ('restricted', 'new', 'trusted', 'high_trust', 'verified')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.reputation_settings": {
+      "name": "reputation_settings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "ledger_enabled": {
+          "name": "ledger_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "date_trunc('milliseconds', now())"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "date_trunc('milliseconds', now())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "reputation_settings_singleton_check": {
+          "name": "reputation_settings_singleton_check",
+          "value": "\"reputation_settings\".\"id\" = 'reputation'"
         }
       },
       "isRLSEnabled": false

@@ -8,7 +8,8 @@ profile for somebody who only asked how many points they have.
 The person is the session's. **No route here takes a person as a parameter**, so
 "a person reads only their own" is a property of the routing table rather than a
 check somebody remembers in each handler (`modules/identity/personSession.ts`).
-Every route answers `503` until `REPUTATION_LEDGER_ENABLED` is on.
+Every route answers `503` until the ledger is enabled (a database setting, off when there
+is no row).
 
 | Method | Path | Returns |
 | --- | --- | --- |

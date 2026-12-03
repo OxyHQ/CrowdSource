@@ -24,20 +24,22 @@ mock.module('@oxy.so/core/server', () => ({
 }));
 
 const { createApp } = await import('../app');
-const { config } = await import('../config');
 const { getPostgresDatabase } = await import('../db/postgres/database');
+const { readReputationSettings, writeReputationSettings } = await import(
+  '../db/postgres/repositories/reputationSettings'
+);
 const { provisionTenant, startDatabase, stopDatabase } = await import('./support/tenants');
 
 const app = createApp();
-const flag = config.reputation as { ledgerEnabled: boolean };
-const original = flag.ledgerEnabled;
+const setLedger = (ledgerEnabled: boolean) =>
+  writeReputationSettings(getPostgresDatabase(), { ledgerEnabled, updatedBy: 'staff_test' });
 
 beforeAll(async () => {
   await startDatabase();
-  flag.ledgerEnabled = true;
 });
 afterAll(async () => {
-  flag.ledgerEnabled = original;
+  // The suite shares one database: leave it as a fresh deployment reads, dark.
+  await getPostgresDatabase().execute(sql`delete from reputation_settings`);
   await stopDatabase();
 });
 
@@ -51,13 +53,29 @@ const body = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-describe('the flag', () => {
-  it('is OFF unless the environment says exactly `true`', () => {
-    expect(original).toBe(false);
+describe('the ledger setting', () => {
+  it('is OFF when there is no row, which is what a fresh deployment has', async () => {
+    await getPostgresDatabase().execute(sql`delete from reputation_settings`);
+    expect(await readReputationSettings(getPostgresDatabase())).toEqual({ ledgerEnabled: false });
+  });
+
+  it('records who changed it, and refuses any second row', async () => {
+    await setLedger(true);
+    await setLedger(false);
+    const rows = (await getPostgresDatabase().execute(
+      sql`select id, ledger_enabled, updated_by from reputation_settings`,
+    )) as unknown as Record<string, unknown>[];
+    expect(rows).toEqual([{ id: 'reputation', ledger_enabled: false, updated_by: 'staff_test' }]);
+    const second = async () => {
+      await getPostgresDatabase().execute(
+        sql`insert into reputation_settings (id, ledger_enabled, updated_by) values ('other', true, 'x')`,
+      );
+    };
+    await expect(second()).rejects.toThrow();
   });
 
   it('answers 503 on every data route while off, after the caller has authenticated', async () => {
-    flag.ledgerEnabled = false;
+    await setLedger(false);
     try {
       const tenant = await provisionTenant([
         'crowdsource:reputation:write',
@@ -80,7 +98,7 @@ describe('the flag', () => {
       expect((await request(app).post('/v1/reputation/awards').send(body())).status).toBe(401);
       expect((await request(app).get('/v1/me/reputation')).status).toBe(401);
     } finally {
-      flag.ledgerEnabled = true;
+      await setLedger(true);
     }
   });
 });

@@ -257,6 +257,15 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
       'src/db/postgres/repositories/reputation.ts#upsertBalance',
     ],
   },
+  reputation_settings: {
+    kind: 'no_tenant_dimension',
+    shape: 'neither',
+    why: 'The service’s own reputation switches, one row for the whole deployment; no tenant owns them and no tenant reads them.',
+    readers: [
+      'src/db/postgres/repositories/reputationSettings.ts#readReputationSettings',
+      'src/db/postgres/repositories/reputationSettings.ts#writeReputationSettings',
+    ],
+  },
   reputation_subjects: {
     kind: 'no_tenant_dimension',
     shape: 'neither',

@@ -1,8 +1,8 @@
 -- oxy:deploy-phase=pre
--- Three new tables and their indexes, nothing else: the previous image never reads
+-- Four new tables and their indexes, nothing else: the previous image never reads
 -- them, so they apply before the rollout. No existing table is touched and no row
 -- changes. The ledger is filled by the reviewed cutover (`reputation-cutover`),
--- never by this migration.
+-- never by this migration, and no settings row is seeded: no row means OFF.
 CREATE TABLE "reputation_balances" (
 	"user_id" text PRIMARY KEY NOT NULL,
 	"total" numeric(12, 2) DEFAULT 0 NOT NULL,
@@ -28,6 +28,15 @@ CREATE TABLE "reputation_balances" (
 	"created_at" timestamp with time zone DEFAULT date_trunc('milliseconds', now()) NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT date_trunc('milliseconds', now()) NOT NULL,
 	CONSTRAINT "reputation_balances_trust_tier_check" CHECK ("reputation_balances"."trust_tier" in ('restricted', 'new', 'trusted', 'high_trust', 'verified'))
+);
+--> statement-breakpoint
+CREATE TABLE "reputation_settings" (
+	"id" text PRIMARY KEY NOT NULL,
+	"ledger_enabled" boolean DEFAULT false NOT NULL,
+	"updated_by" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT date_trunc('milliseconds', now()) NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT date_trunc('milliseconds', now()) NOT NULL,
+	CONSTRAINT "reputation_settings_singleton_check" CHECK ("reputation_settings"."id" = 'reputation')
 );
 --> statement-breakpoint
 CREATE TABLE "reputation_subjects" (

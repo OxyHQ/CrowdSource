@@ -302,7 +302,8 @@ score.
 One reputation system serves every person and every application: a public
 catalog of rules, an append-only ledger of every change to anyone's points, and
 a balance derived from it ([ADR 0004](../architecture/0004-one-reputation-system.md)).
-Every route below answers `503` until `REPUTATION_LEDGER_ENABLED` is on.
+Every route below except the rules answers `503` until the ledger is enabled (a
+database setting, off when there is no row).
 
 ### `GET /v1/reputation/rules`
 

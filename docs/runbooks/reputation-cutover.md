@@ -1,8 +1,9 @@
 # Moving Oxy Trust's ledger here
 
 Lossless, idempotent and reversible. Run by an operator, once the migration that creates
-the tables (`0023_reputation_ledger`) is applied and **before** `REPUTATION_LEDGER_ENABLED`
-is turned on. Nothing in the serving path reads these tables while the flag is off.
+the tables (`0023_reputation_ledger`) is applied and **before** the ledger is enabled
+(`reputation_settings`; no row means off). Nothing in the serving path reads these tables
+while it is off.
 
 The tool is `packages/backend/scripts/reputation-cutover.ts` (built to
 `dist/scripts/reputation-cutover.js`); the logic is
@@ -83,6 +84,11 @@ a separate change, after the move is verified in production and every consumer h
 
 ## Turning it on
 
-`REPUTATION_LEDGER_ENABLED=true` in the task definition, in a change of its own, after a clean
-reconcile. While it is off every `/v1/reputation/*` data route and every `/v1/me/reputation*`
-route answers `503`.
+After a clean reconcile, as its own act, by a named person:
+
+    bun dist/scripts/reputation-settings.js set --ledger=on --by=<oxy user id> --target-database=<db>
+
+It writes the one row of `reputation_settings` (there is no environment variable), and every
+task reads it on its next request. `set --ledger=off` turns it off again; `show` prints the
+current answer. While it is off every `/v1/reputation/*` data route and every
+`/v1/me/reputation*` route answers `503`.

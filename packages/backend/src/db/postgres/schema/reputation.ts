@@ -377,6 +377,29 @@ export const reputationSubjects = pgTable(
   ],
 );
 
+/**
+ * The reputation switches, one row. A switch lives in the database and never in an
+ * environment variable: turning scoring on is a recorded act by a named person, not
+ * a task-definition edit, and every task reads the same answer at once.
+ *
+ * NO ROW means everything is OFF. That default is in code
+ * (`repositories/reputationSettings.ts`), so a fresh database is dark without
+ * anybody seeding it.
+ */
+export const reputationSettings = pgTable(
+  'reputation_settings',
+  {
+    id: text('id').primaryKey(),
+    /** Whether the ledger answers: writes, and the reads of what was written. */
+    ledgerEnabled: boolean('ledger_enabled').notNull().default(false),
+    /** Who last changed a switch. */
+    updatedBy: text('updated_by').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check('reputation_settings_singleton_check', sql`${t.id} = 'reputation'`)],
+);
+
 export type ReputationTransactionRow = typeof reputationTransactions.$inferSelect;
 export type ReputationBalanceRow = typeof reputationBalances.$inferSelect;
 export type ReputationSubjectRow = typeof reputationSubjects.$inferSelect;

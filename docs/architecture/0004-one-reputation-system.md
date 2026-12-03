@@ -1,6 +1,6 @@
 # ADR 0004 — One reputation system, and it lives here
 
-- **Status**: accepted, phase 1 shipped behind `REPUTATION_LEDGER_ENABLED`
+- **Status**: accepted, phase 1 shipped dark behind a database setting (`reputation_settings`, off when there is no row)
 - **Date**: 2026-12-03
 - **Decided by**: Nate Isern
 - **Amends**: [ADR 0003](0003-reputation-axes.md) in one respect, the direction (below). Its five axes and its two separated weights stand.

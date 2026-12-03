@@ -34,14 +34,6 @@ const environmentSchema = z.object({
   OXY_FILE_RECONCILIATION: z.enum(OXY_FILE_RECONCILIATION_MODES).default('apply'),
   REVIEWER_MIN_PERSONHOOD_CONFIDENCE: z.coerce.number().min(0).max(1).default(0.5),
   SORTITION_CANDIDATE_SAMPLE_SIZE: z.coerce.number().int().min(1).default(400),
-  /**
-   * Whether the reputation ledger answers (`docs/architecture/reputation.md`). OFF
-   * unless exactly `true`: the ledger is filled by the reviewed cutover, and until
-   * that has been verified nothing may write to it or read a person's standing
-   * from it. Not a feature toggle to flip casually; the cutover runbook names the
-   * moment.
-   */
-  REPUTATION_LEDGER_ENABLED: z.enum(['true', 'false']).default('false'),
 });
 
 function loadConfig() {
@@ -68,7 +60,6 @@ function loadConfig() {
     },
     reviewer: { minPersonhoodConfidence: environment.REVIEWER_MIN_PERSONHOOD_CONFIDENCE },
     sortition: { candidateSampleSize: environment.SORTITION_CANDIDATE_SAMPLE_SIZE },
-    reputation: { ledgerEnabled: environment.REPUTATION_LEDGER_ENABLED === 'true' },
   } as const;
 }
 

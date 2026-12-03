@@ -15,7 +15,8 @@ import {
 import { Router, type Request, type RequestHandler } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
-import { config } from '../../config';
+import { getPostgresDatabase } from '../../db/postgres/database';
+import { readReputationSettings } from '../../db/postgres/repositories/reputationSettings';
 import type { ReputationTransactionRow } from '../../db/postgres/schema/reputation';
 import { ApiError } from '../../http/apiError';
 import { parseOrThrow } from '../../http/parseBody';
@@ -47,7 +48,8 @@ import {
  * costs an integrator nothing and keeps every `/v1` route declaring who may call
  * it. The published copy of the rules is `docs/reputation/`.
  *
- * Every data route answers `503` while `REPUTATION_LEDGER_ENABLED` is off. The
+ * Every data route answers `503` while the ledger is not enabled (a database setting,
+ * `reputation_settings`, OFF when there is no row). The
  * guard comes FIRST, so a caller who cannot authenticate learns nothing about
  * whether the ledger is on.
  *
@@ -76,8 +78,13 @@ reputationRouter.use(
   }),
 );
 
-const ledgerEnabled: RequestHandler = (_request, _response, next) => {
-  if (!config.reputation.ledgerEnabled) {
+/**
+ * Off unless the settings row says otherwise, read on every request so a change
+ * reaches every task at once.
+ */
+const ledgerEnabled: RequestHandler = async (_request, _response, next) => {
+  const settings = await readReputationSettings(getPostgresDatabase());
+  if (!settings.ledgerEnabled) {
     next(new ApiError('service_unavailable', 'The reputation ledger is not enabled.'));
     return;
   }
