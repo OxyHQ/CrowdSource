@@ -27,7 +27,7 @@ import {
   type CivicExport,
 } from './civic';
 import { digestOfDocuments, type Document } from './documents';
-import { countNotRegionEligible } from './region';
+import { holdEligibility, nothingMayMove, selectMovable, type RegionCounts } from './region';
 import {
   canonicalLine,
   digestOfRows,
@@ -50,9 +50,9 @@ import {
  *  - **import** verifies the files against the manifest, maps each application,
  *    writes every row under its own id with its own timestamps, recomputes the
  *    balances, and then RE-READS what it wrote and compares it to the manifest
- *    BEFORE committing. A mismatch rolls the whole import back. It is refused while
- *    the EU/EEA is closed and the export names anybody not known to live outside it
- *    (`region.ts`).
+ *    BEFORE committing. A mismatch rolls the whole import back. While the EU/EEA
+ *    is closed it moves only what is about people known to live outside it, and
+ *    reconcile compares exactly that part (`region.ts`).
  *  - **reconcile** is the same comparison against a committed target, plus a
  *    check that this service's balance derivation reproduces Oxy's own balances
  *    from the same rows.
@@ -469,8 +469,10 @@ export interface ImportReport {
   readonly total: number;
   readonly inserted: number;
   readonly alreadyPresent: number;
-  /** People the export names whom the region gate would not let this service process. */
-  readonly notRegionEligible: number;
+  /** What the region gate let this run move, and what it left in Oxy. */
+  readonly region: RegionCounts;
+  /** Who it covered, to scope the reconcile that follows. A `Set` serialises empty. */
+  readonly moved: ReadonlySet<string>;
   /** Rows already present whose content DIFFERS from the export: never overwritten, always reported. */
   readonly divergent: readonly string[];
   readonly verifiedSubjects: number;
@@ -652,11 +654,17 @@ export async function recomputeBalances(
  */
 export async function importExport(
   target: Sql,
-  exported: Export,
+  whole: Export,
   options: ImportOptions,
 ): Promise<ImportReport> {
   const applications = await applicationMap(target);
-  const findings = inspectExport(exported, applications);
+  // Blocking is judged on the whole export; everything written, on the movable part.
+  const everything = inspectExport(whole, applications);
+  const { exported, counts: region, moved } = await selectMovable(target, whole);
+  const findings: Findings = {
+    ...everything,
+    unmappedApplications: inspectExport(exported, applications).unmappedApplications,
+  };
   const now = options.now ?? new Date();
   const ids = exported.rows.map((row) => row.id);
 
@@ -702,16 +710,16 @@ export async function importExport(
     );
   }
 
-  const notRegionEligible = await countNotRegionEligible(target, exported);
-  if (notRegionEligible > 0 && !options.dryRun) {
+  if (nothingMayMove(region) && !options.dryRun) {
     refuse(
-      `${notRegionEligible} people in this export are not known to live outside the EEA, and the EU/EEA is not enabled. Nothing was written.`,
+      `nothing in this export may move: ${region.notRegionEligible} people are not known to live outside the EEA, and the EU/EEA is not enabled. Nothing was written.`,
     );
   }
 
   if (options.dryRun) {
     return {
-      notRegionEligible,
+      region,
+      moved,
       dryRun: true,
       batch: options.batch,
       total: exported.rows.length,
@@ -728,6 +736,7 @@ export async function importExport(
   }
 
   return target.begin(async (tx) => {
+    await holdEligibility(tx, exported);
     // Originals first: a reversal's foreign key names a row that must already exist.
     const ordered = [
       ...fresh.filter((row) => row.reversed_transaction_id === null),
@@ -761,7 +770,11 @@ export async function importExport(
       }));
       const written = await tx`
         insert into reputation_subjects ${tx(slice, 'user_id', 'verified', 'verified_source', 'import_batch')}
-        on conflict (user_id) do nothing returning user_id`;
+        on conflict (user_id) do update set
+          verified = true, verified_source = excluded.verified_source,
+          import_batch = excluded.import_batch, updated_at = now()
+        where reputation_subjects.verified = false
+        returning user_id`;
       verifiedSubjects += written.length;
     }
 
@@ -809,7 +822,8 @@ export async function importExport(
     }
 
     return {
-      notRegionEligible,
+      region,
+      moved,
       dryRun: false,
       batch: options.batch,
       total: exported.rows.length,
@@ -832,6 +846,8 @@ export async function importExport(
 
 export interface ReconcileReport {
   readonly ok: boolean;
+  /** Everything below is about the part this counts; the rest stays in Oxy. */
+  readonly region: RegionCounts;
   readonly ledger: {
     readonly expected: number;
     readonly found: number;
@@ -872,7 +888,12 @@ const NO_BALANCE: Figures = { total: '0', positive: '0', negative: '0' };
  * person will see is the balance Oxy had); a tier or active risk that differs is
  * REPORTED rather than failed, because Oxy's snapshot can predate a strike's lapse.
  */
-export async function reconcile(target: Sql, exported: Export): Promise<ReconcileReport> {
+export async function reconcile(
+  target: Sql,
+  whole: Export,
+  options: { readonly only?: ReadonlySet<string> } = {},
+): Promise<ReconcileReport> {
+  const { exported, counts: region } = await selectMovable(target, whole, options.only);
   const ids = exported.rows.map((row) => row.id);
   const found = await targetRows(target, ids);
   const foundById = new Map(found.map((row) => [row.id, row]));
@@ -981,7 +1002,7 @@ export async function reconcile(target: Sql, exported: Export): Promise<Reconcil
 
   const [verifiedFound] = await target<{ total: number }[]>`
     select count(*)::int as total from reputation_subjects
-    where verified_source = 'oxy_import' and user_id = any(${exported.verified as string[]})`;
+    where verified and user_id = any(${exported.verified as string[]})`;
 
   const differences = await conductDifferences(target, exported.conduct);
   const conductWrong = [
@@ -994,6 +1015,7 @@ export async function reconcile(target: Sql, exported: Export): Promise<Reconcil
   const civicWrong = [...civicFound.missing, ...civicFound.divergent];
 
   const ok =
+    !nothingMayMove(region) &&
     civicWrong.length === 0 &&
     conductWrong.length === 0 &&
     found.length === exported.rows.length &&
@@ -1004,6 +1026,7 @@ export async function reconcile(target: Sql, exported: Export): Promise<Reconcil
     (verifiedFound?.total ?? 0) === exported.verified.length;
   return {
     ok,
+    region,
     ledger: {
       expected: exported.rows.length,
       found: found.length,
@@ -1098,7 +1121,15 @@ export async function rollbackBatch(
     // Reversals reference originals, and the foreign key cascades, so deleting the
     // batch in one statement removes both halves of a pair.
     await tx`delete from reputation_transactions where import_batch = ${batch}`;
-    await tx`delete from reputation_subjects where import_batch = ${batch}`;
+    // A subject row may also hold what Oxy's signals said (residency, age): only a
+    // row holding nothing else is removed, the rest only loses the imported flag.
+    await tx`
+      delete from reputation_subjects
+      where import_batch = ${batch} and not outside_eea and not no_deductions`;
+    await tx`
+      update reputation_subjects
+      set verified = false, verified_source = null, import_batch = null, updated_at = now()
+      where import_batch = ${batch}`;
 
     // A person with rows left keeps a balance recomputed from them; a person with
     // none loses theirs, so no balance outlives the ledger it was derived from.

@@ -415,14 +415,14 @@ describe('before anything is written', () => {
 });
 
 describe('the region gate', () => {
-  it('refuses the whole import while the EU/EEA is closed, and a dry run says how many', async () => {
+  it('refuses an import that would move nobody, and a dry run says how many are the reason', async () => {
     await clearSettings();
     const exported = await readExport(directory);
     const options = { batch: batch('region'), allowUnmappedApplications: true };
     const report = await importExport(target, exported, { ...options, dryRun: true });
-    expect(report.notRegionEligible).toBeGreaterThan(0);
+    expect(report.region).toMatchObject({ peopleMoved: 0, rowsMoved: 0, rowsLeft: 6 });
     await expect(importExport(target, exported, { ...options, dryRun: false })).rejects.toThrow(
-      `${report.notRegionEligible} people in this export are not known to live outside the EEA`,
+      `${report.region.notRegionEligible} people are not known to live outside the EEA`,
     );
     expect(await count('reputation_transactions')).toBe(0);
     await applySettings();

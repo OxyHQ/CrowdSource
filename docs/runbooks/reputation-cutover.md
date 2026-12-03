@@ -104,11 +104,34 @@ a separate change, after the move is verified in production and every consumer h
 ## The region gate
 
 The import writes about people, so the [region gate](../reputation/activation.md#the-region-gate)
-applies to it. While the EU/EEA is closed, it **refuses the whole export** if anybody it
-names has not been reported as living outside the EEA; a dry run prints how many
-(`notRegionEligible`), and the [production workflow](./reputation-cutover-production.md) ends
-`refused` there. Rows are never left out, because the move must reconcile by count and
-SHA-256. So an export with people inside the EEA moves only after the EU/EEA is enabled.
+applies to it. While the EU/EEA is closed it moves **only what is about people Oxy has
+reported as living outside it**, and stores nothing naming anybody else. A person's ledger
+moves whole or not at all, so the balance derived here is the one Oxy stored:
+
+- somebody who may not be processed moves nothing;
+- somebody who may, but has a ledger row naming somebody who may not (creator, reviewer, or
+  anywhere in its target, source id, reason or metadata), is **held back** too;
+- a reversal and the row it reverses move together;
+- a vouch or a civic history record moves only if everybody it names moves, its payload
+  included (an account id counts bare or inside a DID).
+
+Every report carries `region`, counts only: `peopleMoved`, `notRegionEligible`,
+`heldForRegion`, `rowsMoved`, `rowsLeft` and `ledgerDigest`, the canonical digest of the
+moved rows. Import and reconcile compare by count and SHA-256 over exactly that part. If it
+would move nobody, the run ends `refused` and writes nothing.
+
+Running it again is how the rest moves, as signals arrive or once the EU/EEA is enabled:
+rows already here are compared and left, and only new ones are inserted. Residency is asked
+again on every run, and held with a lock while the import writes.
+
+Two limits to decide on before a run:
+
+- **Oxy Trust remains the only holder of what is left.** Consumers moved to this ledger see
+  nothing for those people until they move, so Oxy's tables cannot be dropped while
+  `rowsLeft` is above 0.
+- **Only account ids are recognised.** Oxy's `endorsement:<sha256>` source id is a pseudonym
+  of the (endorser, member) pair; a member who moves takes it with them whatever the
+  endorser's region.
 
 ## Turning it on
 

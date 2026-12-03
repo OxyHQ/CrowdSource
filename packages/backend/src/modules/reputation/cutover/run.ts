@@ -16,6 +16,7 @@ import {
   type Manifest,
   type ReconcileReport,
 } from './cutover';
+import { nothingMayMove } from './region';
 
 /**
  * The cutover as ONE process, for the one-off task the `Reputation cutover`
@@ -158,8 +159,8 @@ export function publicImport(report: ImportReport): Record<string, unknown> {
     alreadyPresent: report.alreadyPresent,
     verifiedSubjects: report.verifiedSubjects,
     balancesRecomputed: report.balancesRecomputed,
-    // A count of people, never who: what the region gate would refuse the move for.
-    notRegionEligible: report.notRegionEligible,
+    // Counts of people and rows, never who: what the region gate lets move.
+    region: report.region,
     conduct: report.conduct,
     civic: report.civic,
     unmappedApplications: {
@@ -175,6 +176,7 @@ export function publicImport(report: ImportReport): Record<string, unknown> {
 export function publicReconcile(report: ReconcileReport): Record<string, unknown> {
   return {
     ok: report.ok,
+    region: report.region,
     ledger: {
       expected: report.ledger.expected,
       found: report.ledger.found,
@@ -236,6 +238,7 @@ async function exportAndApply(
   }
   progress.stage = 'read-export';
   const exported = await readExport(directory);
+  let moved: ReadonlySet<string> | undefined;
 
   if (options.mode !== 'reconcile') {
     const importOptions = {
@@ -262,17 +265,18 @@ async function exportAndApply(
     const unmapped = Object.keys(dryRun.findings.unmappedApplications).length;
     if (unmapped > 0 && !options.allowUnmappedApplications) return 2;
     // The import would be refused, so a rehearsal says so too.
-    if (dryRun.notRegionEligible > 0) return 2;
+    if (nothingMayMove(dryRun.region)) return 2;
     if (options.mode === 'rehearse') return 0;
 
     progress.stage = 'import';
     const imported = await importExport(target, exported, { ...importOptions, dryRun: false });
     detail(JSON.stringify({ stage: 'import', ...imported }));
     publish({ stage: 'import', ...publicImport(imported) });
+    moved = imported.moved;
   }
 
   progress.stage = 'reconcile';
-  const report = await reconcile(target, exported);
+  const report = await reconcile(target, exported, { only: moved });
   detail(JSON.stringify({ stage: 'reconcile', ...report }));
   publish({ stage: 'reconcile', ...publicReconcile(report) });
   return report.ok ? 0 : 2;
