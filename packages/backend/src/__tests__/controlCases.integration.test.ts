@@ -142,10 +142,14 @@ async function reliabilityOf(reviewerId: string): Promise<number> {
   return profile?.reliabilityByCategory.integrity ?? 0;
 }
 
-/** Runs everything due by `at`, as the dispatcher would then. */
+/**
+ * Runs everything due by `at`, as the dispatcher would then. Bounded: a refused
+ * draw owes another attempt hours later, which a clock days ahead sees as due
+ * again at once.
+ */
 async function runDue(at: Date): Promise<void> {
-  while ((await runOnce(100, at)).claimed > 0) {
-    /* drain */
+  for (let pass = 0; pass < 20; pass += 1) {
+    if ((await runOnce(100, at)).claimed === 0) return;
   }
 }
 
