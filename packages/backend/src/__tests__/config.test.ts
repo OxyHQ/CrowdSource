@@ -35,7 +35,6 @@ describe('config', () => {
     expect(config.isProduction).toBe(false);
     expect(config.port).toBe(3000);
     expect(config.logLevel).toBe('info');
-    expect(config.reviewer.minPersonhoodConfidence).toBe(0.5);
     expect(config.sortition.candidateSampleSize).toBe(400);
   });
 
@@ -58,7 +57,6 @@ describe('config', () => {
     expect(config.port).toBe(3000);
     expect(config.logLevel).toBe('info');
     expect(config.oxy.fileReconciliation).toBe('apply');
-    expect(config.reviewer.minPersonhoodConfidence).toBe(0.5);
     expect(config.sortition.candidateSampleSize).toBe(400);
   });
 

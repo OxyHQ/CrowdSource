@@ -26,10 +26,11 @@ import { cases, type CaseDocument } from '../cases/case.collection';
 import {
   availabilityScore,
   eligibilityRejection,
-  requiresAdultReviewer,
+  identityRejection,
   type CaseEligibilityCriteria,
 } from '../reviewer/eligibility';
 import { calibrationRecency } from '../reviewer/calibration';
+import { rereadJurorIdentity } from '../reviewer/reviewer.service';
 import type { ReviewPool } from '../triage/triage';
 import {
   affinityPairKey,
@@ -62,6 +63,7 @@ import { encodeSeed, newSortitionSeed } from './seededRandom';
 import { selectionWeight } from './selectionWeight';
 import {
   drawPanel,
+  type PanelDrawOutcome,
   type PanelRefusalReason,
   type SeatedReviewer,
   type WeightedCandidate,
@@ -87,7 +89,7 @@ import {
  * cannot decide anything — it only consumes the case's clock while reporting
  * progress — so refusing is both more honest and more recoverable. The refusal
  * is recorded with its reason and its counts, and the case stays where it was,
- * ready to be drawn again when the pool grows.
+ * and the worker asks for it again later (`drawRetry.ts`).
  *
  * ## How much a draw costs
  *
@@ -176,7 +178,6 @@ function caseFactsOf(stored: CaseDocument): CaseFacts {
       families,
       language,
       sensitivity: stored.sensitivityClass,
-      requiresAdult: requiresAdultReviewer(families),
     },
     // Sorted so the choice is deterministic rather than dependent on the order
     // allegations happened to merge in.
@@ -321,6 +322,7 @@ interface PreparedPool {
   readonly candidates: readonly WeightedCandidate[];
   readonly rejections: readonly DrawRejection[];
   readonly sampledCount: number;
+  readonly profiles: ReadonlyMap<string, ReviewerProfileDocument>;
 }
 
 /** Samples, filters and weights the pool. Pure once the queries have returned. */
@@ -372,7 +374,62 @@ async function preparePool(
     });
   }
 
-  return { candidates, rejections, sampledCount: sample.sampledCount };
+  return {
+    candidates,
+    rejections,
+    sampledCount: sample.sampledCount,
+    profiles: new Map(sample.profiles.map((profile) => [profile.reviewerId, profile])),
+  };
+}
+
+type ConfirmedDraw = Pick<PreparedPool, 'candidates' | 'rejections'> & {
+  readonly outcome: PanelDrawOutcome;
+};
+
+/**
+ * Draws, and asks Oxy about everybody picked before any of them is seated.
+ *
+ * The stored answer that put them in the sample may be days old. Anybody Oxy now
+ * refuses leaves the pool with the reason recorded, and the same seed draws again
+ * over what is left, so the snapshot written afterwards still replays to the
+ * panel that was seated. An unreachable Oxy throws: nobody is drawn unconfirmed,
+ * and the outbox asks again.
+ */
+async function drawConfirmedPanel(
+  pool: PreparedPool,
+  incumbentIds: ReadonlySet<string>,
+  draw: (candidates: readonly WeightedCandidate[]) => PanelDrawOutcome,
+): Promise<ConfirmedDraw> {
+  let candidates = pool.candidates;
+  const rejections: DrawRejection[] = [...pool.rejections];
+  const confirmed = new Set<string>();
+
+  for (;;) {
+    const outcome = draw(candidates);
+    if (!outcome.ok) return { outcome, candidates, rejections };
+
+    const unconfirmed = outcome.seats
+      .map((seat) => seat.reviewerId)
+      .filter((reviewerId) => !incumbentIds.has(reviewerId) && !confirmed.has(reviewerId));
+    const answers = await Promise.all(
+      unconfirmed.map(async (reviewerId) => {
+        const profile = pool.profiles.get(reviewerId);
+        if (!profile) throw new Error(`Drawn reviewer '${reviewerId}' was not in the sample.`);
+        return { reviewerId, reason: identityRejection(await rereadJurorIdentity(profile)) };
+      }),
+    );
+
+    const refused = new Set<string>();
+    for (const { reviewerId, reason } of answers) {
+      if (reason === null) confirmed.add(reviewerId);
+      else {
+        refused.add(reviewerId);
+        rejections.push({ reviewerId, reason });
+      }
+    }
+    if (refused.size === 0) return { outcome, candidates, rejections };
+    candidates = candidates.filter((candidate) => !refused.has(candidate.reviewerId));
+  }
 }
 
 /** The incumbents of a panel, as the draw needs to see them. */
@@ -510,16 +567,15 @@ export async function openPanel(input: OpenPanelInput): Promise<PanelOutcome> {
    * on is already fixed by this point.
    */
   const seed = input.seed ?? newSortitionSeed();
-  const outcome = drawPanel({
-    spec,
-    candidates: pool.candidates,
-    seed,
-    slots,
-    incumbents,
-    affinityBlocked,
-  });
+  const incumbentIds = new Set(incumbents.map((seat) => seat.reviewerId));
+  const { outcome, candidates, rejections } = await drawConfirmedPanel(
+    pool,
+    incumbentIds,
+    (remaining) =>
+      drawPanel({ spec, candidates: remaining, seed, slots, incumbents, affinityBlocked }),
+  );
 
-  const snapshot: DrawCandidate[] = pool.candidates.map((candidate) => ({
+  const snapshot: DrawCandidate[] = candidates.map((candidate) => ({
     reviewerId: candidate.reviewerId,
     selectionWeight: candidate.selectionWeight,
     reliability: candidate.reliability,
@@ -537,7 +593,7 @@ export async function openPanel(input: OpenPanelInput): Promise<PanelOutcome> {
       slots,
       seed: encodeSeed(seed),
       candidates: snapshot,
-      rejections: pool.rejections,
+      rejections,
       sampledCount: pool.sampledCount,
       reason: outcome.reason,
       now,
@@ -564,7 +620,6 @@ export async function openPanel(input: OpenPanelInput): Promise<PanelOutcome> {
     };
   }
 
-  const incumbentIds = new Set(incumbents.map((seat) => seat.reviewerId));
   const drawn = outcome.seats.filter((seat) => !incumbentIds.has(seat.reviewerId));
 
   const issued = drawn.map((seat) => ({
@@ -596,7 +651,7 @@ export async function openPanel(input: OpenPanelInput): Promise<PanelOutcome> {
         seed: encodeSeed(seed),
         requestedSlots: [...slots],
         candidateSnapshot: snapshot,
-        rejections: [...pool.rejections],
+        rejections: [...rejections],
         selected,
         sampledCount: pool.sampledCount,
         eligibleCount: snapshot.length,

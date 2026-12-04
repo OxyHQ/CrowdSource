@@ -24,6 +24,8 @@ import { reviews, type ReviewDocument } from '../review/review.collection';
 import { OPEN_ASSIGNMENT_STATUSES } from '../../db/postgres/schema/sortition';
 import { assignments, type AssignmentDocument } from '../sortition/assignment.collection';
 import { MAX_PANEL_ROUND, panelRoundFor } from '../sortition/panelSpec';
+import { OUTBOX_EVENT_TYPES } from '../outbox/outbox.collection';
+import { retryDrawLater } from '../sortition/drawRetry';
 import { openPanel } from '../sortition/sortition.service';
 import {
   decisionOutcomeOf,
@@ -377,15 +379,17 @@ async function expandPanel(
   if (outcome.status === 'refused') {
     /**
      * The pool could not supply the extra jurors. The case keeps its state and
-     * its ballots and is expanded again when the pool grows — which is the same
-     * answer §8.8 gives for a first draw that cannot be filled, and for the same
-     * reason: a panel below its own threshold decides nothing, so seating one
-     * would only consume the case's clock while reporting progress.
+     * its ballots, is never resolved without them, and is expanded again later —
+     * the same answer §8.8 gives for a first draw that cannot be filled.
      */
     logger.warn(
       { caseId: stored.caseId, drawId: outcome.drawId, reason: outcome.reason, toRound },
       'The panel could not be expanded',
     );
+    await retryDrawLater(context, {
+      type: OUTBOX_EVENT_TYPES.reviewSubmitted,
+      payload: { caseId: stored.caseId },
+    });
     return { status: 'expansion_refused', toRound };
   }
 

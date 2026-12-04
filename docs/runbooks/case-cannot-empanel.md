@@ -12,8 +12,22 @@ eight times into a dead letter, because the pool being too small is a *state of
 the world*, not a transient error — and retrying it on a backoff would bury the
 one row you need under seven identical ones.
 
-So: **do not look in the outbox for this.** Look in `sortition_draws`. The case
-keeps its status and is drawn again when something changes.
+So: **do not look in the outbox for failures.** Look in `sortition_draws`.
+
+Nothing is decided and nothing is dropped. The case keeps its status and, for a
+refused first draw, replacement or expansion:
+
+- it appears in `GET /v1/trust-safety/escalated` while its latest draw for the
+  current revision is refused, and leaves once a draw succeeds;
+- the same event is owed again 6 hours later (`DRAW_RETRY_HOURS`,
+  `modules/sortition/drawRetry.ts`), so a `pending` `case.ready_for_review`,
+  `assignment.vacated` or `review.submitted` row dated ahead is expected.
+
+The `legal_pool` refusal is not retried: that pool never has a jury.
+
+A case refused before the retry existed has no pending row. Re-arm its original
+event: set `status = 'pending'`, `attempts = 0`, `available_at = now()` on the
+dispatched `case.ready_for_review` row for it.
 
 ## 1. Read the refused draws
 
@@ -66,9 +80,9 @@ call for opposite responses.
 drawable:
 
 `account_inactive` · `state_not_drawable` · `suspended` · `unavailable` ·
-`personhood_below_threshold` · `rules_not_accepted` · `calibration_expired` ·
-`category_not_accepted` · `language_mismatch` · `sensitivity_above_consent` ·
-`category_consent_missing` · `adult_attestation_missing` · `sock_puppet_signal` ·
+`personhood_not_verified` · `age_unverified` · `under_age` · `rules_not_accepted` ·
+`calibration_expired` · `category_not_accepted` · `language_mismatch` ·
+`sensitivity_above_consent` · `category_consent_missing` · `sock_puppet_signal` ·
 `daily_limit_reached` · `open_assignment_limit` · `sensitive_exposure_rest`
 
 **Exclusion** (`EXCLUSION_REASONS`) — the reviewer must not judge *this* case:
@@ -134,22 +148,25 @@ Then the draw is not being *asked for*. Check, in order:
    queries assignments scoped to `stored.currentRevision`; an appeal that opened
    revision 2 needs a new jury, and revision-1 assignments do not satisfy it.
 
-## The state of the pool today
+## Who can be a juror at all
 
-**No reviewer can currently sign in**, so the production jury pool cannot grow
-through the intended path.
+Every juror, on every case, is a **verified real person who is an adult**, as Oxy
+answers `GET /civic/service/eligibility` (oxy ADR 0070):
 
-Verified rather than assumed: the client id is a constant in
-`packages/reviewer/config.ts`, so every build carries it. Whether the Oxy application
-behind it has `https://crowdsource.oxy.so` registered as a redirect surface is a
-fact about Oxy's identity layer and not verifiable from this repository. A local
-`bun run dev:reviewer` has no client id at all unless you export one.
+| Rejection | Means | The person fixes it by |
+| --- | --- | --- |
+| `personhood_not_verified` | Oxy civic personhood does not hold them to be a real person. | Verifying in Commons. |
+| `age_unverified` | Their Oxy account has no date of birth, so no age band. Unknown is not adult. | Adding it to their Oxy account. |
+| `under_age` | `teen` or `under13`. | Nothing: minors are never jurors. |
 
-While that holds, expect `candidate_pool_too_small` on essentially every draw,
-and read it as the known cause rather than as a new incident. A reviewer profile
-is created on first sight of a verified Oxy session, in the `applicant` state —
-which is not drawable — so a person must sign in **and** complete training and
-calibration before they can be drawn at all.
+Only profiles whose stored answer already passes are sampled (the answer is read
+when the person opens the reviewer app), so most of these never appear in a draw
+record; they appear when Oxy's answer about a picked juror changed. A small
+`sampledCount` right after reviewers were eligible means they have not opened the
+app, or are not verified adults.
+
+**If Oxy cannot be asked about a picked juror, nobody is drawn** and the outbox
+row retries: look at [outbox backlog](./outbox-backlog.md), not here.
 
 ## What is deliberately not available
 
@@ -171,7 +188,7 @@ calibration before they can be drawn at all.
 draw-statuses: drawn, refused
 draw-kinds: initial, replacement, expansion
 panel-refusal-reasons: candidate_pool_too_small, reliability_minimum, slot_unfillable
-eligibility-rejections: account_inactive, state_not_drawable, suspended, unavailable, personhood_below_threshold, rules_not_accepted, calibration_expired, category_not_accepted, language_mismatch, sensitivity_above_consent, category_consent_missing, adult_attestation_missing, sock_puppet_signal, daily_limit_reached, open_assignment_limit, sensitive_exposure_rest
+eligibility-rejections: account_inactive, state_not_drawable, suspended, unavailable, personhood_not_verified, age_unverified, under_age, rules_not_accepted, calibration_expired, category_not_accepted, language_mismatch, sensitivity_above_consent, category_consent_missing, sock_puppet_signal, daily_limit_reached, open_assignment_limit, sensitive_exposure_rest
 exclusion-reasons: subject_principal, reporter, prior_juror, declared_relation, application_conflict, party_risk_cluster
 slot-types: reliable_general, category_specialist, intermediate, calibrated_newcomer, appeals_reviewer
 community-round-seats: 3, 5, 7

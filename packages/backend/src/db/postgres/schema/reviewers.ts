@@ -16,6 +16,8 @@ import { REVIEWER_STATES } from '@crowdsource.you/contracts';
 
 import { createdAt, inList, timestamptz, updatedAt } from '@oxy.so/db';
 
+import { OXY_AGE_BANDS } from '../../../domain/closedValues';
+
 /**
  * Where a reviewer's declared relationship came from (§8.5).
  *
@@ -64,13 +66,15 @@ export const reviewerProfiles = pgTable(
     state: text('state').notNull(),
 
     accountActive: boolean('account_active').notNull(),
-    oxyAccountVerified: boolean('oxy_account_verified').notNull(),
     /**
-     * §8.2's age compatibility as the single bit routing needs. §13.5
-     * minimisation: a date of birth would let this service answer questions
-     * nobody asked it.
+     * What Oxy last said (`modules/identity/jurorIdentity.ts`), never anything
+     * the reviewer told us: civic personhood's `isRealPerson`, the account's age
+     * band (null when unknown; never the date), and when it was read. Only a
+     * real adult is sampled, and Oxy is asked again about whoever is picked.
      */
-    isAdult: boolean('is_adult').notNull(),
+    oxyRealPerson: boolean('oxy_real_person').notNull().default(false),
+    oxyAgeBand: text('oxy_age_band'),
+    identityCheckedAt: timestamptz(),
 
     suspectedSockPuppet: boolean('suspected_sock_puppet').notNull(),
     /** Precomputed OUTSIDE the draw (§8.5, §8.8). Null for most people. */
@@ -131,6 +135,10 @@ export const reviewerProfiles = pgTable(
   },
   (table) => [
     uniqueIndex('reviewer_profiles_oxy_user_id_key').on(table.oxyUserId),
+    check(
+      'reviewer_profiles_oxy_age_band_check',
+      sql`${table.oxyAgeBand} is null or ${table.oxyAgeBand} in (${sql.raw(inList(OXY_AGE_BANDS))})`,
+    ),
 
     /**
      * §12.7's eligibility dimensions, as TWO indexes.

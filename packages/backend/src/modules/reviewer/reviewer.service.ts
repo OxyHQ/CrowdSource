@@ -26,7 +26,7 @@ import {
   type CalibrationAnswer,
   type CalibrationResult,
 } from './calibration';
-import { requiresAdultReviewer } from './eligibility';
+import { readJurorIdentity } from '../identity/jurorIdentity';
 import { personhoodConfidence, type PersonhoodSignals } from './personhood';
 import {
   reviewerProfiles,
@@ -47,6 +47,8 @@ import { canTransition } from './reviewerState';
  *
  * Two properties are maintained rather than assumed, and both have tests:
  *
+ *  - Oxy's answer about the person (`rereadJurorIdentity`) is the only source of
+ *    personhood and age; no preference or request field can set either.
  *  - `personhoodConfidence` is derived, never supplied. Every write recomputes
  *    it from the signals on the document, so it cannot drift away from the
  *    inputs that justify it. A denormalised eligibility number nobody checks is
@@ -94,17 +96,10 @@ export const PROMOTION = Object.freeze({
   appealsMinReliability: 0.85,
 });
 
-/** What the Oxy session told us about the person behind the request. */
-export interface ReviewerIdentity {
-  readonly oxyUserId: string;
-  /** Oxy's verification flag. Absent from the session payload means false. */
-  readonly oxyAccountVerified: boolean;
-}
-
 function signalsOf(profile: ReviewerProfileDocument): PersonhoodSignals {
   return {
     accountActive: profile.accountActive,
-    oxyAccountVerified: profile.oxyAccountVerified,
+    oxyRealPerson: profile.oxyRealPerson,
     trainingCompletedAt: profile.trainingCompletedAt,
     calibrationPassedAt: profile.calibrationPassedAt,
     suspectedSockPuppet: profile.suspectedSockPuppet,
@@ -123,8 +118,9 @@ type ProfileMutation = Partial<
   Pick<
     ReviewerProfileDocument,
     | 'accountActive'
-    | 'oxyAccountVerified'
-    | 'isAdult'
+    | 'oxyRealPerson'
+    | 'oxyAgeBand'
+    | 'identityCheckedAt'
     | 'languages'
     | 'categories'
     | 'specialistCategories'
@@ -220,24 +216,16 @@ async function mutateProfile(
  * §8.1's `applicant` is the state of somebody who has an account and has done
  * nothing else, so there is no separate "register" step to forget: the first
  * authenticated reviewer request creates the profile and the person starts
- * where the plan says they start. The Oxy verification flag is refreshed on
- * every call, because losing verification has to lower personhood confidence
- * without waiting for the reviewer to edit something.
+ * where the plan says they start. Nothing is known about the person until Oxy is
+ * asked (`rereadJurorIdentity`), and until then no draw admits them.
  */
-export async function ensureReviewerProfile(
-  identity: ReviewerIdentity,
-): Promise<ReviewerProfileDocument> {
-  const existing = await reviewerProfiles.findOne({ oxyUserId: identity.oxyUserId });
-  if (existing) {
-    if (existing.oxyAccountVerified === identity.oxyAccountVerified) return existing;
-    return mutateProfile(existing.reviewerId, {
-      oxyAccountVerified: identity.oxyAccountVerified,
-    });
-  }
+export async function ensureReviewerProfile(oxyUserId: string): Promise<ReviewerProfileDocument> {
+  const existing = await reviewerProfiles.findOne({ oxyUserId });
+  if (existing) return existing;
 
   const signals: PersonhoodSignals = {
     accountActive: true,
-    oxyAccountVerified: identity.oxyAccountVerified,
+    oxyRealPerson: false,
     trainingCompletedAt: null,
     calibrationPassedAt: null,
     suspectedSockPuppet: false,
@@ -250,11 +238,12 @@ export async function ensureReviewerProfile(
    * first interaction with the product.
    */
   const created = await insertReviewerProfileIfAbsent(getPostgresDatabase(), {
-    oxyUserId: identity.oxyUserId,
+    oxyUserId,
     state: 'applicant',
     accountActive: true,
-    oxyAccountVerified: identity.oxyAccountVerified,
-    isAdult: false,
+    oxyRealPerson: false,
+    oxyAgeBand: null,
+    identityCheckedAt: null,
     suspectedSockPuppet: false,
     riskClusterId: null,
     languages: [],
@@ -289,6 +278,22 @@ export async function ensureReviewerProfile(
 }
 
 /**
+ * Asks Oxy about this reviewer now, and stores what it said and when. The one
+ * writer of both.
+ */
+export async function rereadJurorIdentity(
+  profile: ReviewerProfileDocument,
+  now: Date = new Date(),
+): Promise<ReviewerProfileDocument> {
+  const identity = await readJurorIdentity(profile.oxyUserId);
+  return mutateProfile(profile.reviewerId, {
+    oxyRealPerson: identity.realPerson,
+    oxyAgeBand: identity.ageBand,
+    identityCheckedAt: now,
+  });
+}
+
+/**
  * §10.3's `POST /v1/reviewer/preferences`, as named fields.
  *
  * The parsed shape of `ReviewerPreferencesUpdateSchema` in the published
@@ -303,7 +308,6 @@ export interface ReviewerPreferences {
   readonly categories?: readonly TaxonomyFamily[];
   /** §13.7: acceptance of the reviewing rules. One-way; never revoked here. */
   readonly rulesAccepted?: true;
-  readonly isAdult?: boolean;
   readonly available?: boolean;
   readonly dailyReviewLimit?: number;
   /** The most sensitive class this reviewer consents to see (§13.7). */
@@ -330,22 +334,6 @@ export async function updateReviewerPreferences(
     throw new ApiError('not_found', 'No such reviewer profile.');
   }
 
-  const isAdult = preferences.isAdult ?? current.isAdult;
-  const consented =
-    preferences.consentedSensitiveCategories ?? current.consentedSensitiveCategories;
-
-  /**
-   * Refused rather than silently dropped: a reviewer who believes they
-   * consented and was quietly ignored has no way to find out, and the failure
-   * stays invisible until an audit.
-   */
-  if (!isAdult && requiresAdultReviewer(consented)) {
-    throw new ApiError(
-      'invalid_request',
-      'Consent to adult categories requires the profile to attest adulthood first.',
-    );
-  }
-
   if (
     preferences.dailyReviewLimit !== undefined &&
     (preferences.dailyReviewLimit < 1 || preferences.dailyReviewLimit > DAILY_REVIEW_LIMIT_MAX)
@@ -366,7 +354,6 @@ export async function updateReviewerPreferences(
     ...(preferences.rulesAccepted !== true || current.rulesAcceptedAt !== null
       ? {}
       : { rulesAcceptedAt: new Date() }),
-    ...(preferences.isAdult === undefined ? {} : { isAdult: preferences.isAdult }),
     ...(preferences.available === undefined ? {} : { available: preferences.available }),
     ...(preferences.dailyReviewLimit === undefined
       ? {}

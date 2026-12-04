@@ -299,7 +299,7 @@ describe('the candidate window', () => {
     await createReviewer({ ...CONSENT, samplingKey: 0.995 });
 
     const sample = await sampleCandidates(
-      { families: [FAMILY], language: LANGUAGE, sensitivity: 'sensitive', requiresAdult: false },
+      { families: [FAMILY], language: LANGUAGE, sensitivity: 'sensitive' },
       new Date(),
       1,
     );
@@ -314,7 +314,7 @@ describe('the candidate window', () => {
      * a bias invisible in any single draw and only apparent over months.
      */
     const sample = await sampleCandidates(
-      { families: [FAMILY], language: LANGUAGE, sensitivity: 'sensitive', requiresAdult: false },
+      { families: [FAMILY], language: LANGUAGE, sensitivity: 'sensitive' },
       new Date(),
       500,
     );
@@ -460,25 +460,6 @@ describe('the reviewer API when no Oxy API is configured', () => {
     unstubAllEnvs();
     resetModules();
     resetOxyServiceServer();
-  });
-});
-
-describe('the session payload is read defensively', () => {
-  it('treats a malformed user object as unverified rather than trusting it', async () => {
-    /**
-     * `OxyRequestUser` is an open bag, so "we were not told" must never become
-     * "verified" — §8.2's personhood would otherwise be raised by a session
-     * payload nobody validated.
-     */
-    const oxyUserId = `oxy_malformed_${Date.now()}`;
-    const response = await request(app)
-      .get('/v1/reviewer/profile')
-      .set({ 'x-test-oxy-user': oxyUserId, 'x-test-oxy-verified': 'not-a-boolean' });
-
-    expect(response.status).toBe(200);
-    // Read from the document: the projection does not publish the score, and the
-    // point of this test is the SIGNAL that fed it, not what a screen shows.
-    expect((await reviewerProfiles.findOne({ oxyUserId }))?.personhoodConfidence).toBe(0.3);
   });
 });
 

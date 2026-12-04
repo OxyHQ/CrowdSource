@@ -1,4 +1,4 @@
-import { asc, desc, eq, or, sql } from 'drizzle-orm';
+import { asc, desc, eq, or, sql, type SQL } from 'drizzle-orm';
 import { DECISION_OUTCOMES, type DecisionOutcome } from '@crowdsource.you/contracts';
 
 import { getPostgresDatabase } from '../../db/postgres/database';
@@ -7,6 +7,7 @@ import {
   cases as caseRows,
   decisions as decisionRows,
   reviews as reviewRows,
+  sortitionDraws as drawRows,
 } from '../../db/postgres/schema';
 import { withTenant } from '../../db/postgres/withTenant';
 import { CASE_STATUSES, type CaseStatus } from '../cases/case.collection';
@@ -142,6 +143,23 @@ async function forEveryTenant<T>(read: Parameters<typeof withTenant<T>>[2]): Pro
   return results;
 }
 
+/** Undecided at its current revision, with a refused draw no later draw has followed. */
+function waitingForAJury(): SQL {
+  return sql`${caseRows.decidedRevision} is distinct from ${caseRows.currentRevision} and exists (
+    select 1 from ${drawRows} as refused
+    where refused.case_id = ${caseRows.caseId}
+      and refused.case_revision = ${caseRows.currentRevision}
+      and refused.status = 'refused'
+      and not exists (
+        select 1 from ${drawRows} as drawn
+        where drawn.case_id = refused.case_id
+          and drawn.case_revision = refused.case_revision
+          and drawn.status = 'drawn'
+          and drawn.drawn_at > refused.drawn_at
+      )
+  )`;
+}
+
 /**
  * §4.3's escalated queue, across every tenant.
  *
@@ -149,6 +167,9 @@ async function forEveryTenant<T>(read: Parameters<typeof withTenant<T>>[2]): Pro
  * sets the status, and a case can be in either state without the other: a specialist
  * route is flagged at triage before the status moves, and an appeal can escalate a case
  * that was never flagged.
+ *
+ * A third way in: an undecided case whose latest draw was refused, because no
+ * eligible jury exists for it yet. It leaves the queue as soon as a draw succeeds.
  */
 export async function findEscalatedCasesAcrossTenants(): Promise<readonly EscalatedCaseRow[]> {
   const perTenant = await forEveryTenant((tx) =>
@@ -167,7 +188,7 @@ export async function findEscalatedCasesAcrossTenants(): Promise<readonly Escala
         updatedAt: caseRows.updatedAt,
       })
       .from(caseRows)
-      .where(or(eq(caseRows.escalated, true), eq(caseRows.status, 'escalated')))
+      .where(or(eq(caseRows.escalated, true), eq(caseRows.status, 'escalated'), waitingForAJury()))
       .orderBy(desc(caseRows.priorityScore), asc(caseRows.createdAt))
       .limit(QUEUE_LIMIT),
   );

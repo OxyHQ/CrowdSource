@@ -1,10 +1,13 @@
 /**
  * Onboarding and consent (PLAN §4.1, §8.1, §8.2).
  *
- * What the system is, what the rules are, an age confirmation, the languages and
+ * What the system is, what the rules are, the languages and
  * categories this person is willing to work in, and explicit consent for
  * sensitive material — per category, and revocable from the wellbeing screen at
  * any time afterwards (§13.7).
+ *
+ * There is nothing to declare about age or identity: Oxy says whether this person
+ * is a verified real adult, and the screen only says where that is set.
  *
  * Completing this does not make anyone a juror. It moves an `applicant` toward
  * `calibrating` — the server opens that gate once the rules are accepted, the
@@ -49,12 +52,11 @@ export default function OnboardingScreen() {
   const updatePreferences = useUpdatePreferences();
 
   const [acceptRules, setAcceptRules] = useState(false);
-  const [confirmAge, setConfirmAge] = useState(false);
   const [languages, setLanguages] = useState<string[]>([]);
   const [categories, setCategories] = useState<ConsentableFamily[]>([]);
   const [sensitiveCategories, setSensitiveCategories] = useState<ConsentableFamily[]>([]);
 
-  const complete = acceptRules && confirmAge && languages.length > 0 && categories.length > 0;
+  const complete = acceptRules && languages.length > 0 && categories.length > 0;
 
   const handleSubmit = () => {
     if (!complete) {
@@ -66,7 +68,6 @@ export default function OnboardingScreen() {
     updatePreferences.mutate(
       {
         rulesAccepted: true,
-        isAdult: confirmAge,
         languages,
         categories,
         consentedSensitiveCategories: consented,
@@ -103,13 +104,7 @@ export default function OnboardingScreen() {
         />
       </Panel>
 
-      <Panel title={t('onboarding.age.title')} description={t('onboarding.age.help')}>
-        <Checkbox
-          checked={confirmAge}
-          onCheckedChange={setConfirmAge}
-          label={t('onboarding.age.confirm')}
-        />
-      </Panel>
+      <Panel title={t('onboarding.identity.title')} description={t('onboarding.identity.help')} />
 
       <Panel title={t('onboarding.languages.title')} description={t('onboarding.languages.help')}>
         {SUPPORTED_LANGUAGES.map((language) => (

@@ -4,6 +4,7 @@ import { cases } from '../cases/case.collection';
 import { OUTBOX_EVENT_TYPES, type OutboxEventDocument } from '../outbox/outbox.collection';
 import { registerOutboxHandler } from '../outbox/outbox.dispatcher';
 import { assignments } from './assignment.collection';
+import { retryDrawLater } from './drawRetry';
 import { openPanel } from './sortition.service';
 
 /**
@@ -25,11 +26,9 @@ import { openPanel } from './sortition.service';
  *
  * When the pool cannot fill a panel, `openPanel` records a refused draw and
  * returns. The handler then returns normally, so the event is marked dispatched
- * rather than retried eight times into a dead letter. That is deliberate: the
- * pool being too small is a state of the world, not a transient error, and
- * retrying it on a backoff would bury the one row an operator needs to see under
- * seven identical ones. The case keeps its status and is drawn again when
- * something changes.
+ * rather than retried eight times into a dead letter: the pool being too small is
+ * a state of the world, not a transient error. The case keeps its status, and
+ * the same work is owed again hours later (`drawRetry.ts`).
  */
 
 export async function handleCaseReadyForReview(event: OutboxEventDocument): Promise<void> {
@@ -59,6 +58,9 @@ export async function handleCaseReadyForReview(event: OutboxEventDocument): Prom
     );
   }
 
+  // A retry may arrive after the revision it was about was decided.
+  if (stored.decidedRevision === stored.currentRevision) return;
+
   const existing = await assignments.find({ caseId, caseRevision: stored.currentRevision });
   if (existing.length > 0) return;
 
@@ -68,6 +70,13 @@ export async function handleCaseReadyForReview(event: OutboxEventDocument): Prom
       { caseId, drawId: outcome.drawId, reason: outcome.reason },
       'No panel could be opened for this case',
     );
+    // The legal pool never has a jury; asking again would change nothing.
+    if (outcome.reason !== 'legal_pool') {
+      await retryDrawLater(context, {
+        type: OUTBOX_EVENT_TYPES.caseReadyForReview,
+        payload: { caseId },
+      });
+    }
   }
 }
 
@@ -89,6 +98,16 @@ export async function handleAssignmentVacated(event: OutboxEventDocument): Promi
 
   const context = createTenantContext(event.organizationId, event.applicationId);
 
+  // A retry may find the case decided, or under a newer revision with its own panel.
+  const stored = await cases.findOne(context, { caseId });
+  if (
+    stored &&
+    (stored.decidedRevision === stored.currentRevision ||
+      stored.currentRevision !== vacated.caseRevision)
+  ) {
+    return;
+  }
+
   /**
    * The SAME slot, under the same specification. §8.7: "if it expires or the
    * reviewer recuses, the system selects a replacement without lowering the
@@ -108,6 +127,12 @@ export async function handleAssignmentVacated(event: OutboxEventDocument): Promi
       { caseId, assignmentId, drawId: outcome.drawId, reason: outcome.reason },
       'No replacement could be drawn for a vacated seat',
     );
+    if (outcome.reason !== 'legal_pool') {
+      await retryDrawLater(context, {
+        type: OUTBOX_EVENT_TYPES.assignmentVacated,
+        payload: { caseId, assignmentId },
+      });
+    }
     return;
   }
 

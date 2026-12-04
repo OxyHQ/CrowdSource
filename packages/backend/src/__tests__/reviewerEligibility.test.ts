@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'bun:test';
 
-import { config } from '../config';
 import {
   CALIBRATION_ITEMS,
   CALIBRATION_PASS_SCORE,
@@ -16,7 +15,6 @@ import {
   eligibilityRejection,
   ELIGIBILITY_REJECTIONS,
   MAX_OPEN_ASSIGNMENTS,
-  requiresAdultReviewer,
   SENSITIVE_EXPOSURE_MAX,
   type CaseEligibilityCriteria,
   type EligibilityRejection,
@@ -48,8 +46,9 @@ function profile(overrides: Partial<ReviewerProfileDocument> = {}): ReviewerProf
     oxyUserId: 'oxy_x',
     state: 'community',
     accountActive: true,
-    oxyAccountVerified: false,
-    isAdult: true,
+    oxyRealPerson: true,
+    oxyAgeBand: 'adult',
+    identityCheckedAt: NOW,
     suspectedSockPuppet: false,
     riskClusterId: null,
     languages: ['es'],
@@ -83,7 +82,6 @@ const CRITERIA: CaseEligibilityCriteria = {
   families: ['harassment'],
   language: 'es',
   sensitivity: 'standard',
-  requiresAdult: false,
 };
 
 const IDLE: ExposureFacts = {
@@ -111,51 +109,21 @@ describe('personhood (§8.2)', () => {
     expect(total).toBeCloseTo(1, 10);
   });
 
-  /**
-   * The decision this phase exists to get right.
-   *
-   * Requiring Oxy verification would have produced a jury pool of six accounts —
-   * the same closed door as the civic validator's empty `trusted` tier. So an
-   * unverified person who trained and calibrated clears the default threshold,
-   * and one who did neither does not and calibrates instead. That is §8.2's own
-   * sentence, in numbers.
-   */
-  it('lets an UNVERIFIED person who trained and calibrated reach the threshold', () => {
-    const score = personhoodConfidence({
+  it('scores a verified person above an unverified one, from the same record', () => {
+    const base = {
       accountActive: true,
-      oxyAccountVerified: false,
       trainingCompletedAt: NOW,
       calibrationPassedAt: NOW,
       suspectedSockPuppet: false,
-    });
-
-    expect(score).toBeCloseTo(0.6, 10);
-    expect(score).toBeGreaterThanOrEqual(config.reviewer.minPersonhoodConfidence);
-  });
-
-  it('keeps a bare authenticated account below it', () => {
-    const score = personhoodConfidence({
-      accountActive: true,
-      oxyAccountVerified: false,
-      trainingCompletedAt: null,
-      calibrationPassedAt: null,
-      suspectedSockPuppet: false,
-    });
-
-    expect(score).toBeCloseTo(0.3, 10);
-    expect(score).toBeLessThan(config.reviewer.minPersonhoodConfidence);
-  });
-
-  it('the configured default is one a real person can cross', () => {
-    // A guard on the guard: if somebody raises the default past what training
-    // plus calibration can reach, the product closes and this says so.
-    expect(config.reviewer.minPersonhoodConfidence).toBeLessThanOrEqual(0.6);
+    };
+    expect(personhoodConfidence({ ...base, oxyRealPerson: false })).toBeCloseTo(0.6, 10);
+    expect(personhoodConfidence({ ...base, oxyRealPerson: true })).toBeCloseTo(1, 10);
   });
 
   it('zeroes a flagged or inactive account whatever else it carries', () => {
     const everything = {
       accountActive: true,
-      oxyAccountVerified: true,
+      oxyRealPerson: true,
       trainingCompletedAt: NOW,
       calibrationPassedAt: NOW,
     };
@@ -330,10 +298,19 @@ describe('the eligibility predicate (§8.2)', () => {
     ).toBeNull();
   });
 
-  it('requires an adult attestation for adult-only families (§7.5 row 5)', () => {
-    expect(requiresAdultReviewer(['sexual_content'])).toBe(true);
-    expect(requiresAdultReviewer(['harassment'])).toBe(false);
-    expect(reject({ isAdult: false }, { requiresAdult: true })).toBe('adult_attestation_missing');
+  it('never seats a minor, whatever the case', () => {
+    expect(reject({ oxyAgeBand: 'teen' })).toBe('under_age');
+    expect(reject({ oxyAgeBand: 'under13' })).toBe('under_age');
+  });
+
+  it('treats an unknown age band as not eligible', () => {
+    expect(reject({ oxyAgeBand: null })).toBe('age_unverified');
+  });
+
+  it('requires a verified real person on every case, however well calibrated', () => {
+    expect(reject({ oxyRealPerson: false, personhoodConfidence: 1 })).toBe(
+      'personhood_not_verified',
+    );
   });
 
   it('honours availability, suspension and sock-puppet signals', () => {
@@ -369,10 +346,6 @@ describe('the eligibility predicate (§8.2)', () => {
     expect(reject({}, { sensitivity: 'standard' }, heavilyExposed)).toBeNull();
   });
 
-  it('refuses below the personhood threshold', () => {
-    expect(reject({ personhoodConfidence: 0.3 })).toBe('personhood_below_threshold');
-  });
-
   it('every declared rejection reason is reachable', () => {
     /**
      * The vacuity floor. A reason nobody can produce is either dead vocabulary
@@ -384,14 +357,15 @@ describe('the eligibility predicate (§8.2)', () => {
         reject({ state: 'applicant' }),
         reject({ suspendedUntil: new Date(NOW.getTime() + 86_400_000) }),
         reject({ available: false }),
-        reject({ personhoodConfidence: 0 }),
+        reject({ oxyRealPerson: false }),
+        reject({ oxyAgeBand: null }),
         reject({ rulesAcceptedAt: null }),
         reject({ calibrationPassedAt: null }),
         reject({ categories: [] }),
         reject({ languages: ['de'] }),
         reject({}, { sensitivity: 'restricted' }),
         reject({ maxSensitivityRank: 2 }, { sensitivity: 'restricted' }),
-        reject({ isAdult: false }, { requiresAdult: true }),
+        reject({ oxyAgeBand: 'teen' }),
         reject({ suspectedSockPuppet: true }),
         reject({ dailyReviewLimit: 1 }, {}, { reviewsToday: 1 }),
         reject({}, {}, { openAssignments: MAX_OPEN_ASSIGNMENTS }),

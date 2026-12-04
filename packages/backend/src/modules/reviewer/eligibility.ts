@@ -2,7 +2,6 @@ import type { TaxonomyFamily } from '@crowdsource.you/contracts';
 
 import type { SensitivityClass } from '../triage/triage';
 import { isCalibrationCurrent } from './calibration';
-import { meetsPersonhoodThreshold } from './personhood';
 import { sensitivityRank, type ReviewerProfileDocument } from './reviewer.collection';
 import { DRAWABLE_STATES, canDecideRealCases } from './reviewerState';
 
@@ -19,7 +18,8 @@ import { DRAWABLE_STATES, canDecideRealCases } from './reviewerState';
  * optimisation that cannot become a second, divergent definition of who may
  * judge.
  *
- * §8.2's ten conditions map here as follows. Account, personhood, age, language,
+ * §8.2's ten conditions map here as follows. Account, personhood, age (both
+ * Oxy's answer, never the reviewer's), language,
  * category, calibration currency, consent and exposure are ALL in this file.
  * Relations, prior participation and coordination clusters are not: those are
  * properties of a candidate RELATIVE TO A CASE'S PARTIES, and they live in
@@ -42,20 +42,24 @@ export const MAX_OPEN_ASSIGNMENTS = 3;
 export const SENSITIVE_EXPOSURE_WINDOW_HOURS = 4;
 export const SENSITIVE_EXPOSURE_MAX = 5;
 
-/**
- * Adult-only families (§7.5 row 5, §8.2's age compatibility).
- *
- * One family today. It is a set rather than a comparison so adding a second one
- * is an edit in a single place that both the preferences check and the draw
- * read.
- */
-export const ADULT_ONLY_FAMILIES: ReadonlySet<TaxonomyFamily> = new Set<TaxonomyFamily>([
-  'sexual_content',
-]);
+/** What Oxy last said about a person, as the profile stores it. */
+export type StoredJurorIdentity = Pick<ReviewerProfileDocument, 'oxyRealPerson' | 'oxyAgeBand'>;
 
-/** True when any of these families may only be shown to adults. */
-export function requiresAdultReviewer(families: readonly TaxonomyFamily[]): boolean {
-  return families.some((family) => ADULT_ONLY_FAMILIES.has(family));
+/**
+ * Whether Oxy's answer lets this person be a juror at all: a real, distinct
+ * person whose account is an adult's. No band is unknown, and unknown is not
+ * adult; a minor is never a juror.
+ */
+export function identityRejection(
+  identity: StoredJurorIdentity,
+): Extract<
+  EligibilityRejection,
+  'personhood_not_verified' | 'age_unverified' | 'under_age'
+> | null {
+  if (!identity.oxyRealPerson) return 'personhood_not_verified';
+  if (identity.oxyAgeBand === null) return 'age_unverified';
+  if (identity.oxyAgeBand !== 'adult') return 'under_age';
+  return null;
 }
 
 /** What a case needs from a reviewer, computed from the case by the caller. */
@@ -72,8 +76,6 @@ export interface CaseEligibilityCriteria {
    */
   readonly language: string | null;
   readonly sensitivity: SensitivityClass;
-  /** True when any alleged family is adult-only (§7.5 row 5). */
-  readonly requiresAdult: boolean;
 }
 
 /** What the reviewer is currently carrying, counted from their assignments. */
@@ -93,14 +95,15 @@ export const ELIGIBILITY_REJECTIONS = [
   'state_not_drawable',
   'suspended',
   'unavailable',
-  'personhood_below_threshold',
+  'personhood_not_verified',
+  'age_unverified',
+  'under_age',
   'rules_not_accepted',
   'calibration_expired',
   'category_not_accepted',
   'language_mismatch',
   'sensitivity_above_consent',
   'category_consent_missing',
-  'adult_attestation_missing',
   'sock_puppet_signal',
   'daily_limit_reached',
   'open_assignment_limit',
@@ -130,9 +133,8 @@ export function eligibilityRejection(
   }
   if (!profile.available) return 'unavailable';
 
-  if (!meetsPersonhoodThreshold(profile.personhoodConfidence)) {
-    return 'personhood_below_threshold';
-  }
+  const identity = identityRejection(profile);
+  if (identity !== null) return identity;
   /**
    * §13.7's consent to the reviewing rules, checked HERE and not only at the
    * `applicant` → `calibrating` gate.
@@ -177,8 +179,6 @@ export function eligibilityRejection(
       return 'category_consent_missing';
     }
   }
-  if (criteria.requiresAdult && !profile.isAdult) return 'adult_attestation_missing';
-
   if (exposure.openAssignments >= MAX_OPEN_ASSIGNMENTS) return 'open_assignment_limit';
   if (exposure.reviewsToday >= profile.dailyReviewLimit) return 'daily_limit_reached';
   if (
@@ -239,10 +239,9 @@ export function eligibilityFilter(
     // Narrows on exactly the population the predicate above rejects, so the
     // filter stays a SUPERSET of the truth while doing less work.
     rulesAcceptedAt: { $ne: null },
-    $and: [
-      { $or: [{ suspendedUntil: null }, { suspendedUntil: { $lte: now } }] },
-      ...(criteria.requiresAdult ? [{ isAdult: true }] : []),
-    ],
+    oxyRealPerson: true,
+    oxyAgeBand: 'adult',
+    $and: [{ $or: [{ suspendedUntil: null }, { suspendedUntil: { $lte: now } }] }],
     categories: { $all: criteria.families },
     ...(criteria.language === null ? {} : { languages: criteria.language }),
     maxSensitivityRank: { $gte: sensitivityRank(criteria.sensitivity) },

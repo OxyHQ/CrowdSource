@@ -19,7 +19,7 @@ import { cases } from '../cases/case.collection';
 import { appendOutboxEvent, OUTBOX_EVENT_TYPES } from '../outbox/outbox.collection';
 import { declareReviewerRelation } from '../reviewer/reviewer.service';
 import { OPEN_ASSIGNMENT_STATUSES } from '../../db/postgres/schema/sortition';
-import type { AssignmentDocument } from './assignment.collection';
+import { assignments, type AssignmentDocument } from './assignment.collection';
 import { assignmentTokenMatches, mintAssignmentToken } from './assignmentToken';
 
 /**
@@ -274,12 +274,45 @@ export async function recuseAssignment(
 }
 
 /**
+ * Closes one open seat and asks for its replacement, in one transaction. A seat
+ * somebody else already closed is left alone, so a concurrent sweep is harmless:
+ * whichever process updates the row first is the one that emits the event.
+ */
+async function vacate(assignment: AssignmentDocument): Promise<boolean> {
+  return withTransaction(async (session) => {
+    const updated = await expireAssignmentRow(session, assignment.assignmentId);
+    if (!updated) return false;
+
+    await appendOutboxEvent(
+      createTenantContext(assignment.organizationId, assignment.applicationId),
+      session,
+      {
+        type: OUTBOX_EVENT_TYPES.assignmentVacated,
+        payload: { caseId: assignment.caseId, assignmentId: assignment.assignmentId },
+      },
+    );
+    return true;
+  });
+}
+
+/**
+ * Hands back everything a reviewer holds, for them to be drawn again: they may
+ * no longer be a juror (`reviewer/jurorGate.ts`). Not a recusal and not a
+ * penalty; nothing about them changes.
+ */
+export async function releaseOpenAssignments(reviewerId: string): Promise<void> {
+  const open = await assignments.find({
+    reviewerId,
+    status: { $in: [...OPEN_ASSIGNMENT_STATUSES] },
+  });
+  for (const assignment of open) await vacate(assignment);
+}
+
+/**
  * Expires assignments whose time has run out and asks for replacements (§8.7).
  *
  * One row at a time, in its own transaction, because each one produces a
- * replacement draw and a single failure must not roll back the others. The
- * conditional filter makes a concurrent sweep harmless: whichever process
- * updates the row first is the one that emits its event.
+ * replacement draw and a single failure must not roll back the others.
  */
 export async function expireDueAssignments(now: Date = new Date(), limit = 100): Promise<number> {
   const due = (await findDueAssignments(getPostgresDatabase(), now, limit)) as AssignmentDocument[];
@@ -287,20 +320,7 @@ export async function expireDueAssignments(now: Date = new Date(), limit = 100):
   let expired = 0;
   for (const assignment of due) {
     try {
-      await withTransaction(async (session) => {
-        const updated = await expireAssignmentRow(session, assignment.assignmentId);
-        if (!updated) return;
-
-        await appendOutboxEvent(
-          createTenantContext(assignment.organizationId, assignment.applicationId),
-          session,
-          {
-            type: OUTBOX_EVENT_TYPES.assignmentVacated,
-            payload: { caseId: assignment.caseId, assignmentId: assignment.assignmentId },
-          },
-        );
-        expired += 1;
-      });
+      if (await vacate(assignment)) expired += 1;
     } catch (_error: unknown) {
       // One stuck row must not stop the sweep: the remaining assignments are
       // still overdue, and their panels are still a member short.

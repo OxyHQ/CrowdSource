@@ -160,9 +160,9 @@ export type ReviewerSensitivityClass = z.infer<typeof ReviewerSensitivityClassSc
 export const REVIEWER_ELIGIBILITY_REQUIREMENTS = [
   /** §8.2: "an active and authenticated Oxy account". */
   'oxy_account',
-  /** §8.2: personhood sufficient for real decisions. */
+  /** §8.2: Oxy holds them to be a real person (Commons verification). */
   'personhood',
-  /** §8.2: an age compatible with the chosen categories. */
+  /** §8.2: their Oxy account is an adult's. Minors are never jurors. */
   'age',
   /** §13.7: the reviewing rules were accepted. */
   'rules_accepted',
@@ -508,7 +508,7 @@ export type ReviewerExposureView = z.infer<typeof ReviewerExposureViewSchema>;
 export const ReviewerConsentViewSchema = z.strictObject({
   /** ISO instant the reviewer accepted the reviewing rules, or null. */
   rulesAcceptedAt: TimestampSchema.nullable(),
-  /** §8.2's age compatibility, as the one bit the routing needs (§13.5). */
+  /** Whether Oxy says the account is an adult's — the one bit routing needs (§13.5). */
   ageConfirmed: z.boolean(),
   maxSensitivity: ReviewerSensitivityClassSchema,
   sensitiveCategories: z.array(TaxonomyFamilySchema),
@@ -554,7 +554,8 @@ export type ReviewerProfileView = z.infer<typeof ReviewerProfileViewSchema>;
  * This is also §4.1's onboarding submission. There is no
  * `POST /v1/reviewer/onboarding`: §10.3's route table has no such endpoint, and
  * everything the onboarding screen collects — languages, categories, sensitive
- * consent, age — is precisely what §10.3 says this route updates. Rules
+ * consent — is precisely what §10.3 says this route updates. Age and personhood
+ * are not on this body: Oxy answers both, and nobody declares them. Rules
  * acceptance is the one thing that had no home, so it is a field here.
  *
  * `.strict()` matters more here than anywhere else on this surface. `state`,
@@ -574,7 +575,6 @@ export const ReviewerPreferencesUpdateSchema = z
     categories: z.array(TaxonomyFamilySchema).max(TAXONOMY_FAMILIES.length).optional(),
     /** §13.7: acceptance is recorded once and is never revoked to `false` here. */
     rulesAccepted: z.literal(true).optional(),
-    isAdult: z.boolean().optional(),
     available: z.boolean().optional(),
     dailyReviewLimit: z.number().int().min(1).max(REVIEWER_DAILY_LIMIT_MAX).optional(),
     maxSensitivity: ReviewerSensitivityClassSchema.optional(),

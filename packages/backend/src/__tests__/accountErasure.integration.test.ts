@@ -738,6 +738,9 @@ describe('the erasure', () => {
       available: false,
       languages: [],
       categories: [],
+      oxyRealPerson: false,
+      oxyAgeBand: null,
+      identityCheckedAt: null,
       // Kept: a case still being counted reads these to count a cast ballot.
       state: 'community',
     });

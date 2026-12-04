@@ -10,6 +10,10 @@ export const ORGANIZATION_STATUSES = ['active', 'suspended'] as const;
 export const APPLICATION_STATUSES = ['active', 'suspended'] as const;
 export const CREDENTIAL_STATUSES = ['active', 'revoked'] as const;
 
+/** Oxy's age bands (oxy ADR 0067). Absent means unknown, which is never an adult. */
+export const OXY_AGE_BANDS = ['under13', 'teen', 'adult'] as const;
+export type OxyAgeBand = (typeof OXY_AGE_BANDS)[number];
+
 export const CASE_STATUSES = [
   'received',
   'triaged',

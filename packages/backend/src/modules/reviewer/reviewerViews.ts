@@ -17,7 +17,6 @@ import {
   TRAINING_MODULES,
 } from './calibration';
 import { MAX_OPEN_ASSIGNMENTS } from './eligibility';
-import { meetsPersonhoodThreshold } from './personhood';
 import type { ReviewerProfileDocument } from './reviewer.collection';
 import type { ReviewerExposure } from '../sortition/exposure';
 
@@ -76,9 +75,9 @@ function sensitivityOfRank(rank: number): ReviewerSensitivityClass {
  * Disclosable: the sock-puppet suspicion is not here, for the same reason it is
  * not in the projection at all.
  *
- * Each `met` is computed from the same predicate the draw uses, never from a
- * parallel rule — `meetsPersonhoodThreshold`, `hasCompletedTraining` and
- * `isCalibrationCurrent` are the functions `eligibilityRejection` calls. A second
+ * Each `met` is computed from the same fields and predicates the draw uses, never
+ * from a parallel rule — Oxy's answer, `hasCompletedTraining` and
+ * `isCalibrationCurrent` are what `eligibilityRejection` reads. A second
  * copy of "is this person eligible" that only the UI reads is a copy that will
  * eventually promise something the draw refuses.
  */
@@ -88,8 +87,8 @@ function eligibilityOf(
 ): ReviewerEligibilityRequirement[] {
   return [
     { id: 'oxy_account', met: profile.accountActive },
-    { id: 'personhood', met: meetsPersonhoodThreshold(profile.personhoodConfidence) },
-    { id: 'age', met: profile.isAdult },
+    { id: 'personhood', met: profile.oxyRealPerson },
+    { id: 'age', met: profile.oxyAgeBand === 'adult' },
     { id: 'rules_accepted', met: profile.rulesAcceptedAt !== null },
     { id: 'languages_selected', met: profile.languages.length > 0 },
     { id: 'categories_selected', met: profile.categories.length > 0 },
@@ -135,7 +134,7 @@ export function reviewerProfileView(
     },
     consent: {
       rulesAcceptedAt: profile.rulesAcceptedAt?.toISOString() ?? null,
-      ageConfirmed: profile.isAdult,
+      ageConfirmed: profile.oxyAgeBand === 'adult',
       maxSensitivity: sensitivityOfRank(profile.maxSensitivityRank),
       sensitiveCategories: [...profile.consentedSensitiveCategories],
     },

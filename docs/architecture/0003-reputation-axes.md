@@ -89,20 +89,15 @@ karma and no Oxy `trustTier`**. A reviewer's standing in this service is their
 state, their calibration and their per-category reliability, all of which
 CrowdSource observes itself and can move a person through.
 
-Oxy contributes an authenticated account and a verification flag, and no more.
-`packages/backend/src/modules/reviewer/personhood.ts` records why: the obvious
-implementation — require Oxy's `verified` flag — was measured against production
-before it was written, and **the verified population is six accounts.** A gate six
-people can pass is not a threshold, it is a closed product, and it is the same
-failure mode as the empty `trusted` tier. So personhood is a score over several
-independent signals (account active, Oxy verification, training completed,
-calibration passed, sock-puppet suspicion), with the threshold a pinned constant
-(`REVIEWER_MIN_PERSONHOOD_CONFIDENCE` in `src/config/index.ts`) because the right value depends on how many
-real reviewers exist, which changes.
+Oxy contributes an authenticated account and two facts that gate jury service:
+whether it belongs to a real person (civic personhood) and its age band. A juror
+must be a verified real adult, on every case
+(`packages/backend/src/modules/identity/jurorIdentity.ts`). This replaces the
+earlier choice to let unverified people qualify on a score: the jury pool is
+smaller on purpose. Neither fact is a reputation, and neither weighs a vote.
 
-A flagged account scores zero regardless of every other signal. An unverified
-person who completed training and passed calibration reaches the default
-threshold; one who did neither calibrates instead — which is what §8.2 describes.
+`personhoodConfidence` remains as one input of the selection weight (account,
+personhood, training, calibration), and a flagged account scores zero.
 
 ## How the two weights are kept apart
 

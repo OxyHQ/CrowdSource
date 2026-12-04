@@ -76,7 +76,7 @@ async function run(): Promise<void> {
       res.end(
         JSON.stringify({
           valid: active,
-          user: { id: 'receiver-owner', verified: true },
+          user: { id: 'receiver-owner' },
           sessionId: 'receiver-session',
           expiresAt: new Date(Date.now() + 300000).toISOString(),
           lastActivity: new Date().toISOString(),
@@ -90,13 +90,12 @@ async function run(): Promise<void> {
       '../../modules/console/consoleAuth.js'
     );
     const { errorHandler } = await import('../../http/errorHandler.js');
-    const { sessionSaysVerified } = await import('../../modules/identity/oxySession.js');
     ({ resetOxyServiceServer } = await import('../../modules/identity/oxyService.js'));
     const middleware = requireConsoleSession();
     const app = express();
     app.get('/owned-fixture', middleware, (req: ExpressRequest, res: ExpressResponse) => {
       admitted += 1;
-      res.json({ userId: consoleUser(req), verified: sessionSaysVerified(req) });
+      res.json({ userId: consoleUser(req) });
     });
     app.use(errorHandler);
     receiver = createServer(app);
@@ -110,13 +109,12 @@ async function run(): Promise<void> {
       assert.equal(admitted, before);
     }
 
-    // uses the live validated owner — with the account the session carries, so
-    // the personhood flag reaches the reviewer — and rejects a conflicting claim
+    // uses the live validated owner and rejects a conflicting claim
     {
       active = true;
       const response = await request(bearer());
       assert.equal(response.status, 200);
-      assert.deepEqual(await response.json(), { userId: 'receiver-owner', verified: true });
+      assert.deepEqual(await response.json(), { userId: 'receiver-owner' });
       const before = admitted;
       assert.equal((await request(bearer('other-owner'))).status, 401);
       assert.equal(admitted, before);
