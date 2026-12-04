@@ -53,7 +53,8 @@
     "trustSafety": "Confianza y Seguridad",
     "applicationTrust": "Confianza de aplicaciones",
     "platformMetrics": "Métricas de plataforma",
-    "switchApplication": "Cambiar de aplicación"
+    "switchApplication": "Cambiar de aplicación",
+    "controlCases": "Casos de control"
   },
   "state": {
     "loading": "Cargando…",
@@ -608,5 +609,25 @@
       "second": "¿Cómo roto una credencial de servicio?",
       "third": "¿Por qué falló la entrega de un webhook?"
     }
+  },
+  "controlCases": {
+    "title": "Casos de control",
+    "subtitle": "Material con respuesta conocida mezclado en jurados reales. El jurado nunca sabe cuál es.",
+    "warning": "Solo material sintético y suave. Nunca copies un caso real: rompería la privacidad y el borrado a 30 días.",
+    "language": "Idioma (como lo declaran los revisores, p. ej. es o en)",
+    "code": "Código de la alegación (p. ej. integrity.scam)",
+    "material": "Material que juzga el jurado",
+    "context": "Contexto (opcional)",
+    "expected": "Respuesta correcta",
+    "violation": "Incumple la política",
+    "no_violation": "No la incumple",
+    "create": "Añadir control",
+    "retire": "Retirar",
+    "retired": "Retirado",
+    "active": "Activo",
+    "usage": "Entregado {{issued}} · respondido {{graded}} · acertado {{correct}}",
+    "empty": "Todavía no hay casos de control.",
+    "emptyBody": "Añade algunos, en los idiomas en que trabajan los revisores.",
+    "forbidden": "Esta pantalla requiere el rol de política."
   }
 }

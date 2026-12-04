@@ -12,6 +12,7 @@ export * from './accountErasure';
 export * from './cases';
 export * from './communityNotes';
 export * from './console';
+export * from './controls';
 export * from './decisions';
 export * from './evidence';
 export * from './governance';

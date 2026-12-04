@@ -79,3 +79,8 @@ export function canReadTrustSafety(staffRoles: readonly StaffRole[]): boolean {
 export function canOperateSecurity(staffRoles: readonly StaffRole[]): boolean {
   return staffRoles.includes('security');
 }
+
+/** Writing and reading the control-case bank, which returns the answers. */
+export function canManageControls(staffRoles: readonly StaffRole[]): boolean {
+  return staffRoles.includes('policy');
+}

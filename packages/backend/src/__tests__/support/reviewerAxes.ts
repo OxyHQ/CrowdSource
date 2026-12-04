@@ -163,6 +163,12 @@ const AXES_BY_TEST_FILE: Readonly<Record<string, ReviewerAxisSlots>> = {
     unjuried: { family: 'integrity', language: 'kw' },
   },
 
+  /** Known-answer controls; its own languages so no other suite meets its bank. */
+  'controlCases.integration.test.ts': {
+    live: { family: 'integrity', language: 'co' },
+    quiet: { family: 'integrity', language: 'mt' },
+  },
+
   'postgresCollectionAdapter.realdb.test.ts': {
     adapter: { family: 'harassment', language: 'gd' },
   },

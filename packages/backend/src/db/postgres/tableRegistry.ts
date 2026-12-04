@@ -229,6 +229,28 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
   },
 
   // ── no_tenant_dimension ───────────────────────────────────────────────────
+  control_items: {
+    kind: 'no_tenant_dimension',
+    shape: 'neither',
+    why: 'Synthetic known-answer material Trust & Safety writes; it belongs to no application and is never returned to one or to a reviewer.',
+    readers: [
+      'src/db/postgres/repositories/controls.ts#insertControlItem',
+      'src/db/postgres/repositories/controls.ts#listControlItems',
+      'src/db/postgres/repositories/controls.ts#retireControlItem',
+      'src/db/postgres/repositories/controls.ts#findUnseenControlItems',
+    ],
+  },
+  control_assignments: {
+    kind: 'no_tenant_dimension',
+    shape: 'neither',
+    why: 'A control put in front of a reviewer, who belongs to no application; read only to grade and settle it.',
+    readers: [
+      'src/db/postgres/repositories/controls.ts#insertControlAssignment',
+      'src/db/postgres/repositories/controls.ts#gradeControlAssignment',
+      'src/db/postgres/repositories/controls.ts#lockControlAssignment',
+      'src/db/postgres/repositories/controls.ts#markControlSettled',
+    ],
+  },
   reviewer_profiles: {
     kind: 'no_tenant_dimension',
     shape: 'neither',

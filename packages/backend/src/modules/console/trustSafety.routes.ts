@@ -3,7 +3,15 @@ import { Router } from 'express';
 import { z } from 'zod';
 
 import { ApiError } from '../../http/apiError';
+import { parseOrThrow } from '../../http/parseBody';
 import { isPublicId } from '../../utils/identifiers';
+import {
+  controlItemsWithUsage,
+  controlItemView,
+  ControlItemInputSchema,
+  createControlItem,
+  retireItem,
+} from '../controls/controlItems.service';
 import { applications, organizations } from '../tenancy/tenancy.collections';
 import {
   APPLICATION_STANDINGS,
@@ -359,5 +367,60 @@ trustSafetyRouter.get(
         'reviewer_exposure_units',
       ],
     });
+  },
+);
+
+/**
+ * The control-case bank (§9.7; `controls/controlCases.ts`). `policy` only: these
+ * are the answers jurors are measured against, so this is the one surface that
+ * returns them, every call is audited, and nothing else serves them.
+ */
+trustSafetyRouter.get(
+  '/trust-safety/control-items',
+  ...requireStaffRole('policy'),
+  async (request, response) => {
+    const staff = requestStaff(request);
+    await appendStaffAuditEvent({
+      action: 'staff.control_items.read',
+      actorOxyUserId: staff.operatorId,
+      roles: staff.roles,
+    });
+    response.status(200).json({ items: (await controlItemsWithUsage()).map(controlItemView) });
+  },
+);
+
+trustSafetyRouter.post(
+  '/trust-safety/control-items',
+  ...requireStaffRole('policy'),
+  async (request, response) => {
+    const input = parseOrThrow(
+      ControlItemInputSchema,
+      request.body,
+      'The control item is not valid.',
+    );
+    const staff = requestStaff(request);
+    // Recorded first: an item must not exist without its trail.
+    await appendStaffAuditEvent({
+      action: 'staff.control_items.created',
+      actorOxyUserId: staff.operatorId,
+      roles: staff.roles,
+    });
+    response.status(201).json(controlItemView(await createControlItem(input, staff.operatorId)));
+  },
+);
+
+trustSafetyRouter.post(
+  '/trust-safety/control-items/:itemId/retire',
+  ...requireStaffRole('policy'),
+  async (request, response) => {
+    const itemId = request.params.itemId;
+    if (typeof itemId !== 'string') throw new ApiError('not_found', 'No such control item.');
+    const staff = requestStaff(request);
+    await appendStaffAuditEvent({
+      action: 'staff.control_items.retired',
+      actorOxyUserId: staff.operatorId,
+      roles: staff.roles,
+    });
+    response.status(200).json(controlItemView(await retireItem(itemId, staff.operatorId)));
   },
 );

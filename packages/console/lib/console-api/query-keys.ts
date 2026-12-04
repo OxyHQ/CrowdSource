@@ -63,4 +63,5 @@ export const consoleQueryKeys = {
     ['console', viewer, 'trust-safety', 'applications'] as const,
   deadLetterQueue: (viewer: string) => ['console', viewer, 'trust-safety', 'dead-letter'] as const,
   platformMetrics: (viewer: string) => ['console', viewer, 'trust-safety', 'metrics'] as const,
+  controlItems: (viewer: string) => ['console', viewer, 'trust-safety', 'control-items'] as const,
 };

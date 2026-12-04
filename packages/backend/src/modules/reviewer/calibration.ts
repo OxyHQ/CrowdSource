@@ -21,11 +21,9 @@ import {
  * deliberately mild — calibration is where a reviewer learns the taxonomy, and
  * §13.7 is clear that nobody consents to distressing material by signing up.
  *
- * What is NOT here: gold items injected into the live queue. §9.7 wants them
- * indistinguishable from real cases, which means they travel through the case
- * and assignment machinery, and that belongs to the phase that owns the review
- * flow. This module covers the entry gate; `recordCalibrationOutcome` in
- * `reviewer.service.ts` is where a later gold result updates reliability.
+ * This module covers the entry gate only. Known-answer controls in the live
+ * queue, which keep measuring reliability afterwards, are
+ * `../controls/controlCases.ts`; their items never live in this repository.
  */
 
 /** One training module a reviewer works through before calibrating (§8.1). */

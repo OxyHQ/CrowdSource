@@ -103,6 +103,8 @@ export const OUTBOX_EVENT_TYPES = {
    * the rescore consumes the first, the webhook fan-out consumes this one.
    */
   communityNoteStatusChanged: 'community_note.status_changed',
+  /** A graded control vote, due at the next weekly settlement. */
+  controlSettlementDue: 'control.settlement_due',
 } as const;
 
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[keyof typeof OUTBOX_EVENT_TYPES];

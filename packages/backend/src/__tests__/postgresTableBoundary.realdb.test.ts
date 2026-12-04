@@ -119,8 +119,8 @@ describe('every table is an explicit decision', () => {
    * not checked.
    */
   it('has the exemptions it is supposed to have', () => {
-    expect(Object.keys(UNSCOPED_TABLES)).toHaveLength(35);
-    expect(declaredTableNames()).toHaveLength(50);
+    expect(Object.keys(UNSCOPED_TABLES)).toHaveLength(37);
+    expect(declaredTableNames()).toHaveLength(52);
   });
 });
 

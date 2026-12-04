@@ -12,6 +12,7 @@ import { duplicateKeyViolation, withTransaction } from '../../db/transaction';
 import type { TenantContext } from '../../db/tenantScope';
 import { newPublicId } from '../../utils/identifiers';
 import { cases } from '../cases/case.collection';
+import { isControlTenant } from '../controls/controlTenant';
 import { isIdentitySource } from '../reputation/civic/source';
 import { appendOutboxEvent, OUTBOX_EVENT_TYPES } from '../outbox/outbox.collection';
 import { decisions, type DecisionDocument, type DecisionJurySummary } from './decision.collection';
@@ -106,6 +107,9 @@ export type PublishOutcome =
   | { readonly published: false; readonly reason: 'already_decided' };
 
 export async function publishDecision(input: PublishDecisionInput): Promise<PublishOutcome> {
+  if (isControlTenant(input.context)) {
+    throw new Error('A control case never has a decision.');
+  }
   const decisionId = newPublicId('decision');
   const civic = await isIdentitySource(input.context.applicationId);
 
