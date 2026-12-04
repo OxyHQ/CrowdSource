@@ -36,6 +36,7 @@ const { nextSettlement, setControlCaseRateForTests, settledReliability } = await
 );
 const { listControlItems } = await import('../db/postgres/repositories/controls');
 const { getPostgresDatabase } = await import('../db/postgres/database');
+const { sql } = await import('drizzle-orm');
 const { summariseReviewActivityAcrossTenants } = await import('../modules/trust/crossTenantReads');
 const { deliveryBody, drainUntil, provisionTenant, startDatabase, stopDatabase } = await import(
   './support/tenants'
@@ -143,11 +144,17 @@ async function reliabilityOf(reviewerId: string): Promise<number> {
 }
 
 /**
- * Runs everything due by `at`, as the dispatcher would then. Bounded: a refused
- * draw owes another attempt hours later, which a clock days ahead sees as due
- * again at once.
+ * Runs everything due by `at`, as the dispatcher would then.
+ *
+ * Draw retries are dropped first and the passes are bounded: the suite shares one
+ * database, every refused draw in it owes another attempt hours later, and a
+ * clock days ahead would see them all as due, over and over.
  */
 async function runDue(at: Date): Promise<void> {
+  await getPostgresDatabase().execute(
+    sql`delete from outbox_events where status = 'pending' and available_at > now()
+      and type in ('case.ready_for_review', 'assignment.vacated', 'review.submitted')`,
+  );
   for (let pass = 0; pass < 20; pass += 1) {
     if ((await runOnce(100, at)).claimed === 0) return;
   }
