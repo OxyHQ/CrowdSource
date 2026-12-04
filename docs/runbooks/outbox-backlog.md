@@ -108,7 +108,9 @@ Some rows are **meant** to be pending with a future `available_at`:
 `control.settlement_due` waits for the weekly settlement
 ([control cases](../architecture/control-cases.md)), and `case.retention_due` and
 `aid_review.retention_due` wait 30 days to delete a decided case's content
-([retention](../architecture/retention.md)). A backlog is rows whose
+([retention](../architecture/retention.md)). A refused jury draw owes
+the same event again 6 hours later
+([case cannot empanel](./case-cannot-empanel.md)). A backlog is rows whose
 `available_at` has passed.
 
 **There is no HTTP route for outbox replay**, for any caller class. This is a
