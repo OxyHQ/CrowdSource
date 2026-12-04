@@ -51,6 +51,7 @@ import type { PgHandle, PgTransactionHandle } from '../../db/postgres/withTenant
 import type { TenantContext } from '../../db/tenantScope';
 import { withTransaction } from '../../db/transaction';
 import { ApiError } from '../../http/apiError';
+import { isControlTenant } from '../controls/controlTenant';
 import { newPublicId } from '../../utils/identifiers';
 import {
   mayProduceGlobalReputationEffects,
@@ -147,8 +148,12 @@ async function admit(
   }
   // §11.13, §16.2: an application that has not been trusted cannot move a global
   // figure. Refused, not recorded at zero: an unverified tenant has no business
-  // writing rows into a person's ledger at all.
-  if (!mayProduceGlobalReputationEffects(await applicationTrustFor(reporter.tenant))) {
+  // writing rows into a person's ledger at all. The control tenant is this
+  // service itself, not an application: no credential resolves to it.
+  if (
+    !isControlTenant(reporter.tenant) &&
+    !mayProduceGlobalReputationEffects(await applicationTrustFor(reporter.tenant))
+  ) {
     throw new ApiError('forbidden', 'This application cannot yet produce reputation effects.');
   }
   // A fraud finding stops the whole operator, whichever catalog prices.

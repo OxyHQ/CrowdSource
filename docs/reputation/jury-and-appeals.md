@@ -23,6 +23,12 @@ database `CHECK` refuses any row that takes points without a decision.
 The one exception is integrity reversals (collusion and tenant fraud), which remove points
 that were never earned, as compensating rows.
 
+## What jury work earns
+
+A juror whose vote matched a [control case](../architecture/control-cases.md)
+earns `juror_vote_accurate`, settled weekly. Nothing else about jury service is
+priced: not the number of reviews and not agreeing with the majority.
+
 ## What never costs points
 
 A report on its own; a rejected report, unless a jury finds clear bad faith; good-faith

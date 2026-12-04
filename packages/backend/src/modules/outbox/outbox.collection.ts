@@ -105,6 +105,8 @@ export const OUTBOX_EVENT_TYPES = {
   communityNoteStatusChanged: 'community_note.status_changed',
   /** A graded control vote, due at the next weekly settlement. */
   controlSettlementDue: 'control.settlement_due',
+  /** A settled right answer, owed to the reputation ledger. */
+  controlJurorAccurate: 'control.juror_accurate',
 } as const;
 
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[keyof typeof OUTBOX_EVENT_TYPES];
@@ -126,6 +128,8 @@ export interface OutboxEventPayload {
   readonly communityNoteId?: string;
   /** The status revision a `community_note.status_changed` event announces. */
   readonly communityNoteRevision?: number;
+  readonly reviewerId?: string;
+  readonly ledgerReference?: string;
 }
 
 /**
