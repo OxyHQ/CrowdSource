@@ -402,7 +402,11 @@ describe('a seat on an aid jury that is left', () => {
       .send(body(await consent(person)));
     expect(opened.status).toBe(201);
     const aidReviewId: string = opened.body.aidReviewId;
-    const [first, second] = await serving(aidReviewId);
+    // Only the seats this file can sign in as: the reviewer an earlier test made
+    // to be the applicant is not in the pool, and may sit on another's review.
+    const [first, second] = (await serving(aidReviewId)).filter((seat) =>
+      pool.some((entry) => entry.reviewerId === seat.reviewerId),
+    );
     const recusing = jurorOf(first?.reviewerId ?? '');
 
     const issued = await request(app)
