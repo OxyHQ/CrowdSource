@@ -20,6 +20,7 @@ import {
   anonymiseCommunityNoteSubjectAuthor,
   deleteCommunityNoteRatingsByRater,
   deleteCommunityNotesByAuthor,
+  eraseAidReviewsOfApplicant,
   findCasesNamingPrincipal,
   findReportsNamingPrincipal,
   replaceCaseIdentity,
@@ -87,6 +88,10 @@ async function eraseInTenant(
   const db = getPostgresDatabase();
 
   await withTenant(db, context, async (tx) => {
+    const aid = await eraseAidReviewsOfApplicant(tx, oxyUserId, ERASED_ACCOUNT);
+    add(counts, 'aid.reviewsDeleted', aid.reviewsDeleted);
+    add(counts, 'aid.consentsAnonymised', aid.consentsAnonymised);
+
     const notes = await deleteCommunityNotesByAuthor(tx, oxyUserId);
     add(counts, 'communityNotes.deleted', notes.notesDeleted);
     add(counts, 'communityNotes.ratingsOfDeletedNotes', notes.noteRatingsDeleted);

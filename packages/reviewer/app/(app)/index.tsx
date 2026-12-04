@@ -22,7 +22,11 @@ import { LogoIcon } from '@/components/LogoIcon';
 import { Panel, Screen } from '@/components/Screen';
 import { assignmentBlockers } from '@/lib/eligibility';
 import { useActiveAssignment } from '@/lib/reviewer-api/active-assignment';
-import { useRequestNextAssignment, useReviewerProfile } from '@/lib/reviewer-api/queries';
+import {
+  useRequestNextAidAssignment,
+  useRequestNextAssignment,
+  useReviewerProfile,
+} from '@/lib/reviewer-api/queries';
 import type { ReviewerProfileView } from '@crowdsource.you/contracts';
 
 export default function HomeScreen() {
@@ -90,12 +94,12 @@ function ReviewerStanding({ profile, hasOpenAssignment }: ReviewerStandingProps)
   const { t } = useTranslation();
   const router = useRouter();
   const requestAssignment = useRequestNextAssignment();
+  const requestAid = useRequestNextAidAssignment();
   const [noCaseAvailable, setNoCaseAvailable] = useState(false);
 
   const blockers = assignmentBlockers(profile, new Date());
 
-  const handleRequest = () => {
-    setNoCaseAvailable(false);
+  const requestModeration = () => {
     requestAssignment.mutate(undefined, {
       onSuccess: (assignment) => {
         if (assignment) {
@@ -106,6 +110,19 @@ function ReviewerStanding({ profile, hasOpenAssignment }: ReviewerStandingProps)
           setNoCaseAvailable(true);
         }
       },
+    });
+  };
+
+  // An aid review waits on five people, so it is offered first; the reviewer
+  // still chooses nothing: the server says what, if anything, they hold.
+  const handleRequest = () => {
+    setNoCaseAvailable(false);
+    requestAid.mutate(undefined, {
+      onSuccess: (aid) => {
+        if (aid) router.push('/aid-review');
+        else requestModeration();
+      },
+      onError: requestModeration,
     });
   };
 
@@ -150,7 +167,7 @@ function ReviewerStanding({ profile, hasOpenAssignment }: ReviewerStandingProps)
           disabled={blockers.length > 0 || hasOpenAssignment}
           appearance="solid"
           tone="accent"
-          loading={requestAssignment.isPending}
+          loading={requestAid.isPending || requestAssignment.isPending}
         >
           {t('home.request.action')}
         </Button>

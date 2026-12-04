@@ -76,6 +76,12 @@ export interface CaseEligibilityCriteria {
    */
   readonly language: string | null;
   readonly sensitivity: SensitivityClass;
+  /**
+   * An aid review alleges no family, so there is none to accept: any eligible
+   * juror who reads the language may sit. Without this an empty family list
+   * samples nobody, which is right for a case that alleges nothing.
+   */
+  readonly anyCategory?: boolean;
 }
 
 /** What the reviewer is currently carrying, counted from their assignments. */
@@ -242,7 +248,7 @@ export function eligibilityFilter(
     oxyRealPerson: true,
     oxyAgeBand: 'adult',
     $and: [{ $or: [{ suspendedUntil: null }, { suspendedUntil: { $lte: now } }] }],
-    categories: { $all: criteria.families },
+    ...(criteria.anyCategory ? {} : { categories: { $all: criteria.families } }),
     ...(criteria.language === null ? {} : { languages: criteria.language }),
     maxSensitivityRank: { $gte: sensitivityRank(criteria.sensitivity) },
     ...(criteria.sensitivity === 'standard'

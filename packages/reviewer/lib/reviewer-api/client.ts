@@ -15,6 +15,7 @@
 
 import {
   ASSIGNMENT_TOKEN_HEADER,
+  type AidVoteSubmission,
   type RecusalSubmission,
   type ReviewerCalibrationSubmission,
   type ReviewerPreferencesUpdate,
@@ -24,6 +25,7 @@ import {
 import { API_URL } from '@/config';
 import { oxyServices } from '@/lib/oxyServices';
 
+import { activeAidAssignmentToken } from './active-aid-assignment';
 import { activeAssignmentToken } from './active-assignment';
 import {
   AssignmentNotHeldError,
@@ -61,6 +63,9 @@ export const REVIEWER_ENDPOINTS = {
   submitReview: 'POST /v1/reviewer/assignments/{id}/reviews',
   recuse: 'POST /v1/reviewer/assignments/{id}/recuse',
   history: 'GET /v1/reviewer/reviews',
+  nextAidAssignment: 'POST /v1/reviewer/aid-assignments/next',
+  submitAidVote: 'POST /v1/reviewer/aid-assignments/{id}/votes',
+  recuseAid: 'POST /v1/reviewer/aid-assignments/{id}/recuse',
 } as const;
 
 export type ReviewerEndpoint = (typeof REVIEWER_ENDPOINTS)[keyof typeof REVIEWER_ENDPOINTS];
@@ -94,6 +99,8 @@ interface RequestSpec {
    * one does and neither can be told from the other.
    */
   assignmentId?: string;
+  /** The same, for an aid assignment, whose token is held separately. */
+  aidAssignmentId?: string;
 }
 
 /**
@@ -109,8 +116,14 @@ async function request({
   notFound,
   body,
   assignmentId,
+  aidAssignmentId,
 }: RequestSpec): Promise<unknown> {
-  const token = assignmentId === undefined ? null : activeAssignmentToken(assignmentId);
+  const token =
+    aidAssignmentId !== undefined
+      ? activeAidAssignmentToken(aidAssignmentId)
+      : assignmentId === undefined
+        ? null
+        : activeAssignmentToken(assignmentId);
   try {
     return await linkedClient.client.request<unknown>({
       method,
@@ -251,5 +264,37 @@ export function getHistory(cursor: string | null): Promise<unknown> {
     path: `/v1/reviewer/reviews${query}`,
     endpoint: REVIEWER_ENDPOINTS.history,
     notFound: 'unavailable',
+  });
+}
+
+/** The aid review the server gave this juror, if any. No parameter, as above. */
+export function postNextAidAssignment(): Promise<unknown> {
+  return request({
+    method: 'POST',
+    path: '/v1/reviewer/aid-assignments/next',
+    endpoint: REVIEWER_ENDPOINTS.nextAidAssignment,
+    notFound: 'unavailable',
+  });
+}
+
+export function postAidVote(assignmentId: string, body: AidVoteSubmission): Promise<unknown> {
+  return request({
+    method: 'POST',
+    path: `/v1/reviewer/aid-assignments/${encodeURIComponent(assignmentId)}/votes`,
+    endpoint: REVIEWER_ENDPOINTS.submitAidVote,
+    notFound: 'gone',
+    body,
+    aidAssignmentId: assignmentId,
+  });
+}
+
+export function postAidRecusal(assignmentId: string, body: RecusalSubmission): Promise<unknown> {
+  return request({
+    method: 'POST',
+    path: `/v1/reviewer/aid-assignments/${encodeURIComponent(assignmentId)}/recuse`,
+    endpoint: REVIEWER_ENDPOINTS.recuseAid,
+    notFound: 'gone',
+    body,
+    aidAssignmentId: assignmentId,
   });
 }

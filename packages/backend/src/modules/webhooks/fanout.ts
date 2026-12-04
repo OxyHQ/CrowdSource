@@ -1,6 +1,7 @@
 import type { WebhookEventType } from '@crowdsource.you/contracts';
 
 import { createTenantContext, type TenantContext } from '../../db/tenantScope';
+import { aidDecisionEventData } from '../aid/aidReview.service';
 import { appeals } from '../appeals/appeal.collection';
 import { appealDecision, appealView } from '../appeals/appeal.service';
 import { communityNoteStatusChange } from '../communityNotes/communityNotes.service';
@@ -176,6 +177,11 @@ const buildCommunityNoteStatusData: WebhookDataBuilder = async (context, event) 
   return await communityNoteStatusChange(context, noteId, revision);
 };
 
+const buildAidDecisionData: WebhookDataBuilder = async (context, event) => {
+  const aidDecisionId = event.payload.aidDecisionId;
+  return aidDecisionId ? aidDecisionEventData(context, aidDecisionId) : null;
+};
+
 const WEBHOOK_EVENT_SOURCES: ReadonlyMap<OutboxEventType, WebhookEventSource> = new Map([
   [
     OUTBOX_EVENT_TYPES.reportReceived,
@@ -200,6 +206,10 @@ const WEBHOOK_EVENT_SOURCES: ReadonlyMap<OutboxEventType, WebhookEventSource> = 
   [
     OUTBOX_EVENT_TYPES.communityNoteStatusChanged,
     { webhookEventType: 'community_note.status_changed', buildData: buildCommunityNoteStatusData },
+  ],
+  [
+    OUTBOX_EVENT_TYPES.aidDecided,
+    { webhookEventType: 'aid_review.decided', buildData: buildAidDecisionData },
   ],
 ]);
 

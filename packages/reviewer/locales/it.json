@@ -618,5 +618,39 @@
       "second": "Cosa faccio se ho dubbi su una segnalazione?",
       "third": "Come viene calcolata la mia affidabilità?"
     }
+  },
+  "aid": {
+    "title": "Revisione di un aiuto",
+    "intro": "A una persona è stato negato un aiuto e ha chiesto a una giuria di riesaminare. Valuta solo ciò che c’è qui: il rifiuto, i criteri applicati e ciò che ha scelto di mostrare. Non cercare di identificare nessuno.",
+    "denial": "Perché è stato negato",
+    "activity": "Cosa ha presentato la persona richiedente",
+    "statement": "Cosa dice ora",
+    "statementHelp": "Parole sue, non verificate.",
+    "question": "Il rifiuto era corretto?",
+    "submit": "Invia",
+    "stepBack": "Lascia questo caso",
+    "back": "Indietro",
+    "finding": {
+      "met": "Soddisfatto",
+      "not_met": "Non soddisfatto",
+      "unclear": "Non si può dire"
+    },
+    "position": {
+      "uphold_denial": "Il rifiuto era corretto",
+      "overturn_denial": "Il rifiuto va annullato",
+      "insufficient_information": "Non ci sono abbastanza informazioni"
+    },
+    "submitted": {
+      "title": "Inviato",
+      "body": "La tua risposta è registrata. Non vedrai le risposte degli altri."
+    },
+    "recused": {
+      "title": "Ti sei ritirato",
+      "body": "Sarà assegnato a un’altra persona. Non conta contro di te."
+    },
+    "none": {
+      "title": "Nessuna revisione aperta",
+      "body": "Chiedi un caso dalla schermata di revisione."
+    }
   }
 }

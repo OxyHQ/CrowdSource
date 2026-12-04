@@ -1,0 +1,379 @@
+import { randomUUID } from 'node:crypto';
+import type { RequestHandler } from 'express';
+import request from 'supertest';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test';
+
+import { reviewerAxesFor } from './support/reviewerAxes';
+import { stubOxySession } from './support/reviewers';
+
+/**
+ * Aid reviews end to end (`modules/aid/`): opened for the applicant after their
+ * consent, judged by five who see only the material, decided by three, appealed
+ * to five others, and never touching reputation.
+ *
+ * Oxy's check that a service may act for somebody is stubbed here from headers;
+ * `oxyApplicationAuth.integration.test.ts` runs the real middleware.
+ */
+const actualOxyServer = await import('@oxy.so/core/server');
+mock.module('@oxy.so/core/server', () => ({
+  ...actualOxyServer,
+  createOptionalOxyAuth: () => stubOxySession(),
+}));
+const actualAuth = await import('../modules/tenancy/oxyApplicationAuth');
+const fakeServiceToken: RequestHandler = (req, _res, next) => {
+  const actingFor = req.get('x-test-acting-for');
+  Object.assign(req, {
+    serviceApp: {
+      appId: req.get('x-test-app'),
+      credentialId: 'wl_test',
+      authority: req.get('x-test-authority') ?? 'first_party',
+      scopes: [],
+    },
+    ...(actingFor ? { serviceActingAs: { userId: actingFor, authority: 'first_party' } } : {}),
+  });
+  next();
+};
+mock.module('../modules/tenancy/oxyApplicationAuth', () => ({
+  ...actualAuth,
+  verifyOxyApplication: fakeServiceToken,
+}));
+
+const { createApp } = await import('../app');
+const { applications } = await import('../modules/tenancy/tenancy.collections');
+const { registerOutboxWorkers } = await import('../modules/outbox/workers');
+const { drainOutbox } = await import('../modules/outbox/outbox.dispatcher');
+const { getPostgresDatabase } = await import('../db/postgres/database');
+const { listAidAssignments } = await import('../db/postgres/repositories/aidJury');
+const { createReviewerPool, createReviewer } = await import('./support/reviewers');
+const { applySettings, clearSettings } = await import('./support/reputation');
+const { webhookDeliveries } = await import('../modules/webhooks/webhook.collections');
+const { countAidBallots } = await import('../modules/aid/aidDecision.service');
+const { provisionTenant, startDatabase, stopDatabase } = await import('./support/tenants');
+const {
+  AidAssignmentPackageSchema,
+  AidReviewSchema,
+  ASSIGNMENT_TOKEN_HEADER,
+  IssuedAidAssignmentPackageSchema,
+} = await import('@crowdsource.you/contracts');
+
+const app = createApp();
+const axis = reviewerAxesFor(import.meta.url)('aid');
+const applicant = `oxy_applicant_${randomUUID()}`;
+const appId = `oxy-aid-${randomUUID()}`;
+
+let tenant: Awaited<ReturnType<typeof provisionTenant>>;
+let pool: Awaited<ReturnType<typeof createReviewerPool>>;
+
+const asService = (actingFor: string | null = applicant, authority = 'first_party') => ({
+  Authorization: 'Bearer header.claims.signature',
+  'x-test-app': appId,
+  'x-test-authority': authority,
+  ...(actingFor ? { 'x-test-acting-for': actingFor } : {}),
+});
+const asReviewer = (oxyUserId: string) => ({ 'x-test-oxy-user': oxyUserId });
+
+async function consent(person = applicant): Promise<string> {
+  const response = await request(app)
+    .post('/v1/aid-reviews/consents')
+    .set(asService(person))
+    .send({ consentVersion: '1', accepted: true });
+  expect(response.status).toBe(201);
+  return response.body.consentId;
+}
+
+function body(consentId: string, externalReviewId = `aid_${randomUUID()}`) {
+  return {
+    externalReviewId,
+    consentId,
+    language: axis.language,
+    denial: { reason: 'The income was above the limit.' },
+    criteria: [
+      { ruleId: 'income', text: 'Income under the monthly limit.' },
+      { ruleId: 'residence', text: 'Living in the area served.' },
+    ],
+    activity: [{ activityId: 'job', description: 'Lost the job in March.' }],
+  };
+}
+
+async function reputationRows(): Promise<number> {
+  let total = 0;
+  for (const table of [
+    'reputation_transactions',
+    'reputation_balances',
+    'reputation_subjects',
+    'reputation_conduct_effects',
+  ]) {
+    const rows = (await getPostgresDatabase().execute(
+      sql.raw(`select count(*)::integer as count from ${table}`),
+    )) as unknown as { count: number }[];
+    total += rows[0]?.count ?? 0;
+  }
+  return total;
+}
+
+async function drain(times = 5): Promise<void> {
+  for (let pass = 0; pass < times; pass += 1) await drainOutbox();
+}
+
+async function panelOf(aidReviewId: string, revision: number) {
+  await drain();
+  return (await listAidAssignments(getPostgresDatabase(), aidReviewId)).filter(
+    (seat) => seat.revision === revision,
+  );
+}
+
+const jurorOf = (reviewerId: string) => {
+  const juror = pool.find((entry) => entry.reviewerId === reviewerId);
+  if (!juror) throw new Error('drawn from outside this pool');
+  return juror;
+};
+
+type Position = 'uphold_denial' | 'overturn_denial' | 'insufficient_information';
+
+async function vote(reviewerId: string, position: Position) {
+  const juror = jurorOf(reviewerId);
+  const issued = await request(app)
+    .post('/v1/reviewer/aid-assignments/next')
+    .set(asReviewer(juror.oxyUserId));
+  expect(issued.status).toBe(200);
+  const response = await request(app)
+    .post(`/v1/reviewer/aid-assignments/${issued.body.assignmentId}/votes`)
+    .set(asReviewer(juror.oxyUserId))
+    .set(ASSIGNMENT_TOKEN_HEADER, issued.body.token)
+    .send({
+      position,
+      criteria: [
+        { ruleId: 'income', finding: position === 'overturn_denial' ? 'met' : 'not_met' },
+        { ruleId: 'residence', finding: 'met' },
+      ],
+    });
+  expect(response.status).toBe(204);
+  return issued.body;
+}
+
+let rowsBefore = 0;
+
+beforeAll(async () => {
+  await startDatabase();
+  registerOutboxWorkers();
+  tenant = await provisionTenant(['crowdsource:webhooks:manage', 'crowdsource:reports:write']);
+  await applications.updateOne(
+    { applicationId: tenant.applicationId },
+    { oxyApplicationId: appId },
+  );
+  pool = await createReviewerPool(axis.family, 14, [axis.language]);
+  // Scoring on: if anything connected aid to the ledger, it would write.
+  await applySettings({ nextCatalogEffectiveFrom: new Date('2026-01-01T00:00:00.000Z') });
+  rowsBefore = await reputationRows();
+}, 120_000);
+
+afterAll(async () => {
+  await clearSettings();
+  await stopDatabase();
+});
+
+describe('who may open an aid review', () => {
+  it('is only an Oxy service acting for the applicant', async () => {
+    const refusals = [
+      asService(null),
+      asService(applicant, 'external'),
+      { Authorization: `Bearer ${tenant.token}` },
+    ];
+    for (const headers of refusals) {
+      const response = await request(app)
+        .post('/v1/aid-reviews/consents')
+        .set(headers)
+        .send({ consentVersion: '1', accepted: true });
+      expect(response.status).toBe(403);
+    }
+    expect((await request(app).post('/v1/aid-reviews/consents').send({})).status).toBe(401);
+  });
+
+  it('needs the applicant’s own consent first, spent once', async () => {
+    const none = await request(app)
+      .post('/v1/aid-reviews')
+      .set(asService())
+      .send(body('adc_00000000000000000000000000000000'));
+    expect(none.status).toBe(422);
+
+    const someoneElse = await consent(`oxy_other_${randomUUID()}`);
+    const borrowed = await request(app)
+      .post('/v1/aid-reviews')
+      .set(asService())
+      .send(body(someoneElse));
+    expect(borrowed.status).toBe(422);
+
+    // A retried consent is the same one.
+    expect(await consent()).toBe(await consent());
+  });
+
+  it('refuses a name or a figure anywhere in the material', async () => {
+    const consentId = await consent();
+    for (const extra of [{ name: 'A' }, { trustTier: 'trusted' }, { reputation: 4 }]) {
+      const response = await request(app)
+        .post('/v1/aid-reviews')
+        .set(asService())
+        .send({ ...body(consentId), ...extra });
+      expect(response.status).toBe(400);
+    }
+  });
+});
+
+describe('an aid review', () => {
+  let aidReviewId = '';
+  let firstJury: string[] = [];
+
+  it('is judged by five who see the material and nothing about the person', async () => {
+    // The applicant is also a reviewer, and must never sit on their own review.
+    const self = await createReviewer({ family: axis.family, languages: [axis.language] });
+    const { reviewerProfiles } = await import('../modules/reviewer/reviewer.collection');
+    await reviewerProfiles.updateOne({ reviewerId: self.reviewerId }, { oxyUserId: applicant });
+
+    const endpoint = await request(app)
+      .post('/v1/webhook-endpoints')
+      .set('Authorization', `Bearer ${tenant.token}`)
+      .send({ url: 'https://example.com/aid', eventTypes: ['aid_review.decided'] });
+    expect(endpoint.status).toBe(201);
+
+    const consentId = await consent();
+    const request_ = body(consentId, 'aid_first');
+    const opened = await request(app).post('/v1/aid-reviews').set(asService()).send(request_);
+    expect(opened.status).toBe(201);
+    expect(AidReviewSchema.parse(opened.body).status).toBe('in_review');
+    aidReviewId = opened.body.aidReviewId;
+
+    const replayed = await request(app).post('/v1/aid-reviews').set(asService()).send(request_);
+    expect(replayed.status).toBe(200);
+    expect(replayed.body.aidReviewId).toBe(aidReviewId);
+    const changed = await request(app)
+      .post('/v1/aid-reviews')
+      .set(asService())
+      .send({ ...request_, denial: { reason: 'Something else.' } });
+    expect(changed.status).toBe(409);
+
+    const seats = await panelOf(aidReviewId, 1);
+    expect(seats).toHaveLength(5);
+    firstJury = seats.map((seat) => seat.reviewerId);
+    expect(firstJury).not.toContain(self.reviewerId);
+
+    const positions: Position[] = [
+      'overturn_denial',
+      'overturn_denial',
+      'overturn_denial',
+      'uphold_denial',
+    ];
+    for (const [index, position] of positions.entries()) {
+      const issued = await vote(firstJury[index] as string, position);
+      const parsed = IssuedAidAssignmentPackageSchema.parse(issued);
+      expect(parsed.denial.reason).toBe(request_.denial.reason);
+      expect(JSON.stringify(issued)).not.toContain(applicant);
+      expect(JSON.stringify(issued)).not.toContain(aidReviewId);
+      expect(Object.keys(AidAssignmentPackageSchema.shape)).not.toContain('applicantUserId');
+    }
+
+    // Three agree already, and nothing is decided until all five have voted.
+    await drain();
+    const waiting = await request(app).get(`/v1/aid-reviews/${aidReviewId}`).set(asService());
+    expect(waiting.body.status).toBe('in_review');
+    expect(waiting.body.decision).toBeUndefined();
+
+    await vote(firstJury[4] as string, 'uphold_denial');
+    await drain();
+    const decided = await request(app).get(`/v1/aid-reviews/${aidReviewId}`).set(asService());
+    expect(decided.body.decision).toMatchObject({
+      revision: 1,
+      outcome: 'denial_overturned',
+      statement: {
+        panelSize: 5,
+        agreeingVotes: 3,
+        criteria: [
+          { ruleId: 'income', finding: 'met' },
+          { ruleId: 'residence', finding: 'met' },
+        ],
+      },
+    });
+    expect(decided.body.decision.statement.summary).toContain('3 of 5');
+    expect(decided.body.appealableUntil).toBeDefined();
+    expect(
+      await webhookDeliveries.countDocuments({
+        applicationId: tenant.applicationId,
+        eventType: 'aid_review.decided',
+      }),
+    ).toBe(1);
+
+    const stranger = await request(app)
+      .get(`/v1/aid-reviews/${aidReviewId}`)
+      .set(asService(`oxy_other_${randomUUID()}`));
+    expect(stranger.status).toBe(404);
+  }, 120_000);
+
+  it('is appealed to a new five, and says so when they cannot agree', async () => {
+    const appealed = await request(app)
+      .post(`/v1/aid-reviews/${aidReviewId}/appeal`)
+      .set(asService())
+      .send({ statement: 'The income was from before I lost the job.' });
+    expect(appealed.status).toBe(200);
+    expect(appealed.body).toMatchObject({ revision: 2, status: 'in_review' });
+    expect(appealed.body.decision).toBeUndefined();
+
+    const seats = await panelOf(aidReviewId, 2);
+    expect(seats).toHaveLength(5);
+    const secondJury = seats.map((seat) => seat.reviewerId);
+    for (const reviewerId of secondJury) expect(firstJury).not.toContain(reviewerId);
+
+    const positions: Position[] = [
+      'overturn_denial',
+      'overturn_denial',
+      'uphold_denial',
+      'uphold_denial',
+      'insufficient_information',
+    ];
+    for (const [index, position] of positions.entries()) {
+      const issued = await vote(secondJury[index] as string, position);
+      expect(issued.applicantStatement).toContain('before I lost the job');
+    }
+    await drain();
+
+    const final = await request(app).get(`/v1/aid-reviews/${aidReviewId}`).set(asService());
+    // Never read as the denial having been upheld.
+    expect(final.body.decision).toMatchObject({ revision: 2, outcome: 'inconclusive' });
+    expect(final.body.decision.statement.summary).toContain('neither upheld nor overturned');
+    expect(final.body.appealableUntil).toBeUndefined();
+
+    // One appeal: a second one changes nothing.
+    const again = await request(app)
+      .post(`/v1/aid-reviews/${aidReviewId}/appeal`)
+      .set(asService())
+      .send({});
+    expect(again.body.revision).toBe(2);
+  }, 120_000);
+
+  it('never touched reputation, with scoring on', async () => {
+    await drain();
+    expect(await reputationRows()).toBe(rowsBefore);
+  });
+});
+
+describe('counting an aid jury', () => {
+  const ballot = (position: Position) => ({ position, criteria: [] });
+
+  it.each([
+    [['uphold_denial', 'uphold_denial', 'uphold_denial'], 'denial_upheld'],
+    [['overturn_denial', 'overturn_denial', 'overturn_denial'], 'denial_overturned'],
+    [
+      ['insufficient_information', 'insufficient_information', 'insufficient_information'],
+      'insufficient_information',
+    ],
+    [['uphold_denial', 'uphold_denial', 'overturn_denial'], 'inconclusive'],
+  ] as const)('decides %j with two others as %s', (three, outcome) => {
+    const rest: Position[] =
+      outcome === 'inconclusive'
+        ? ['overturn_denial', 'insufficient_information']
+        : ['uphold_denial', 'overturn_denial'];
+    const filler = outcome === 'denial_upheld' ? ['overturn_denial', 'overturn_denial'] : rest;
+    expect(countAidBallots([...three, ...(filler as Position[])].map(ballot), []).outcome).toBe(
+      outcome,
+    );
+  });
+});

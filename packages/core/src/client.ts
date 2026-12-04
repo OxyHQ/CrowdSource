@@ -20,6 +20,7 @@
  * outcome rather than a limitation to work around.
  */
 
+import { AidReviews } from './aidReviews.js';
 import { Cases, Decisions } from './cases.js';
 import { CommunityNotes } from './communityNotes.js';
 import { Reputation } from './reputation.js';
@@ -105,6 +106,8 @@ export class CrowdSource {
   readonly webhookEndpoints: WebhookEndpoints;
   /** Community notes: write, withdraw, draw to rate, rate, and the reads. */
   readonly communityNotes: CommunityNotes;
+  /** Open, read and appeal an applicant's aid review (an `actingFor` client only). */
+  readonly aidReviews: AidReviews;
   /** Report actions with their evidence, read a summary, bind a person's identity. */
   readonly reputation: Reputation;
 
@@ -160,6 +163,7 @@ export class CrowdSource {
     this.decisions = new Decisions(transport);
     this.webhookEndpoints = new WebhookEndpoints(transport);
     this.communityNotes = new CommunityNotes(transport);
+    this.aidReviews = new AidReviews(transport);
     // Never the Oxy service transport here: it would present this service's own
     // identity on a route that must see only the person's.
     const personFetch = options.fetch ?? globalThis.fetch;

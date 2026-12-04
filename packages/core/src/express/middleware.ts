@@ -294,6 +294,8 @@ async function invoke(handlers: WebhookEventHandlers, event: KnownWebhookEvent):
       return await call(handlers['case.closed'], event);
     case 'community_note.status_changed':
       return await call(handlers['community_note.status_changed'], event);
+    case 'aid_review.decided':
+      return await call(handlers['aid_review.decided'], event);
     default:
       return false;
   }

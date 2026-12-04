@@ -24,6 +24,7 @@ const { CROWDSOURCE_SERVICE_AUDIENCE, resetOxyServiceServer } = await import(
 );
 const { requireServiceCredential, requireAnyServiceCredential, serviceCredentialCaller } =
   await import('../modules/tenancy/serviceCredentialAuth');
+const { requireApplicant, requestApplicant } = await import('../modules/aid/aidAuthority');
 const { applications, applicationCredentials } = await import(
   '../modules/tenancy/tenancy.collections'
 );
@@ -55,6 +56,7 @@ app.post('/write', requireServiceCredential('crowdsource:reports:write'), (req, 
 app.post('/privileged', requireServiceCredential('crowdsource:decisions:emit'), (_req, res) =>
   res.sendStatus(200),
 );
+app.post('/aid', requireApplicant(), (req, res) => res.json(requestApplicant(req)));
 app.use(errorHandler);
 
 function token(
@@ -152,7 +154,16 @@ beforeAll(async () => {
         const result = live.get(body.token);
         return Response.json(result?.active ? { ...result, kind: 'service' } : { active: false });
       }
-      if (path.includes('acting-as')) return Response.json({ authorized: false });
+      if (path.includes('acting-as')) {
+        // Oxy's registry as far as this suite needs it: a service may act for the
+        // people it names, and for nobody else.
+        const userId = new URL(request.url).searchParams.get('userId') ?? '';
+        return Response.json(
+          userId.startsWith('applicant_')
+            ? { authorized: true, authority: 'first_party', requesterId: userId, epoch: '1' }
+            : { authorized: false },
+        );
+      }
       return new Response(null, { status: 404 });
     },
   });
@@ -253,6 +264,29 @@ describe('shared service verifier and tenant binding over HTTP', () => {
     expect((await request(app).get('/read').auth(proof.bearer, { type: 'bearer' })).status).toBe(
       401,
     );
+  });
+  it('admits an aid review only from an own service Oxy lets act for the applicant', async () => {
+    const tenant = await bound();
+    const own = token(tenant.appId);
+    const call = (bearer: string, userId?: string) => {
+      const sent = request(app).post('/aid').auth(bearer, { type: 'bearer' });
+      return userId === undefined ? sent : sent.set('X-Oxy-User-Id', userId);
+    };
+
+    const admitted = await call(own.bearer, 'applicant_one');
+    expect(admitted.status).toBe(200);
+    expect(admitted.body).toMatchObject({
+      applicantUserId: 'applicant_one',
+      context: { applicationId: tenant.applicationId },
+    });
+    // The application alone, somebody Oxy will not let it act for, an external
+    // application and a CrowdSource key open nothing.
+    expect((await call(own.bearer)).status).toBe(403);
+    expect((await call(own.bearer, 'stranger')).status).toBe(403);
+    const external = token(tenant.appId, 'external', 'oxy-api');
+    expect((await call(external.bearer, 'applicant_one')).status).not.toBe(200);
+    const key = await provisionTenant(['crowdsource:reports:write']);
+    expect((await call(key.token, 'applicant_one')).status).toBe(403);
   });
   it('keeps native CrowdSource keys bounded and revocable', async () => {
     const tenant = await provisionTenant(['crowdsource:reports:read']);

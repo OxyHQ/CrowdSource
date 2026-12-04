@@ -11,6 +11,7 @@ staging host. An application's own pre-production is a property of the *report*
 | [`reviewer.md`](./reviewer.md) | A reviewer, holding an **Oxy session**. |
 | [`console.md`](./console.md) | A developer with an **organization membership**, and Trust & Safety with a **staff role**. |
 | [`person.md`](./person.md) | A person reading their own reputation, holding an **Oxy session** and nothing more. |
+| [`aid.md`](./aid.md) | An Oxy service **acting for an applicant** (oxy ADR 0066): aid reviews. |
 | [`webhooks.md`](./webhooks.md) | Not a caller — what CrowdSource sends *you*. |
 
 The request and response *documents* are published as Zod schemas and generated
@@ -19,11 +20,12 @@ server validates with. Where a shape below is not in that package — the HTTP
 error body, the report receipt, the case view — it is a shape the backend
 composes in the route file, and each section names the file.
 
-## Five caller classes, and none of them substitutes for another
+## Six caller classes, and none of them substitutes for another
 
 This is the part of the API easiest to get wrong when reading it quickly, so it
 is stated first. Application service identities and user sessions are separate
-lanes; user sessions have four distinct product authorizations.
+lanes; user sessions have four distinct product authorizations, and one lane is
+an Oxy service acting for a person.
 
 | Class | Presents | Established by | Reaches |
 | --- | --- | --- | --- |
@@ -32,6 +34,7 @@ lanes; user sessions have four distinct product authorizations.
 | Developer | An Oxy session **and** an active organization membership | `modules/console/membership.service.ts` | `/v1/console/*` |
 | Trust & Safety | An Oxy session **and** a staff role | `modules/console/consoleAuth.ts` | `/v1/trust-safety/*` |
 | Person | An Oxy session, nothing else | `modules/identity/personSession.ts` | `/v1/me/*` |
+| Applicant | An own Oxy service token **and** `X-Oxy-User-Id`, checked live by Oxy | `modules/aid/aidAuthority.ts` | `/v1/aid-reviews*` |
 
 Three properties hold these apart, and each is structural rather than a rule
 somebody remembers at each route:

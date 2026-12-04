@@ -618,5 +618,39 @@
       "second": "¿Qué hago si dudo de un reporte?",
       "third": "¿Cómo se calcula mi fiabilidad?"
     }
+  },
+  "aid": {
+    "title": "Revisión de una ayuda",
+    "intro": "A alguien le denegaron una ayuda y ha pedido que un jurado lo revise. Juzga solo lo que hay aquí: la denegación, los criterios aplicados y lo que la persona ha querido mostrar. No intentes identificar a nadie.",
+    "denial": "Por qué se denegó",
+    "activity": "Lo que ha presentado la persona solicitante",
+    "statement": "Lo que dice ahora",
+    "statementHelp": "Sus propias palabras, sin verificar.",
+    "question": "¿Estuvo bien denegarla?",
+    "submit": "Enviar",
+    "stepBack": "Apartarme de este caso",
+    "back": "Volver",
+    "finding": {
+      "met": "Se cumple",
+      "not_met": "No se cumple",
+      "unclear": "No se puede saber"
+    },
+    "position": {
+      "uphold_denial": "La denegación fue correcta",
+      "overturn_denial": "La denegación debe revocarse",
+      "insufficient_information": "No hay información suficiente"
+    },
+    "submitted": {
+      "title": "Enviado",
+      "body": "Tu respuesta está registrada. No verás cómo han respondido los demás."
+    },
+    "recused": {
+      "title": "Te has apartado",
+      "body": "Se asignará a otra persona. No cuenta en tu contra."
+    },
+    "none": {
+      "title": "No hay ninguna revisión abierta",
+      "body": "Pide un caso desde la pantalla de revisión."
+    }
   }
 }

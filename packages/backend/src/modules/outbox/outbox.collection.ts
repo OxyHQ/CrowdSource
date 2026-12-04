@@ -107,6 +107,10 @@ export const OUTBOX_EVENT_TYPES = {
   controlSettlementDue: 'control.settlement_due',
   /** A settled right answer, owed to the reputation ledger. */
   controlJurorAccurate: 'control.juror_accurate',
+  /** An aid review has seats to draw. */
+  aidPanelNeeded: 'aid_review.panel_needed',
+  aidVoteSubmitted: 'aid_review.vote_submitted',
+  aidDecided: 'aid_review.decided',
 } as const;
 
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[keyof typeof OUTBOX_EVENT_TYPES];
@@ -130,6 +134,8 @@ export interface OutboxEventPayload {
   readonly communityNoteRevision?: number;
   readonly reviewerId?: string;
   readonly ledgerReference?: string;
+  readonly aidReviewId?: string;
+  readonly aidDecisionId?: string;
 }
 
 /**

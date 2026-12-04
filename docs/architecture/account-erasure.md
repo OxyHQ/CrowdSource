@@ -53,6 +53,13 @@ external customer credentials remain a separate bounded caller contract.
 **Nothing infers a deletion.** A missing profile or a `404` from Oxy starts
 nothing. Only a verified event does.
 
+## Aid reviews
+
+The person's [aid reviews](aid-reviews.md) as applicant are deleted whole, with
+their seats, draws and decisions: nobody else's evidence rests on them. A used
+consent is kept anonymised as the record that it was given; an unused one is
+deleted. As a juror, their open aid seats are vacated like any other.
+
 ## Idempotency and durability
 
 `account_erasures` is the ledger and the durable work record: one row per event,

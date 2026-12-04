@@ -15,6 +15,7 @@ import {
 import { withTransaction } from '../../db/transaction';
 import { ApiError } from '../../http/apiError';
 import { logger } from '../../utils/logger';
+import { expireDueAidAssignments } from '../aid/aidJury.service';
 import { cases } from '../cases/case.collection';
 import { isControlTenant } from '../controls/controlTenant';
 import { appendOutboxEvent, OUTBOX_EVENT_TYPES } from '../outbox/outbox.collection';
@@ -354,12 +355,14 @@ export function startAssignmentExpirySweep(intervalMs = 60_000): void {
   if (sweepTimer) return;
 
   sweepTimer = setInterval(() => {
-    void expireDueAssignments().catch((_error: unknown) => {
-      logger.error(
-        { classification: 'assignment_expiry_sweep_failed' },
-        'Assignment expiry sweep failed',
-      );
-    });
+    void Promise.all([expireDueAssignments(), expireDueAidAssignments()]).catch(
+      (_error: unknown) => {
+        logger.error(
+          { classification: 'assignment_expiry_sweep_failed' },
+          'Assignment expiry sweep failed',
+        );
+      },
+    );
   }, intervalMs);
   sweepTimer.unref?.();
 }

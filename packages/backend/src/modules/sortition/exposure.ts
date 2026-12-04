@@ -3,6 +3,8 @@ import {
   SENSITIVE_EXPOSURE_WINDOW_HOURS,
   type ExposureFacts,
 } from '../reviewer/eligibility';
+import { getPostgresDatabase } from '../../db/postgres/database';
+import { findAidExposureRows } from '../../db/postgres/repositories/aidJury';
 import { OPEN_ASSIGNMENT_STATUSES } from '../../db/postgres/schema/sortition';
 import { assignments, type AssignmentDocument } from './assignment.collection';
 
@@ -57,19 +59,41 @@ const EMPTY: ExposureTally = {
  * bounded by `MAX_OPEN_ASSIGNMENTS` and today's completions by the daily limit,
  * so the result is small by construction for every reviewer in the system.
  */
-function exposureRows(
+async function exposureRows(
   reviewerIds: readonly string[],
   dayStart: Date,
-): Promise<AssignmentDocument[]> {
-  return assignments.find({
-    reviewerId: { $in: [...reviewerIds] },
-    $or: [{ status: { $in: [...OPEN_ASSIGNMENT_STATUSES] } }, { completedAt: { $gte: dayStart } }],
-  });
+): Promise<ExposureRow[]> {
+  const [moderation, aid] = await Promise.all([
+    assignments.find({
+      reviewerId: { $in: [...reviewerIds] },
+      $or: [
+        { status: { $in: [...OPEN_ASSIGNMENT_STATUSES] } },
+        { completedAt: { $gte: dayStart } },
+      ],
+    }),
+    // An aid review is work too: it counts against the same limits.
+    findAidExposureRows(getPostgresDatabase(), reviewerIds, dayStart),
+  ]);
+  return [
+    ...moderation,
+    ...aid.map((row) => ({
+      reviewerId: row.reviewerId,
+      status: row.status as AssignmentDocument['status'],
+      expiresAt: row.expiresAt,
+      completedAt: row.completedAt,
+      sensitivityClass: 'standard' as const,
+    })),
+  ];
 }
+
+type ExposureRow = Pick<
+  AssignmentDocument,
+  'reviewerId' | 'status' | 'expiresAt' | 'completedAt' | 'sensitivityClass'
+>;
 
 function foldExposure(
   reviewerIds: readonly string[],
-  rows: readonly AssignmentDocument[],
+  rows: readonly ExposureRow[],
   now: Date,
 ): Map<string, ExposureTally> {
   const tallies = new Map<string, ExposureTally>();

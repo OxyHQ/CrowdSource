@@ -28,6 +28,7 @@ describe('the event catalogue', () => {
       'appeal.decided',
       'case.closed',
       'community_note.status_changed',
+      'aid_review.decided',
     ]);
   });
 });

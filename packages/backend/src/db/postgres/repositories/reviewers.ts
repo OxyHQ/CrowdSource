@@ -349,9 +349,11 @@ function eligibilityPredicate(criteria: CaseEligibilityCriteria, now: Date) {
      * `inArray(column, [])`, so it is the idiom this codebase uses for "match
      * nothing" rather than a novel spelling.
      */
-    criteria.families.length === 0
-      ? sql`false`
-      : sql`${reviewerProfiles.categories} @> ${sql.param([...criteria.families])}::text[]`,
+    criteria.anyCategory
+      ? sql`true`
+      : criteria.families.length === 0
+        ? sql`false`
+        : sql`${reviewerProfiles.categories} @> ${sql.param([...criteria.families])}::text[]`,
     ...(criteria.language === null
       ? []
       : [sql`${sql.param(criteria.language)} = any(${reviewerProfiles.languages})`]),

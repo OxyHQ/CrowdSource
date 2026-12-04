@@ -1,3 +1,4 @@
+import { registerAidWorkers } from '../aid/aid.worker';
 import { registerCommunityNotesWorker } from '../communityNotes/communityNotes.worker';
 import { registerConsensusWorker } from '../consensus/consensus.worker';
 import { registerControlWorker } from '../controls/controls.worker';
@@ -35,4 +36,5 @@ export function registerOutboxWorkers(): void {
   registerCivicWorker();
   registerWebhookFanout();
   registerControlWorker();
+  registerAidWorkers();
 }

@@ -9,6 +9,7 @@
  * of modules is exactly what once hid `Decision` and `Appeal` from a registry.
  */
 export * from './accountErasure';
+export * from './aid';
 export * from './cases';
 export * from './communityNotes';
 export * from './console';
