@@ -25,9 +25,8 @@ refused first draw, replacement or expansion:
 
 The `legal_pool` refusal is not retried: that pool never has a jury.
 
-A case refused before the retry existed has no pending row. Re-arm its original
-event: set `status = 'pending'`, `attempts = 0`, `available_at = now()` on the
-dispatched `case.ready_for_review` row for it.
+Cases refused before the retry existed were given a pending row by migration
+`0036`.
 
 ## 1. Read the refused draws
 

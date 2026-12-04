@@ -253,6 +253,13 @@
       "when": 1796344351909,
       "tag": "0035_case_retention_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796349004791,
+      "tag": "0036_rearm_refused_draws",
+      "breakpoints": true
     }
   ]
 }
