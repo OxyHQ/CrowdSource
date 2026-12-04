@@ -167,7 +167,12 @@ export const outboxEvents = defineUnscopedCollection<OutboxEventDocument>('Outbo
 export async function appendOutboxEvent(
   context: TenantContext,
   session: TransactionSession,
-  event: { type: OutboxEventType; payload: OutboxEventPayload },
+  event: {
+    type: OutboxEventType;
+    payload: OutboxEventPayload;
+    /** When the work becomes due. Now, unless it is deliberately later. */
+    availableAt?: Date;
+  },
 ): Promise<string> {
   const eventId = newPublicId('outboxEvent');
   const now = new Date();
@@ -179,7 +184,7 @@ export async function appendOutboxEvent(
       payload: event.payload,
       status: 'pending',
       attempts: 0,
-      availableAt: now,
+      availableAt: event.availableAt ?? now,
       dispatchedAt: null,
       lastError: null,
       createdAt: now,

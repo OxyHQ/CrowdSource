@@ -164,7 +164,9 @@ describe('two people report the same version of a post', () => {
       .find({ type: 'case.ready_for_review', 'payload.caseId': first.body.caseId })
       .toArray();
 
-    expect(published).toHaveLength(1);
+    // The one triage published, and the retry the refused draw owes later.
+    expect(published.map((row) => row.status).sort()).toEqual(['dispatched', 'pending']);
+    published.sort((a, b) => String(a.status).localeCompare(String(b.status)));
     expect(published[0]).toMatchObject({
       applicationId: tenant.applicationId,
       organizationId: tenant.organizationId,
@@ -420,8 +422,10 @@ describe('merging a report into a case that already exists', () => {
       .find({ type: 'case.ready_for_review', 'payload.caseId': opened.body.caseId })
       .toArray();
 
-    // A second one would ask sortition to seat a second jury on one case.
-    expect(published).toHaveLength(1);
+    // A second one would ask sortition to seat a second jury on one case. The
+    // pending row beside it is the refused draw's own retry, dated ahead.
+    expect(published.filter((row) => row.status !== 'pending')).toHaveLength(1);
+    expect(published.filter((row) => row.status === 'pending')).toHaveLength(1);
 
     // The numbers were still refreshed, which is the point of re-triaging.
     const stored = await cases.findOne(tenant.tenant, { caseId: opened.body.caseId });

@@ -12,8 +12,22 @@ eight times into a dead letter, because the pool being too small is a *state of
 the world*, not a transient error — and retrying it on a backoff would bury the
 one row you need under seven identical ones.
 
-So: **do not look in the outbox for this.** Look in `sortition_draws`. The case
-keeps its status and is drawn again when something changes.
+So: **do not look in the outbox for failures.** Look in `sortition_draws`.
+
+Nothing is decided and nothing is dropped. The case keeps its status and, for a
+refused first draw, replacement or expansion:
+
+- it appears in `GET /v1/trust-safety/escalated` while its latest draw for the
+  current revision is refused, and leaves once a draw succeeds;
+- the same event is owed again 6 hours later (`DRAW_RETRY_HOURS`,
+  `modules/sortition/drawRetry.ts`), so a `pending` `case.ready_for_review`,
+  `assignment.vacated` or `review.submitted` row dated ahead is expected.
+
+The `legal_pool` refusal is not retried: that pool never has a jury.
+
+A case refused before the retry existed has no pending row. Re-arm its original
+event: set `status = 'pending'`, `attempts = 0`, `available_at = now()` on the
+dispatched `case.ready_for_review` row for it.
 
 ## 1. Read the refused draws
 

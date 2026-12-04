@@ -89,7 +89,7 @@ import {
  * cannot decide anything — it only consumes the case's clock while reporting
  * progress — so refusing is both more honest and more recoverable. The refusal
  * is recorded with its reason and its counts, and the case stays where it was,
- * ready to be drawn again when the pool grows.
+ * and the worker asks for it again later (`drawRetry.ts`).
  *
  * ## How much a draw costs
  *

@@ -207,6 +207,8 @@ The escalated queue returns triage fields only: case id, organization, applicati
 allegation codes, sensitivity class, review pool, priority, timestamps. `reviewPool` and
 `priorityScore` appear here and are withheld from every tenant-facing view — an operator
 running the queue needs them and an application could game them.
+It holds escalated cases and undecided cases no eligible jury could be drawn for
+([runbook](../runbooks/case-cannot-empanel.md)).
 
 The metrics are **scalars**: counts per case status, counts per decision outcome, review
 totals, delivery counts, and `inconclusiveRate`. An aggregate that never returns a document

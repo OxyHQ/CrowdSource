@@ -26,12 +26,16 @@ const { oxyJurorIdentities } = await import('./support/jurorIdentity');
 const { deliveryBody, drainUntil, provisionTenant, startDatabase, stopDatabase } = await import(
   './support/tenants'
 );
-const { drainOutbox } = await import('../modules/outbox/outbox.dispatcher');
+const { drainOutbox, runOnce } = await import('../modules/outbox/outbox.dispatcher');
+const { outboxEvents } = await import('../modules/outbox/outbox.collection');
+const { cases } = await import('../modules/cases/case.collection');
+const { decisions } = await import('../modules/decision/decision.collection');
+const { findEscalatedCasesAcrossTenants } = await import('../modules/trust/crossTenantReads');
 const { ASSIGNMENT_TOKEN_HEADER } = await import('@crowdsource.you/contracts');
 
 const app = createApp();
 const axes = reviewerAxesFor(import.meta.url);
-type Slot = 'serve' | 'draw' | 'outage';
+type Slot = 'serve' | 'draw' | 'outage' | 'unjuried';
 
 let tenant: Awaited<ReturnType<typeof provisionTenant>>;
 
@@ -153,5 +157,37 @@ describe('a draw', () => {
 
     expect(await assignments.find({ caseId })).toHaveLength(0);
     expect(await sortitionDraws.findOne({ caseId })).toBeNull();
+  }, 60_000);
+});
+
+describe('a case no eligible jury can be drawn for', () => {
+  const queued = async () => (await findEscalatedCasesAcrossTenants()).map((row) => row.caseId);
+
+  it('stays undecided in the staff queue, and is drawn again once somebody can sit', async () => {
+    const caseId = await report('unjuried', 'post_unjuried');
+    const refused = await drawFor(caseId);
+    await drainOutbox();
+
+    expect(refused.status).toBe('refused');
+    expect(await assignments.find({ caseId })).toHaveLength(0);
+    expect(await decisions.find(tenant.tenant, { caseId })).toHaveLength(0);
+    expect((await cases.findOne(tenant.tenant, { caseId }))?.status).toBe('triaged');
+    expect(await queued()).toContain(caseId);
+
+    // The same work is owed again, hours later and not before.
+    const retries = (await outboxEvents.find({ type: 'case.ready_for_review' })).filter(
+      (event) => event.payload.caseId === caseId && event.status === 'pending',
+    );
+    expect(retries).toHaveLength(1);
+    expect(retries[0]?.availableAt.getTime()).toBeGreaterThan(Date.now() + 5 * 60 * 60 * 1000);
+
+    await createReviewerPool(axes('unjuried').family, 3, [axes('unjuried').language]);
+    const due = new Date((retries[0]?.availableAt.getTime() ?? 0) + 1000);
+    while ((await runOnce(100, due)).claimed > 0) {
+      /* drain */
+    }
+
+    expect(await assignments.find({ caseId })).toHaveLength(3);
+    expect(await queued()).not.toContain(caseId);
   }, 60_000);
 });

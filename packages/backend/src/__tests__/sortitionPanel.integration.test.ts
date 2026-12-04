@@ -1087,8 +1087,8 @@ describe('§8.8: an undersized pool refuses rather than opening', () => {
       .find({ 'payload.caseId': starvedCaseId, type: 'case.ready_for_review' })
       .toArray();
 
-    expect(rows).toHaveLength(1);
-    expect(rows[0].status).toBe('dispatched');
+    // The original is done, not dead-lettered; the one retry it owes waits.
+    expect(rows.map((row) => row.status).sort()).toEqual(['dispatched', 'pending']);
   });
 
   /**

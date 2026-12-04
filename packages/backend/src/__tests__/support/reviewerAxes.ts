@@ -159,6 +159,8 @@ const AXES_BY_TEST_FILE: Readonly<Record<string, ReviewerAxisSlots>> = {
     serve: { family: 'integrity', language: 'br-FR' },
     draw: { family: 'integrity', language: 'cy' },
     outage: { family: 'integrity', language: 'gd' },
+    /** Served only once its pool is created, after a draw has been refused. */
+    unjuried: { family: 'integrity', language: 'kw' },
   },
 
   'postgresCollectionAdapter.realdb.test.ts': {
