@@ -49,6 +49,9 @@ const { createReviewerPool, createReviewer } = await import('./support/reviewers
 const { applySettings, clearSettings } = await import('./support/reputation');
 const { webhookDeliveries } = await import('../modules/webhooks/webhook.collections');
 const { countAidBallots } = await import('../modules/aid/aidDecision.service');
+const { expireDueAidAssignments } = await import('../modules/aid/aidJury.service');
+const { outboxEvents } = await import('../modules/outbox/outbox.collection');
+const { oxyJurorIdentities } = await import('./support/jurorIdentity');
 const { provisionTenant, startDatabase, stopDatabase } = await import('./support/tenants');
 const {
   AidAssignmentPackageSchema,
@@ -353,6 +356,66 @@ describe('an aid review', () => {
     await drain();
     expect(await reputationRows()).toBe(rowsBefore);
   });
+});
+
+describe('a seat on an aid jury that is left', () => {
+  const serving = async (aidReviewId: string) =>
+    (await panelOf(aidReviewId, 1)).filter((seat) =>
+      ['offered', 'accepted', 'submitted'].includes(seat.status),
+    );
+
+  it('is drawn again, and a jury that cannot be filled waits', async () => {
+    const person = `oxy_applicant_${randomUUID()}`;
+    const opened = await request(app)
+      .post('/v1/aid-reviews')
+      .set(asService(person))
+      .send(body(await consent(person)));
+    expect(opened.status).toBe(201);
+    const aidReviewId: string = opened.body.aidReviewId;
+    const [first, second] = await serving(aidReviewId);
+    const recusing = jurorOf(first?.reviewerId ?? '');
+
+    const issued = await request(app)
+      .post('/v1/reviewer/aid-assignments/next')
+      .set(asReviewer(recusing.oxyUserId));
+    expect(issued.status).toBe(200);
+    const path = `/v1/reviewer/aid-assignments/${issued.body.assignmentId}`;
+    const held = {
+      ...asReviewer(recusing.oxyUserId),
+      [ASSIGNMENT_TOKEN_HEADER]: issued.body.token,
+    };
+    expect((await request(app).get(path).set(held)).status).toBe(200);
+    const recused = await request(app)
+      .post(`${path}/recuse`)
+      .set(held)
+      .send({ reason: 'conflict_of_interest' });
+    expect(recused.status).toBe(204);
+    expect(await serving(aidReviewId)).toHaveLength(5);
+
+    // Somebody who stops being eligible hands their seat back.
+    const leaving = jurorOf(second?.reviewerId ?? '');
+    oxyJurorIdentities.set(leaving.oxyUserId, { realPerson: true, ageBand: 'teen' });
+    const refused = await request(app)
+      .post('/v1/reviewer/aid-assignments/next')
+      .set(asReviewer(leaving.oxyUserId));
+    expect(refused.status).toBe(403);
+    const afterRelease = await serving(aidReviewId);
+    expect(afterRelease.map((seat) => seat.reviewerId)).not.toContain(second?.reviewerId);
+
+    // Nobody answers in time. The first expiry still finds five new people; the
+    // next does not, since nobody sits on one review twice.
+    const inTime = () => new Date(Date.now() + 49 * 60 * 60 * 1000);
+    expect(await expireDueAidAssignments(inTime())).toBeGreaterThanOrEqual(1);
+    expect(await serving(aidReviewId)).toHaveLength(5);
+    expect(await expireDueAidAssignments(inTime())).toBeGreaterThanOrEqual(1);
+    expect((await serving(aidReviewId)).length).toBeLessThan(5);
+    const waiting = (await outboxEvents.find({ type: 'aid_review.panel_needed' })).filter(
+      (event) => event.payload.aidReviewId === aidReviewId && event.status === 'pending',
+    );
+    expect(waiting.length).toBeGreaterThanOrEqual(1);
+    const read = await request(app).get(`/v1/aid-reviews/${aidReviewId}`).set(asService(person));
+    expect(read.body.decision).toBeUndefined();
+  }, 120_000);
 });
 
 describe('counting an aid jury', () => {

@@ -156,7 +156,8 @@ async function reliabilityOf(reviewerId: string): Promise<number> {
 async function runDue(at: Date): Promise<void> {
   await getPostgresDatabase().execute(
     sql`delete from outbox_events where status = 'pending' and available_at > now()
-      and type in ('case.ready_for_review', 'assignment.vacated', 'review.submitted')`,
+      and type in ('case.ready_for_review', 'assignment.vacated', 'review.submitted',
+      'aid_review.panel_needed')`,
   );
   for (let pass = 0; pass < 20; pass += 1) {
     if ((await runOnce(100, at)).claimed === 0) return;
