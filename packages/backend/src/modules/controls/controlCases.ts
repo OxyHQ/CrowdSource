@@ -322,7 +322,10 @@ export async function gradeControlVote(
   });
 }
 
-/** Applies one graded answer, once. */
+/**
+ * Applies one graded answer, once. A right one also owes the juror their points
+ * (`controlReward.ts`), recorded as work in the same transaction.
+ */
 export async function settleControl(assignmentId: string, now: Date = new Date()): Promise<void> {
   await withTransaction(async (tx) => {
     const row = await lockControlAssignment(tx, assignmentId);
@@ -331,5 +334,11 @@ export async function settleControl(assignmentId: string, now: Date = new Date()
       settledReliability(current, row.correct === true),
     );
     await markControlSettled(tx, assignmentId, now);
+    if (row.correct) {
+      await appendOutboxEvent(CONTROL_TENANT, tx, {
+        type: OUTBOX_EVENT_TYPES.controlJurorAccurate,
+        payload: { reviewerId: row.reviewerId, ledgerReference: randomUUID() },
+      });
+    }
   });
 }

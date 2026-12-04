@@ -39,6 +39,19 @@ Graded answers therefore wait for the first Monday 00:00 UTC after the vote
 (an outbox row dated then). The juror's history shows a control as a case with no
 result, exactly as an undecided case looks; no result is invented for it.
 
+## Points for a right answer
+
+At the settlement, a right answer also reports `juror_vote_accurate` (+1, at
+most 10 a day) to the [reputation ledger](../reputation/README.md), as any
+first-party action: the catalog prices it, the region gate applies, a retry
+never pays twice and the row can be reversed. Its evidence reference is random,
+so the ledger never says which case was the control. A wrong answer costs
+nothing (`juror_vote_against_evidence` needs a jury decision), and voting with a
+majority earns nothing.
+
+Nothing is written while the ledger is off or scoring is not active, nor before
+catalog v6 takes effect (v4 has no such rule), and none of it is replayed later.
+
 ## The bank
 
 This repository is public, so **no item and no answer is ever committed**. Items

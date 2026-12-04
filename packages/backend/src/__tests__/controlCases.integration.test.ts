@@ -34,6 +34,9 @@ const { CONTROL_TENANT } = await import('../modules/controls/controlTenant');
 const { nextSettlement, setControlCaseRateForTests, settledReliability } = await import(
   '../modules/controls/controlCases'
 );
+const { rewardAccurateControl } = await import('../modules/controls/controlReward');
+const { applySettings, clearSettings } = await import('./support/reputation');
+const { ledgerLinesOf } = await import('../db/postgres/repositories/reputation');
 const { listControlItems } = await import('../db/postgres/repositories/controls');
 const { getPostgresDatabase } = await import('../db/postgres/database');
 const { sql } = await import('drizzle-orm');
@@ -349,7 +352,20 @@ describe('a control beside a real case', () => {
 
     const secondBefore = await reliabilityOf(second.reviewerId);
     const thirdBefore = await reliabilityOf(third.reviewerId);
+    // Scoring on, under the catalog that prices a control answer.
+    await applySettings({ nextCatalogEffectiveFrom: new Date('2026-01-01T00:00:00.000Z') });
     await runDue(new Date(nextSettlement(new Date()).getTime() + 1));
+    await runDue(new Date(nextSettlement(new Date()).getTime() + 1));
+    const awards = async (oxyUserId: string) =>
+      (await ledgerLinesOf(getPostgresDatabase(), oxyUserId)).map((line) => [
+        line.ruleId,
+        line.points > 0,
+      ]);
+    // Right answers earn once; a wrong one costs nothing and earns nothing.
+    expect(await awards(first.oxyUserId)).toEqual([['juror_vote_accurate', true]]);
+    expect(await awards(second.oxyUserId)).toEqual([]);
+    expect(await awards(third.oxyUserId)).toEqual([['juror_vote_accurate', true]]);
+    await clearSettings();
     expect(await reliabilityOf(first.reviewerId)).toBe(settledReliability(reliability, true));
     expect(await reliabilityOf(second.reviewerId)).toBe(settledReliability(secondBefore, false));
     // The losing minority of the real case is moved only by their own control.
@@ -408,6 +424,44 @@ describe('a control beside a real case', () => {
       }),
     ).toBe(0);
   }, 90_000);
+});
+
+describe('points for a right answer', () => {
+  const rowsOf = async (oxyUserId: string) => ledgerLinesOf(getPostgresDatabase(), oxyUserId);
+  const effective = new Date('2026-01-01T00:00:00.000Z');
+
+  it.each([
+    ['the ledger is off', { ledgerEnabled: false, active: false }],
+    ['scoring is not active', { active: false, nextCatalogEffectiveFrom: effective }],
+    ['v6 has not taken effect', { nextCatalogEffectiveFrom: null }],
+  ])('writes nothing while %s', async (_label, settings) => {
+    const [juror] = await createReviewerPool(LIVE.family, 1, [axes('quiet').language]);
+    if (!juror) throw new Error('no juror');
+    await applySettings(settings);
+    await rewardAccurateControl(juror.reviewerId, randomUUID());
+    expect(await rowsOf(juror.oxyUserId)).toHaveLength(0);
+    await clearSettings();
+  });
+
+  it('writes nothing about a person in a closed region', async () => {
+    const [juror] = await createReviewerPool(LIVE.family, 1, [axes('quiet').language]);
+    if (!juror) throw new Error('no juror');
+    await applySettings({ nextCatalogEffectiveFrom: effective, euEeaEnabled: false });
+    await rewardAccurateControl(juror.reviewerId, randomUUID());
+    expect(await rowsOf(juror.oxyUserId)).toHaveLength(0);
+    await clearSettings();
+  });
+
+  it('pays one answer once, however often it is delivered', async () => {
+    const [juror] = await createReviewerPool(LIVE.family, 1, [axes('quiet').language]);
+    if (!juror) throw new Error('no juror');
+    await applySettings({ nextCatalogEffectiveFrom: effective });
+    const reference = randomUUID();
+    await rewardAccurateControl(juror.reviewerId, reference);
+    await rewardAccurateControl(juror.reviewerId, reference);
+    expect(await rowsOf(juror.oxyUserId)).toHaveLength(1);
+    await clearSettings();
+  });
 });
 
 describe('the settlement boundary', () => {
