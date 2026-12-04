@@ -3,8 +3,16 @@ import { afterAll, describe, expect, it, mock } from 'bun:test';
 /** How this service reads `GET /civic/service/eligibility` (oxy ADR 0070). */
 const actualCore = await import('@oxy.so/core');
 let answer: () => unknown = () => ({});
+const calls: unknown[] = [];
 mock.module('../modules/identity/oxyService', () => ({
-  oxyServiceServer: () => ({ civic: { eligibility: async () => answer() } }),
+  oxyServiceServer: () => ({
+    actingFor: (actingFor: unknown) => ({
+      request: async (method: string, url: string, _data: unknown, options: unknown) => {
+        calls.push({ actingFor, method, url, options });
+        return answer();
+      },
+    }),
+  }),
 }));
 
 const { readJurorIdentity } = await import('../modules/identity/jurorIdentity');
@@ -18,6 +26,17 @@ afterAll(() => {
 });
 
 describe('the Oxy answer about a juror', () => {
+  it('asks acting for that account, and never from a cache', async () => {
+    answer = () => ({ accountId: 'u1', isRealPerson: true, ageBand: 'adult' });
+    await readJurorIdentity('u1');
+    expect(calls.at(-1)).toEqual({
+      actingFor: { accountId: 'u1' },
+      method: 'GET',
+      url: '/civic/service/eligibility',
+      options: { cache: false },
+    });
+  });
+
   it('passes personhood and the band through', async () => {
     answer = () => ({ accountId: 'u1', isRealPerson: true, ageBand: 'adult' });
     expect(await readJurorIdentity('u1')).toEqual({ realPerson: true, ageBand: 'adult' });

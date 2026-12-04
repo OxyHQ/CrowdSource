@@ -12,10 +12,12 @@ import { oxyServiceServer } from './oxyService';
  * account), and which age band their account is in.
  *
  * Both come from `GET /civic/service/eligibility` (oxy ADR 0070): this service
- * acting for the account on its declared first-party authority (oxy ADR 0066).
- * It needs nobody signed in, so a draw asks it too. Neither fact is ever taken
- * from a request body, and neither has a self-attested form. Only the band is
- * answered, never the date of birth.
+ * acting for the account on its declared first-party authority (oxy ADR 0066,
+ * receiver `oxy:civic`), through the shared SDK's acting-for client. It needs
+ * nobody signed in, so a draw asks it too. Neither fact is ever taken from a
+ * request body, and neither has a self-attested form. Only the band is answered,
+ * never the date of birth. `@oxy.so/core` 7.75 names the same call
+ * `civic.eligibility`.
  *
  * Anything short of a clear yes is not eligible: no band is unknown, which is
  * not adult, and an account Oxy will not answer for (supervised, closed, not a
@@ -45,7 +47,10 @@ const oxyJurorIdentityReader: JurorIdentityReader = {
   async read(oxyUserId) {
     try {
       const answer = EligibilitySchema.parse(
-        await oxyServiceServer().civic.eligibility(oxyUserId),
+        await oxyServiceServer()
+          .actingFor({ accountId: oxyUserId })
+          // Never cached: a juror is asked about, not remembered.
+          .request('GET', '/civic/service/eligibility', undefined, { cache: false }),
       );
       if (answer.accountId !== oxyUserId) throw new Error('Oxy answered about another account.');
       return { realPerson: answer.isRealPerson, ageBand: answer.ageBand ?? null };
