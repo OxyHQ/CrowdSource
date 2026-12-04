@@ -35,7 +35,7 @@ export async function insertConsent(
 }
 
 /** Spends the applicant's own unused consent on one review. */
-export async function useConsent(
+export async function spendConsent(
   tx: TenantScopedHandle,
   consentId: string,
   applicantUserId: string,

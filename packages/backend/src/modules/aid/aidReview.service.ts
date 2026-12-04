@@ -19,7 +19,7 @@ import {
   insertConsent,
   listAidDecisions,
   reopenForAppeal,
-  useConsent,
+  spendConsent,
   type AidDecisionRow,
   type AidReviewRow,
 } from '../../db/postgres/repositories/scoped/aid';
@@ -167,7 +167,7 @@ export async function openAidReview(
         const replayed = await replay(tx);
         if (replayed) return replayed;
         // No review without the applicant's own recorded consent, spent once.
-        if (!(await useConsent(tx, consentId, applicantUserId, aidReviewId))) {
+        if (!(await spendConsent(tx, consentId, applicantUserId, aidReviewId))) {
           throw new ApiError(
             'unprocessable_envelope',
             'An aid review needs the applicant’s own unused consent.',
