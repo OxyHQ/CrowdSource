@@ -366,6 +366,7 @@ describe('fan-out', () => {
       OUTBOX_EVENT_TYPES.appealCreated,
       OUTBOX_EVENT_TYPES.appealDecided,
       OUTBOX_EVENT_TYPES.communityNoteStatusChanged,
+      OUTBOX_EVENT_TYPES.aidDecided,
     ]);
   });
 

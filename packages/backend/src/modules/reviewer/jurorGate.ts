@@ -1,5 +1,6 @@
 import { ApiError } from '../../http/apiError';
 import { logger } from '../../utils/logger';
+import { releaseOpenAidAssignments } from '../aid/aidJury.service';
 import { releaseOpenAssignments } from '../sortition/assignment.service';
 import { identityRejection } from './eligibility';
 import type { ReviewerProfileDocument } from './reviewer.collection';
@@ -55,5 +56,6 @@ export async function requireJuror(profile: ReviewerProfileDocument): Promise<vo
   if (rejection === null) return;
 
   await releaseOpenAssignments(current.reviewerId);
+  await releaseOpenAidAssignments(current.reviewerId);
   throw new ApiError('forbidden', REFUSALS[rejection], { reason: rejection });
 }

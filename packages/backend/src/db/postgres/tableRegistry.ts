@@ -21,6 +21,9 @@
  * runtime parameters, and a `migrator_full_access` policy.
  */
 export const TENANT_SCOPED_TABLES = [
+  'aid_consents',
+  'aid_decisions',
+  'aid_reviews',
   'appeals',
   'audit_events',
   'case_reports',
@@ -434,6 +437,25 @@ export const UNSCOPED_TABLES: Readonly<Record<string, UnscopedReason>> = {
   },
 
   // ── tenant_stamped_reached_through_parent ─────────────────────────────────
+  aid_assignments: {
+    kind: 'tenant_stamped_reached_through_parent',
+    shape: 'both_not_null',
+    why: 'An aid seat joins a tenant’s review to a tenantless reviewer, read by an Oxy session with no tenant to scope by; rows are stamped from the review in the draw’s transaction.',
+    readers: [
+      'src/db/postgres/repositories/aidJury.ts#findAidAssignment',
+      'src/db/postgres/repositories/aidJury.ts#listAidAssignments',
+      'src/db/postgres/repositories/aidJury.ts#findNextAidAssignment',
+    ],
+  },
+  aid_draws: {
+    kind: 'tenant_stamped_reached_through_parent',
+    shape: 'both_not_null',
+    why: 'An aid draw records reviewers, who belong to no tenant, beside the review they were drawn for; written by the aid worker and returned to no API caller.',
+    readers: [
+      'src/db/postgres/repositories/aidJury.ts#insertAidDraw',
+      'src/db/postgres/repositories/aidJury.ts#listAidDraws',
+    ],
+  },
   assignments: {
     kind: 'tenant_stamped_reached_through_parent',
     shape: 'both_not_null',

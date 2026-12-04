@@ -39,6 +39,7 @@ const { eraseAccount, processAccountErasure } = await import(
 );
 const { principalReporterKey, reporterFingerprint } = await import('../modules/cases/case.service');
 const { provisionTenant, sampleEnvelope, startDatabase } = await import('./support/tenants');
+const { openAidReview, recordAidConsent } = await import('../modules/aid/aidReview.service');
 const { createReviewer } = await import('./support/reviewers');
 const { reviewerAxesFor } = await import('./support/reviewerAxes');
 type ProvisionedTenant = Awaited<ReturnType<typeof provisionTenant>>;
@@ -327,6 +328,18 @@ beforeAll(async () => {
     .set({ oxyUserId: PERSON })
     .where(eq(schema.reviewerProfiles.reviewerId, reviewer.reviewerId));
   seeded.reviewerId = reviewer.reviewerId;
+
+  // The person as an applicant: an aid review of theirs, with its consent.
+  const applicant = { context: tenant.tenant, applicantUserId: PERSON };
+  const consent = await recordAidConsent(applicant, { consentVersion: '1', accepted: true });
+  await openAidReview(applicant, {
+    externalReviewId: `aid_${PERSON}`,
+    consentId: consent.consentId,
+    language: axis('erased').language,
+    denial: { reason: 'Refused.' },
+    criteria: [{ ruleId: 'r1', text: 'A criterion.' }],
+    activity: [],
+  });
   const bystander = await createReviewer({ family, languages: [language] });
   seeded.bystanderReviewerId = bystander.reviewerId;
   await declareReviewerRelation(db, {
@@ -532,6 +545,8 @@ describe('before the erasure', () => {
     const found = await rowsNamingAnywhere(PERSON);
     expect(Object.keys(found).sort()).toEqual(
       [
+        'aid_consents',
+        'aid_reviews',
         'appeals',
         'app_trust_snapshots',
         'audit_events',
@@ -603,6 +618,8 @@ describe('the erasure', () => {
   it('counts what it did, and only counts', () => {
     expect(counts).toMatchObject({
       'reports.rewritten': 3,
+      'aid.reviewsDeleted': 1,
+      'aid.consentsAnonymised': 1,
       'reports.bindingsAnonymised': 3,
       'reports.reporterDetailsCleared': 2,
       'cases.rewritten': 3,

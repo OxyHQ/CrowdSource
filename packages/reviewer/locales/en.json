@@ -618,5 +618,39 @@
       "second": "What should I do if I am unsure about a report?",
       "third": "How is my reliability calculated?"
     }
+  },
+  "aid": {
+    "title": "Aid review",
+    "intro": "Someone was refused aid and asked a jury to look again. Judge only what is here: the refusal, the criteria applied and what they chose to show. Do not try to identify anyone.",
+    "denial": "Why it was refused",
+    "activity": "What the applicant submitted",
+    "statement": "What the applicant says now",
+    "statementHelp": "Their own words, not verified.",
+    "question": "Was the refusal right?",
+    "submit": "Submit",
+    "stepBack": "Step back from this case",
+    "back": "Back",
+    "finding": {
+      "met": "Met",
+      "not_met": "Not met",
+      "unclear": "Cannot tell"
+    },
+    "position": {
+      "uphold_denial": "The refusal was right",
+      "overturn_denial": "The refusal should be overturned",
+      "insufficient_information": "There is not enough information"
+    },
+    "submitted": {
+      "title": "Submitted",
+      "body": "Your answer is in. You will not be shown how others answered."
+    },
+    "recused": {
+      "title": "You stepped back",
+      "body": "It will be drawn to somebody else. Nothing about this counts against you."
+    },
+    "none": {
+      "title": "No aid review is open",
+      "body": "Ask for a case from the Review screen."
+    }
   }
 }

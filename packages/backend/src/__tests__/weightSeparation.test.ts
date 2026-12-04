@@ -70,6 +70,8 @@ const sources = collectSources(sourceRoot);
  * deliberate edit here.
  */
 const SELECTION_WEIGHT_IMPORTERS: readonly string[] = [
+  // The two draws: moderation panels and aid panels. Neither writes it on a seat.
+  'src/modules/aid/aidPanel.ts',
   'src/modules/sortition/sortition.service.ts',
 ];
 

@@ -169,6 +169,11 @@ const AXES_BY_TEST_FILE: Readonly<Record<string, ReviewerAxisSlots>> = {
     quiet: { family: 'integrity', language: 'mt' },
   },
 
+  /** Aid jurors: any category, so the language alone keeps this pool apart. */
+  'aidReviews.integration.test.ts': {
+    aid: { family: 'commerce', language: 'wo' },
+  },
+
   'postgresCollectionAdapter.realdb.test.ts': {
     adapter: { family: 'harassment', language: 'gd' },
   },

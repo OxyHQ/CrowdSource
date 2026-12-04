@@ -1,4 +1,3 @@
-import type { TransactionSession } from '../../db/collections';
 import { minimumPanelRound } from '../reputation/civic/source';
 import {
   taxonomyFamilyOf,
@@ -10,10 +9,8 @@ import { withTransaction } from '../../db/transaction';
 import type { TenantContext } from '../../db/tenantScope';
 import { getPostgresDatabase } from '../../db/postgres/database';
 import {
-  findAffinitiesAboveThreshold,
   findReviewerProfilesLinkedToPrincipals,
   findReviewerRelationsForPrincipals,
-  recordCoService,
 } from '../../db/postgres/repositories/reviewers';
 import {
   findAssignmentsForCase,
@@ -26,19 +23,15 @@ import { cases, type CaseDocument } from '../cases/case.collection';
 import {
   availabilityScore,
   eligibilityRejection,
-  identityRejection,
   type CaseEligibilityCriteria,
   type ExposureFacts,
 } from '../reviewer/eligibility';
 import { calibrationRecency } from '../reviewer/calibration';
-import { rereadJurorIdentity } from '../reviewer/reviewer.service';
 import { issueControlCases } from '../controls/controlCases';
+import { bumpAffinities, gatherAffinity } from './affinity';
+import { drawConfirmedPanel } from './confirmedDraw';
 import type { ReviewPool } from '../triage/triage';
-import {
-  affinityPairKey,
-  reviewerProfiles,
-  type ReviewerProfileDocument,
-} from '../reviewer/reviewer.collection';
+import { reviewerProfiles, type ReviewerProfileDocument } from '../reviewer/reviewer.collection';
 import { assignments, type AssignmentDocument } from './assignment.collection';
 import { mintAssignmentToken } from './assignmentToken';
 import { gatherExposure } from './exposure';
@@ -51,7 +44,7 @@ import {
   type DrawRejection,
   type DrawSeat,
 } from './draw.collection';
-import { exclusionFor, MAX_CO_SERVICE, type CaseParties } from './exclusions';
+import { exclusionFor, type CaseParties } from './exclusions';
 import {
   MAX_PANEL_ROUND,
   panelRoundFor,
@@ -65,7 +58,6 @@ import { encodeSeed, newSortitionSeed } from './seededRandom';
 import { selectionWeight } from './selectionWeight';
 import {
   drawPanel,
-  type PanelDrawOutcome,
   type PanelRefusalReason,
   type SeatedReviewer,
   type WeightedCandidate,
@@ -255,39 +247,6 @@ async function gatherParties(stored: CaseDocument): Promise<CaseParties> {
   };
 }
 
-/**
- * §8.5's high-affinity pairs, restricted to the people who could actually be
- * drawn together.
- *
- * One query over the sampled set rather than the whole affinity collection: a
- * pair matters only if both halves are in this draw.
- */
-async function gatherAffinity(
-  reviewerIds: readonly string[],
-): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
-  const blocked = new Map<string, Set<string>>();
-  if (reviewerIds.length < 2) return blocked;
-
-  const pairs = await findAffinitiesAboveThreshold(
-    getPostgresDatabase(),
-    reviewerIds,
-    MAX_CO_SERVICE,
-  );
-
-  const link = (from: string, to: string): void => {
-    const set = blocked.get(from) ?? new Set<string>();
-    set.add(to);
-    blocked.set(from, set);
-  };
-
-  for (const pair of pairs) {
-    link(pair.reviewerIdA, pair.reviewerIdB);
-    link(pair.reviewerIdB, pair.reviewerIdA);
-  }
-
-  return blocked;
-}
-
 /** Which slot classes this profile could fill for this case. */
 function eligibleSlotsFor(
   profile: ReviewerProfileDocument,
@@ -387,56 +346,6 @@ async function preparePool(
     profiles: new Map(sample.profiles.map((profile) => [profile.reviewerId, profile])),
     exposure,
   };
-}
-
-type ConfirmedDraw = Pick<PreparedPool, 'candidates' | 'rejections'> & {
-  readonly outcome: PanelDrawOutcome;
-};
-
-/**
- * Draws, and asks Oxy about everybody picked before any of them is seated.
- *
- * The stored answer that put them in the sample may be days old. Anybody Oxy now
- * refuses leaves the pool with the reason recorded, and the same seed draws again
- * over what is left, so the snapshot written afterwards still replays to the
- * panel that was seated. An unreachable Oxy throws: nobody is drawn unconfirmed,
- * and the outbox asks again.
- */
-async function drawConfirmedPanel(
-  pool: PreparedPool,
-  incumbentIds: ReadonlySet<string>,
-  draw: (candidates: readonly WeightedCandidate[]) => PanelDrawOutcome,
-): Promise<ConfirmedDraw> {
-  let candidates = pool.candidates;
-  const rejections: DrawRejection[] = [...pool.rejections];
-  const confirmed = new Set<string>();
-
-  for (;;) {
-    const outcome = draw(candidates);
-    if (!outcome.ok) return { outcome, candidates, rejections };
-
-    const unconfirmed = outcome.seats
-      .map((seat) => seat.reviewerId)
-      .filter((reviewerId) => !incumbentIds.has(reviewerId) && !confirmed.has(reviewerId));
-    const answers = await Promise.all(
-      unconfirmed.map(async (reviewerId) => {
-        const profile = pool.profiles.get(reviewerId);
-        if (!profile) throw new Error(`Drawn reviewer '${reviewerId}' was not in the sample.`);
-        return { reviewerId, reason: identityRejection(await rereadJurorIdentity(profile)) };
-      }),
-    );
-
-    const refused = new Set<string>();
-    for (const { reviewerId, reason } of answers) {
-      if (reason === null) confirmed.add(reviewerId);
-      else {
-        refused.add(reviewerId);
-        rejections.push({ reviewerId, reason });
-      }
-    }
-    if (refused.size === 0) return { outcome, candidates, rejections };
-    candidates = candidates.filter((candidate) => !refused.has(candidate.reviewerId));
-  }
 }
 
 /** The incumbents of a panel, as the draw needs to see them. */
@@ -787,27 +696,6 @@ function slotsStillToFill(
     if (index >= 0) remaining.splice(index, 1);
   }
   return remaining;
-}
-
-/**
- * §8.5's affinity counters, incremented for every pair on the finished panel.
- *
- * Both the newly drawn and the incumbents, because affinity is about who SAT
- * TOGETHER — a replacement who joins two people who always serve together has
- * served with both of them.
- */
-async function bumpAffinities(
-  seats: readonly SeatedReviewer[],
-  now: Date,
-  session: TransactionSession,
-): Promise<void> {
-  for (let left = 0; left < seats.length; left += 1) {
-    for (let right = left + 1; right < seats.length; right += 1) {
-      const a = seats[left].reviewerId;
-      const b = seats[right].reviewerId;
-      await recordCoService(session, affinityPairKey(a, b), a < b ? a : b, a < b ? b : a, now);
-    }
-  }
 }
 
 interface RefusalRecord {

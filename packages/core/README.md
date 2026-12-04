@@ -102,6 +102,14 @@ surface for the common case.
 
 Anything in that table can be overridden per report. Nothing in it has to be.
 
+## Aid reviews
+
+`client.aidReviews` (`consent`, `open`, `get`, `appeal`) lets an Oxy service ask
+a jury to look again at a refusal of aid, **for the applicant**: build the client
+with `crowdSourceForOxyService(oxy, { actingFor: { accountId: applicantUserId } })`.
+The result arrives as the `aid_review.decided` webhook and from `get`. See
+[the API](https://github.com/OxyHQ/CrowdSource/blob/main/docs/api/aid.md).
+
 ## Reputation
 
 Your application says **what happened** and shows its evidence. It never says what that is

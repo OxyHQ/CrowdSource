@@ -189,6 +189,8 @@ const CALLER_CLASSES = [
   'console-session',
   'staff-session',
   'person-session',
+  // An Oxy service acting for a person (the applicant of an aid review).
+  'applicant-delegation',
 ] as const;
 type CallerClass = (typeof CALLER_CLASSES)[number];
 
@@ -242,6 +244,7 @@ const GUARD_CLASSES: ReadonlyMap<string, CallerClass> = new Map([
   ['requireStaffRole', 'staff-session'],
   // An Oxy session and nothing more: a person reading their own standing.
   ['requirePersonSession', 'person-session'],
+  ['requireApplicant', 'applicant-delegation'],
 ]);
 
 /**
@@ -325,6 +328,7 @@ const applicationApi = doc('api/application.md');
 const reviewerApi = doc('api/reviewer.md');
 const consoleApi = doc('api/console.md');
 const personApi = doc('api/person.md');
+const aidApi = doc('api/aid.md');
 const webhooksApi = doc('api/webhooks.md');
 const policies = doc('policies/README.md');
 const deadLetters = doc('runbooks/webhook-dead-letters.md');
@@ -355,6 +359,7 @@ describe('the route tables describe the routes that are served', () => {
       ...documentedRoutes(reviewerApi),
       ...documentedRoutes(consoleApi),
       ...documentedRoutes(personApi),
+      ...documentedRoutes(aidApi),
     ];
 
     expect(sorted(documented.map((route) => route.signature))).toEqual(
@@ -373,6 +378,7 @@ describe('the route tables describe the routes that are served', () => {
     ['api/reviewer.md', reviewerApi, ['reviewer-session']],
     ['api/console.md', consoleApi, ['console-session', 'staff-session']],
     ['api/person.md', personApi, ['person-session']],
+    ['api/aid.md', aidApi, ['applicant-delegation']],
   ] as const)('%s documents only its own caller class', (_name, document, allowed) => {
     const classOf = new Map(served.map((route) => [route.signature, route.callerClass]));
 

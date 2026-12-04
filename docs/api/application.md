@@ -3,7 +3,7 @@
 The surface an application talks to, authenticated by **verified service identity**:
 own Oxy workload authority or a bounded external credential.
 An Oxy session never satisfies any route here — see
-[the four caller classes](./README.md#four-caller-classes-and-none-of-them-substitutes-for-another).
+[the caller classes](./README.md#six-caller-classes-and-none-of-them-substitutes-for-another).
 
 Most integrators should not write these calls by hand. `@crowdsource.you/core`
 composes the envelope, the digests, the principal refs and the idempotency key,

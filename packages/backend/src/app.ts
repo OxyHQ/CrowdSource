@@ -8,6 +8,8 @@ import compression from 'compression';
 import express, { type Express, Router } from 'express';
 
 import { errorHandler, notFoundHandler } from './http/errorHandler';
+import { aidRouter } from './modules/aid/aid.routes';
+import { aidJuryRouter } from './modules/aid/aidJury.routes';
 import { createAccountEventsRouter } from './modules/accountErasure/accountEvents.routes';
 import { createOxyFileEventsRouter } from './modules/evidence/fileEvents.routes';
 import { appealsRouter } from './modules/appeals/appeals.routes';
@@ -113,6 +115,7 @@ export function createApp({ traffic }: { traffic?: EcosystemTraffic } = {}): Exp
   // which application it is.
   v1.use(identityRouter);
   v1.use(reportsRouter);
+  v1.use(aidRouter);
   v1.use(casesRouter);
   v1.use(appealsRouter);
   v1.use(communityNotesRouter);
@@ -149,6 +152,7 @@ export function createApp({ traffic }: { traffic?: EcosystemTraffic } = {}): Exp
    */
   v1.use(reviewerRouter);
   v1.use(assignmentsRouter);
+  v1.use(aidJuryRouter);
   v1.use(reviewsRouter);
 
   /**

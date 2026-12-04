@@ -90,6 +90,12 @@ export const ID_PREFIX = {
   communityNoteRating: 'cnr',
   communityNoteAssignment: 'cna',
   communityNoteRevision: 'cnv',
+  /** Aid reviews: the applicant's consent, the review, a decision, a seat, a draw. */
+  aidConsent: 'adc',
+  aidReview: 'adr',
+  aidDecision: 'add',
+  aidAssignment: 'ada',
+  aidDraw: 'adw',
   /** One row of the reputation ledger. Moved rows keep the id Oxy gave them. */
   reputationTransaction: 'rpx',
   /** A conduct consequence and an application's proof of a person. Moved rows keep Oxy's ids. */

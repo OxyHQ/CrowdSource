@@ -23,6 +23,7 @@
 import { z } from 'zod';
 
 import { CreateReportResponseSchema } from './case-envelope.js';
+import { AidDecisionSchema } from './aid-reviews.js';
 import { CommunityNoteStatusSchema } from './community-notes.js';
 import { DecisionSchema } from './decisions.js';
 import { ExternalIdSchema, IdentifierSchema, TimestampSchema } from './primitives.js';
@@ -39,6 +40,7 @@ export const WEBHOOK_EVENT_TYPES = [
   'appeal.decided',
   'case.closed',
   'community_note.status_changed',
+  'aid_review.decided',
 ] as const;
 export const WebhookEventTypeSchema = z.enum(WEBHOOK_EVENT_TYPES);
 export type WebhookEventType = z.infer<typeof WebhookEventTypeSchema>;
@@ -170,6 +172,17 @@ const CommunityNoteStatusChangedEventSchema = z.looseObject({
  * moved; they are loose, so filling them in later is additive and needs no
  * version bump (§10.11).
  */
+/** An aid review's decision and its statement of reasons; never its material. */
+const AidReviewDecidedEventSchema = z.looseObject({
+  ...webhookEnvelopeShape,
+  type: z.literal('aid_review.decided'),
+  data: z.looseObject({
+    aidReviewId: IdentifierSchema,
+    externalReviewId: ExternalIdSchema,
+    decision: AidDecisionSchema,
+  }),
+});
+
 export const KnownWebhookEventSchema = z.discriminatedUnion('type', [
   ReportReceivedEventSchema,
   CaseCreatedEventSchema,
@@ -180,6 +193,7 @@ export const KnownWebhookEventSchema = z.discriminatedUnion('type', [
   AppealDecidedEventSchema,
   CaseClosedEventSchema,
   CommunityNoteStatusChangedEventSchema,
+  AidReviewDecidedEventSchema,
 ]);
 export type KnownWebhookEvent = Closed<z.infer<typeof KnownWebhookEventSchema>>;
 

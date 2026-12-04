@@ -1,5 +1,6 @@
-import { asc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
+import { aidAssignments, aidConsents, aidDecisions, aidDraws, aidReviews } from '../../schema/aid';
 import { cases } from '../../schema/cases';
 import {
   communityNoteAssignments,
@@ -211,4 +212,37 @@ export async function replaceCaseIdentity(
     .update(cases)
     .set({ contentSnapshot, reporterFingerprints })
     .where(eq(cases.caseId, caseId));
+}
+
+/**
+ * The person's aid reviews go whole: unlike a report about somebody's post, an
+ * aid review is about nobody but its applicant. Their seats, draws and decisions
+ * go with them. A used consent is kept as the record it was given, without the
+ * person.
+ */
+export async function eraseAidReviewsOfApplicant(
+  db: TenantScopedHandle,
+  oxyUserId: string,
+  standIn: string,
+): Promise<{ readonly reviewsDeleted: number; readonly consentsAnonymised: number }> {
+  const owned = await db
+    .select({ aidReviewId: aidReviews.aidReviewId })
+    .from(aidReviews)
+    .where(eq(aidReviews.applicantUserId, oxyUserId));
+  const ids = owned.map((row) => row.aidReviewId);
+  if (ids.length > 0) {
+    await db.delete(aidAssignments).where(inArray(aidAssignments.aidReviewId, ids));
+    await db.delete(aidDraws).where(inArray(aidDraws.aidReviewId, ids));
+    await db.delete(aidDecisions).where(inArray(aidDecisions.aidReviewId, ids));
+    await db.delete(aidReviews).where(inArray(aidReviews.aidReviewId, ids));
+  }
+  await db
+    .delete(aidConsents)
+    .where(and(eq(aidConsents.applicantUserId, oxyUserId), isNull(aidConsents.aidReviewId)));
+  const consents = await db
+    .update(aidConsents)
+    .set({ applicantUserId: standIn })
+    .where(eq(aidConsents.applicantUserId, oxyUserId))
+    .returning({ consentId: aidConsents.consentId });
+  return { reviewsDeleted: ids.length, consentsAnonymised: consents.length };
 }

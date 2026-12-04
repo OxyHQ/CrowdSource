@@ -23,8 +23,11 @@ import { useCallback } from 'react';
 
 import { createScopedLogger } from '@/lib/logger';
 
+import { IssuedAidAssignmentPackageSchema } from '@crowdsource.you/contracts';
 import type {
+  AidVoteSubmission,
   AssignmentPackage,
+  IssuedAidAssignmentPackage,
   RecusalSubmission,
   ReviewerCalibrationResultView,
   ReviewerCalibrationSubmission,
@@ -35,6 +38,7 @@ import type {
   ReviewSubmission,
 } from '@crowdsource.you/contracts';
 
+import { clearActiveAidAssignment, setActiveAidAssignment } from './active-aid-assignment';
 import {
   clearActiveAssignment,
   refreshActiveAssignment,
@@ -45,6 +49,9 @@ import {
   getHistory,
   getReviewerProfile,
   getTraining,
+  postAidRecusal,
+  postAidVote,
+  postNextAidAssignment,
   postCalibration,
   postCompleteTrainingModule,
   postNextAssignment,
@@ -172,6 +179,52 @@ export function useRequestNextAssignment(): UseMutationResult<
         setActiveAssignment(issued);
       }
     },
+  });
+}
+
+/** Asks for an aid review the server assigned. `null` when there is none. */
+export function useRequestNextAidAssignment(): UseMutationResult<
+  IssuedAidAssignmentPackage | null,
+  Error,
+  void
+> {
+  return useMutation({
+    mutationFn: async () => {
+      const payload = await postNextAidAssignment();
+      if (payload === null || payload === undefined || payload === '') return null;
+      alarmOnForbiddenFields(payload);
+      // Strict: a field the contract does not name refuses the whole package.
+      return IssuedAidAssignmentPackageSchema.parse(payload);
+    },
+    onSuccess: (issued) => {
+      if (issued !== null) setActiveAidAssignment(issued);
+    },
+  });
+}
+
+export function useSubmitAidVote(): UseMutationResult<
+  void,
+  Error,
+  { assignmentId: string; vote: AidVoteSubmission }
+> {
+  return useMutation({
+    mutationFn: async ({ assignmentId, vote }) => {
+      await postAidVote(assignmentId, vote);
+    },
+    onSuccess: () => clearActiveAidAssignment(),
+  });
+}
+
+export function useRecuseFromAidAssignment(): UseMutationResult<
+  void,
+  Error,
+  { assignmentId: string; recusal: RecusalSubmission }
+> {
+  return useMutation({
+    mutationFn: async ({ assignmentId, recusal }) => {
+      await postAidRecusal(assignmentId, recusal);
+    },
+    onSuccess: () => clearActiveAidAssignment(),
   });
 }
 
@@ -329,5 +382,6 @@ export function useSubmitCalibration(): UseMutationResult<
 export function useStopShowingCase(): () => void {
   return useCallback(() => {
     clearActiveAssignment();
+    clearActiveAidAssignment();
   }, []);
 }

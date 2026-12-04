@@ -109,13 +109,3 @@ export function exclusionFor(
 
   return null;
 }
-
-/**
- * How many panels two reviewers may have shared before they stop counting as
- * two independent judgements (§8.5's affinity throttle).
- *
- * Three is a judgement call the plan does not make. It is high enough that a
- * small deployment can still form panels — with fifty reviewers, pairs recur —
- * and low enough that a stable clique cannot form inside a large one.
- */
-export const MAX_CO_SERVICE = 3;

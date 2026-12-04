@@ -3,7 +3,7 @@
 The surface a reviewer's client talks to, authenticated by an **Oxy session**.
 A service credential never satisfies any route here, and a reviewer's session
 never satisfies an application-API route — see
-[the four caller classes](./README.md#four-caller-classes-and-none-of-them-substitutes-for-another).
+[the caller classes](./README.md#six-caller-classes-and-none-of-them-substitutes-for-another).
 
 A reviewer carries **no tenant**. A juror is drawn across every application by
 design, so there is nothing for a session to carry and nothing a caller could
@@ -50,6 +50,10 @@ unaffected.
 | POST | `/v1/reviewer/assignments/{assignmentId}/reviews` |
 | POST | `/v1/reviewer/assignments/{assignmentId}/recuse` |
 | GET | `/v1/reviewer/reviews` |
+| POST | `/v1/reviewer/aid-assignments/next` |
+| GET | `/v1/reviewer/aid-assignments/{assignmentId}` |
+| POST | `/v1/reviewer/aid-assignments/{assignmentId}/votes` |
+| POST | `/v1/reviewer/aid-assignments/{assignmentId}/recuse` |
 
 There is deliberately **no `POST /v1/reviewer/onboarding`**. Everything an
 onboarding screen collects — languages, categories, sensitive-material consent,
@@ -68,6 +72,14 @@ An ineligible reviewer is answered `403` with `details.reason`
 (`personhood_not_verified`, `age_unverified`, `under_age`) and what they were
 holding is released to be drawn again. An Oxy that cannot be asked answers `503`
 there; nothing is served on a stored answer.
+
+## Aid reviews
+
+The `aid-assignments` routes are the same flow for an
+[aid review](../architecture/aid-reviews.md): `next` takes nothing and returns
+the juror's oldest open seat with its token (`204` when there is none), the vote
+is `{ position, criteria: [{ ruleId, finding }] }` answering every criterion, and
+a recusal costs nothing. A vote answers `204` and says nothing about the panel.
 
 ## The assignment token
 

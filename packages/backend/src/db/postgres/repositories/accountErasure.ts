@@ -5,6 +5,7 @@ import {
   accountEventCursors,
   type AccountErasureSource,
 } from '../schema/accountErasure';
+import { aidAssignments } from '../schema/aid';
 import { organizationMembers, staffAuditEvents } from '../schema/console';
 import { appTrustSnapshots } from '../schema/infrastructure';
 import {
@@ -300,6 +301,16 @@ export async function eraseReviewer(
       ),
     )
     .returning({ id: assignments.assignmentId });
+  await tx
+    .update(aidAssignments)
+    .set({ expiresAt: now })
+    .where(
+      and(
+        eq(aidAssignments.reviewerId, reviewerId),
+        inArray(aidAssignments.status, [...OPEN_ASSIGNMENT_STATUSES]),
+        gt(aidAssignments.expiresAt, now),
+      ),
+    );
   const links = await tx
     .delete(reviewerPrincipalLinks)
     .where(eq(reviewerPrincipalLinks.reviewerId, reviewerId))
