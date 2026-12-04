@@ -52,7 +52,10 @@ export type StoredJurorIdentity = Pick<ReviewerProfileDocument, 'oxyRealPerson' 
  */
 export function identityRejection(
   identity: StoredJurorIdentity,
-): Extract<EligibilityRejection, 'personhood_not_verified' | 'age_unverified' | 'under_age'> | null {
+): Extract<
+  EligibilityRejection,
+  'personhood_not_verified' | 'age_unverified' | 'under_age'
+> | null {
   if (!identity.oxyRealPerson) return 'personhood_not_verified';
   if (identity.oxyAgeBand === null) return 'age_unverified';
   if (identity.oxyAgeBand !== 'adult') return 'under_age';

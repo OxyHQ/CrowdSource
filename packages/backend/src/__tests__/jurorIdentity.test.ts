@@ -55,7 +55,10 @@ describe('the Oxy answer about a juror', () => {
   it.each([
     ['an outage', refusal(500)],
     ['a route Oxy does not serve', refusal(404)],
-    ['an answer about somebody else', () => ({ accountId: 'u2', isRealPerson: true, ageBand: 'adult' })],
+    [
+      'an answer about somebody else',
+      () => ({ accountId: 'u2', isRealPerson: true, ageBand: 'adult' }),
+    ],
     ['a malformed answer', () => ({ accountId: 'u1', isRealPerson: 'yes' })],
   ])('treats %s as unknown, with a 503', async (_label, response) => {
     answer = response;
