@@ -370,6 +370,7 @@ async function preparePool(
       }),
       reliability,
       riskClusterId: profile.riskClusterId,
+      community: profile.communityLocale,
       eligibleSlots: eligibleSlotsFor(profile, facts, facts.specialistFamily),
     });
   }
@@ -455,6 +456,7 @@ async function seatedIncumbents(
       filledAs: assignment.filledAs,
       reliability: profile ? reliabilityFor(profile, facts) : 0,
       riskClusterId: profile?.riskClusterId ?? null,
+      community: profile?.communityLocale ?? null,
     };
   });
 }
@@ -580,6 +582,8 @@ export async function openPanel(input: OpenPanelInput): Promise<PanelOutcome> {
     selectionWeight: candidate.selectionWeight,
     reliability: candidate.reliability,
     eligibleSlots: candidate.eligibleSlots,
+    riskClusterId: candidate.riskClusterId,
+    community: candidate.community,
   }));
 
   if (!outcome.ok) {
@@ -848,19 +852,33 @@ export async function replayDraw(drawId: string): Promise<readonly string[] | nu
     caseRevision: record.caseRevision,
   });
   const drawnHere = new Set(record.selected.map((seat) => seat.reviewerId));
+  // What each earlier seat looked like is in the snapshot of the draw that
+  // seated it; this record's own snapshot does not hold the incumbents.
+  const earlier = new Map<string, DrawCandidate>();
+  for (const draw of await sortitionDraws.find({
+    caseId: record.caseId,
+    caseRevision: record.caseRevision,
+  })) {
+    for (const candidate of draw.candidateSnapshot) earlier.set(candidate.reviewerId, candidate);
+  }
   const incumbents: SeatedReviewer[] = panel
     .filter(
       (assignment) => assignment.drawId !== record.drawId && !drawnHere.has(assignment.reviewerId),
     )
-    .map((assignment) => ({
-      reviewerId: assignment.reviewerId,
-      slotType: assignment.slotType,
-      filledAs: assignment.filledAs,
-      reliability:
-        record.candidateSnapshot.find((candidate) => candidate.reviewerId === assignment.reviewerId)
-          ?.reliability ?? 1,
-      riskClusterId: null,
-    }));
+    .map((assignment) => {
+      const seen =
+        record.candidateSnapshot.find(
+          (candidate) => candidate.reviewerId === assignment.reviewerId,
+        ) ?? earlier.get(assignment.reviewerId);
+      return {
+        reviewerId: assignment.reviewerId,
+        slotType: assignment.slotType,
+        filledAs: assignment.filledAs,
+        reliability: seen?.reliability ?? 1,
+        riskClusterId: seen?.riskClusterId ?? null,
+        community: seen?.community ?? null,
+      };
+    });
 
   const outcome = drawPanel({
     // The revision on the record is what says which ladder the draw was on, for
@@ -872,7 +890,8 @@ export async function replayDraw(drawId: string): Promise<readonly string[] | nu
       reviewerId: candidate.reviewerId,
       selectionWeight: candidate.selectionWeight,
       reliability: candidate.reliability,
-      riskClusterId: null,
+      riskClusterId: candidate.riskClusterId ?? null,
+      community: candidate.community ?? null,
       eligibleSlots: candidate.eligibleSlots,
     })),
     seed: Buffer.from(record.seed, 'hex'),

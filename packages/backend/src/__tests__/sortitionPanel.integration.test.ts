@@ -193,7 +193,7 @@ describe('§8.5: the seed and the candidate snapshot are persisted', () => {
     expect(draw?.status).toBe('drawn');
     // 32 bytes of hex — the CSPRNG draw, not a placeholder.
     expect(draw?.seed).toMatch(/^[0-9a-f]{64}$/);
-    expect(draw?.rulesVersion).toBe('2026.1');
+    expect(draw?.rulesVersion).toBe('2026.2');
     expect(draw?.panelSpecId).toBe('community.round1');
     expect(draw?.candidateSnapshot.length).toBeGreaterThanOrEqual(3);
     expect(draw?.selected).toHaveLength(3);

@@ -37,7 +37,7 @@ import type { PanelRefusalReason } from './weightedSampling';
  * versions are not expected to agree, and without this field nobody could tell
  * that apart from a bug.
  */
-export const SORTITION_RULES_VERSION = '2026.1';
+export const SORTITION_RULES_VERSION = '2026.2';
 
 /** One candidate as the draw saw them. §8.5's `candidateSnapshot`. */
 export interface DrawCandidate {
@@ -53,6 +53,12 @@ export interface DrawCandidate {
   readonly selectionWeight: number;
   readonly reliability: number;
   readonly eligibleSlots: readonly SlotType[];
+  /**
+   * What the cluster cap and the community limit read, so a draw they shaped
+   * replays. Absent on records written before 2026.2.
+   */
+  readonly riskClusterId?: string | null;
+  readonly community?: string | null;
 }
 
 /** A candidate the pool contained but the rules removed, and why. */

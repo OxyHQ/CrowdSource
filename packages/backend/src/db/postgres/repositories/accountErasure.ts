@@ -329,6 +329,7 @@ export async function eraseReviewer(
       accountActive: false,
       available: false,
       riskClusterId: null,
+      communityLocale: null,
       oxyRealPerson: false,
       oxyAgeBand: null,
       identityCheckedAt: null,

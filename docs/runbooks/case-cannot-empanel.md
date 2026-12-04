@@ -121,6 +121,18 @@ the routing exists to prevent. It surfaces as a refusal an operator sees rather
 than as a quietly downgraded panel. If specialist cases are refusing, the answer
 is more specialists in that family, never a wider fallback.
 
+### The community limit
+
+A panel also takes at most one seat fewer than its deciding votes from one
+account community (the account's primary Oxy locale): 2 of 3, 3 of 5, 4 of 7, so
+no community decides a case alone. It is a limit with a way out, not a refusal:
+when nobody of another community can take a seat, it is filled anyway. It never
+refuses a draw and there is nothing to fix when a panel is all one locale beyond
+growing the reviewer pool.
+
+Coordination clusters (`riskClusterId`, one seat per cluster) are enforced, and
+nothing writes them yet: no detector exists.
+
 ## 5. The sample window
 
 One draw samples up to `SORTITION_CANDIDATE_SAMPLE_SIZE` profiles (400, a constant in
@@ -194,5 +206,5 @@ slot-types: reliable_general, category_specialist, intermediate, calibrated_newc
 community-round-seats: 3, 5, 7
 specialist-round-seats: 3, 5, 7
 candidate-sample-size: 400
-sortition-rules-version: 2026.1
+sortition-rules-version: 2026.2
 ```

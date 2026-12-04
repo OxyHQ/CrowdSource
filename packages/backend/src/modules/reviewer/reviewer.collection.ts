@@ -88,6 +88,8 @@ export interface ReviewerProfileDocument {
    * against, and it would let a draw's own timing change its own result.
    */
   riskClusterId: string | null;
+  /** The account's primary Oxy locale (`community.ts`), or null. Not residency. */
+  communityLocale: string | null;
 
   /** BCP-47 primary subtags the reviewer reads. Indexed; see below. */
   languages: string[];

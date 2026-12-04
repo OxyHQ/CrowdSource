@@ -68,6 +68,7 @@ function drawableProfile(
     identityCheckedAt: new Date(),
     suspectedSockPuppet: false,
     riskClusterId: null,
+    communityLocale: null,
     languages: ['en'],
     categories: ['integrity', 'commerce'],
     specialistCategories: [],

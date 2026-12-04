@@ -31,7 +31,8 @@ import { oxyMiddleware } from './oxyService';
  * options would let whichever ran first decide — the SDK never re-resolves a
  * request that already has a user.
  *
- *  - `loadUser`: the validated session carries the account.
+ *  - `loadUser`: the validated session carries the account, whose languages the
+ *    reviewer surface reads as the juror's community (`reviewer/community.ts`).
  *  - `strictOptionalBearer`: a PRESENTED credential that cannot be verified is
  *    refused rather than downgraded to anonymous, and an Oxy outage is a 503 —
  *    never a 401 that tells a reviewer to sign in again. Those refusals are the

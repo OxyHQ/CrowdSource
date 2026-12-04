@@ -259,6 +259,10 @@ run by one person, or a party to the case sitting on its own jury.
    finished panel including incumbents.
 5. **Risk clusters are capped per panel**, and an incumbent's cluster counts
    against the cap.
+5b. **One account community cannot decide alone.** A panel takes at most one seat
+   fewer than its deciding votes from one primary Oxy locale
+   (`reviewer/community.ts`), whenever somebody else can take the seat. The
+   locale is what the person chose for their account; it is not residency.
 6. **A recusal is free and is recorded.** A `conflict_of_interest` recusal
    *helps* the reviewer: the relationship is stored so they are not drawn for the
    same people again. Silently re-drawing them would be a penalty in everything
@@ -290,6 +294,9 @@ panel and that two draws of one case never share a seed.
   populate it is absent. `suspectedSockPuppet` is likewise read and never set.
   What does stop one person holding several seats is that every juror must be a
   verified real person in Oxy's civic personhood, which is one per account.
+- **The community limit is only as good as the locale.** It is self-chosen, and
+  an account can change it. There is no signal for country of residence (a
+  separate legal decision) or for social community, and none is inferred.
 - **Gold cases do not reach the live queue.** §9.7 wants gold items
   indistinguishable from real material as the main calibration signal;
   `packages/backend/src/modules/reviewer/calibration.ts` states plainly that
