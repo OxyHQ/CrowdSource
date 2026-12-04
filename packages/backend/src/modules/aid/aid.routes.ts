@@ -4,6 +4,7 @@ import {
   AidReviewRequestSchema,
 } from '@crowdsource.you/contracts';
 import { Router } from 'express';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
 import { ApiError } from '../../http/apiError';
 import { parseOrThrow } from '../../http/parseBody';
@@ -18,6 +19,25 @@ import {
 
 /** The applicant's routes (`docs/architecture/aid-reviews.md`). */
 export const aidRouter: Router = Router();
+
+/**
+ * A coarse limit per address before any token is looked at, so a caller who
+ * cannot authenticate cannot hammer the guard, which asks Oxy. Far above any
+ * legitimate caller: aid reviews are opened by one person at a time.
+ */
+const REQUESTS_PER_MINUTE = 600;
+aidRouter.use(
+  '/aid-reviews',
+  rateLimit({
+    windowMs: 60_000,
+    limit: REQUESTS_PER_MINUTE,
+    keyGenerator: (request) => ipKeyGenerator(request.ip ?? ''),
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (_request, _response, next) =>
+      next(new ApiError('rate_limited', 'Too many requests. Retry shortly.')),
+  }),
+);
 
 function aidReviewIdOf(value: unknown): string {
   if (typeof value !== 'string' || !isPublicId('aidReview', value)) {
