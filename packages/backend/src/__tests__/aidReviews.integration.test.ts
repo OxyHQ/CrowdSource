@@ -50,8 +50,12 @@ const { applySettings, clearSettings } = await import('./support/reputation');
 const { webhookDeliveries } = await import('../modules/webhooks/webhook.collections');
 const { countAidBallots } = await import('../modules/aid/aidDecision.service');
 const { expireDueAidAssignments } = await import('../modules/aid/aidJury.service');
-const { outboxEvents } = await import('../modules/outbox/outbox.collection');
 const { oxyJurorIdentities } = await import('./support/jurorIdentity');
+const { deleteAidReviewIfDue } = await import('../modules/aid/aidRetention');
+const { outboxEvents } = await import('../modules/outbox/outbox.collection');
+const { findAidReview } = await import('../db/postgres/repositories/scoped/aid');
+const { withTenant } = await import('../db/postgres/withTenant');
+const { handleAidRetention } = await import('../modules/aid/aid.worker');
 const { provisionTenant, startDatabase, stopDatabase } = await import('./support/tenants');
 const {
   AidAssignmentPackageSchema,
@@ -351,6 +355,32 @@ describe('an aid review', () => {
       .send({});
     expect(again.body.revision).toBe(2);
   }, 120_000);
+
+  it('deletes the material and the votes 30 days on, keeping the outcome', async () => {
+    const context = tenant.tenant;
+    // Both revisions scheduled it, in the transaction that published them.
+    const scheduled = await outboxEvents.find({ type: 'aid_review.retention_due' });
+    expect(scheduled.filter((event) => event.payload.aidReviewId === aidReviewId)).toHaveLength(2);
+
+    // The row's own handler, before its time, leaves everything.
+    const [row] = scheduled.filter((event) => event.payload.aidReviewId === aidReviewId);
+    await handleAidRetention(row as NonNullable<typeof row>);
+    expect(await deleteAidReviewIfDue(context, aidReviewId)).toBe('not_yet');
+    const later = new Date(Date.now() + 31 * 24 * 60 * 60 * 1000);
+    expect(await deleteAidReviewIfDue(context, aidReviewId, later)).toBe('deleted');
+    expect(await deleteAidReviewIfDue(context, aidReviewId, later)).toBe('nothing_to_delete');
+
+    expect(await listAidAssignments(getPostgresDatabase(), aidReviewId)).toEqual([]);
+    const stored = (await withTenant(getPostgresDatabase(), context, (tx) =>
+      findAidReview(tx, aidReviewId),
+    )) as NonNullable<Awaited<ReturnType<typeof findAidReview>>>;
+    expect(JSON.stringify(stored)).not.toContain('lost the job');
+    expect(stored.appealStatement).toBeNull();
+
+    const kept = await request(app).get(`/v1/aid-reviews/${aidReviewId}`).set(asService());
+    expect(kept.status).toBe(200);
+    expect(kept.body.decision).toMatchObject({ revision: 2, outcome: 'inconclusive' });
+  });
 
   it('never touched reputation, with scoring on', async () => {
     await drain();

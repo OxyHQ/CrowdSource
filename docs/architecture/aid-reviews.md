@@ -40,6 +40,12 @@ The material, the language, the applicant's appeal statement if any, an expiry
 and a watermark. No applicant id, application, review id, revision, tally or
 earlier decision.
 
+## Deletion
+
+30 days after the final decision the denial, criteria, activity, appeal statement
+and votes are deleted; the outcome, its statement of reasons and the consent
+record stay ([retention](retention.md)).
+
 ## Gaps
 
 - Free text can carry a name or a figure the schema cannot see; whoever composes

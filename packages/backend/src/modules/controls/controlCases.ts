@@ -21,6 +21,7 @@ import {
 } from '../../db/postgres/repositories/controls';
 import type { ControlOutcome } from '../../domain/closedValues';
 import { withTransaction } from '../../db/transaction';
+import { retentionDueAt } from '../../domain/retention';
 import { canonicalHash } from '../../utils/canonicalJson';
 import { newPublicId } from '../../utils/identifiers';
 import { logger } from '../../utils/logger';
@@ -243,6 +244,12 @@ async function insertControl(
       },
       session,
     );
+    // A control has no decision to date its deletion from; it is dated at issue.
+    await appendOutboxEvent(CONTROL_TENANT, session, {
+      type: OUTBOX_EVENT_TYPES.caseRetentionDue,
+      payload: { caseId },
+      availableAt: retentionDueAt(offeredAt),
+    });
     await insertControlAssignment(session, {
       assignmentId,
       itemId: item.itemId,

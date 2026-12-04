@@ -233,7 +233,7 @@ export async function appealAidReview(
       if (review.status !== 'decided' || !review.decidedAt) {
         throw new ApiError('conflict', 'There is no decision to appeal yet.');
       }
-      if (appealDeadline(review.decidedAt) <= now) {
+      if (review.contentDeletedAt || appealDeadline(review.decidedAt) <= now) {
         throw new ApiError('conflict', 'The time to appeal this decision has passed.');
       }
       if (await reopenForAppeal(tx, aidReviewId, request.statement ?? null)) {

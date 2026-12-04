@@ -165,10 +165,9 @@ substitute for consent plus competence.
 
 ## Deliberately not decided here
 
-- **No appeal deadline.** §9.8 states none and the contract has no such field.
-  It interacts with §13.6 retention — a window longer than a case's retention is
-  a window that outlives the evidence — so it needs the retention work, not a
-  number invented now.
+- **No appeal deadline of its own.** §9.8 states none and the contract has no such
+  field. [Retention](retention.md) bounds it: 30 days after the decision the
+  content is deleted and an appeal is refused.
 - **No automatic re-pooling of an `escalated` decision.** Consensus can publish
   `escalated`, and `reviewPool` is written only by triage; nothing re-routes the
   case to the specialist pool afterwards. §7.6 hands `specialist_queue` /

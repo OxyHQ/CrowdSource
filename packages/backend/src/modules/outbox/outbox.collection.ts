@@ -111,6 +111,9 @@ export const OUTBOX_EVENT_TYPES = {
   aidPanelNeeded: 'aid_review.panel_needed',
   aidVoteSubmitted: 'aid_review.vote_submitted',
   aidDecided: 'aid_review.decided',
+  /** A decided case or aid review whose content is due for deletion. */
+  caseRetentionDue: 'case.retention_due',
+  aidRetentionDue: 'aid_review.retention_due',
 } as const;
 
 export type OutboxEventType = (typeof OUTBOX_EVENT_TYPES)[keyof typeof OUTBOX_EVENT_TYPES];

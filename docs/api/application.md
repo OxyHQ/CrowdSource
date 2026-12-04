@@ -269,6 +269,9 @@ hostile text itself survives — an author defending a post that quoted a threat
 has to be able to quote it back. See
 [the appeals ADR](../architecture/appeals.md) for every choice and its reason.
 
+An appeal filed after the case's content was deleted, 30 days after its final
+decision, is refused with `409` ([retention](../architecture/retention.md)).
+
 ## Community notes
 
 Reader-written context under an application's subjects, shown once raters of

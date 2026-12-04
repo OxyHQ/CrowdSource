@@ -52,6 +52,8 @@ export const aidReviews = pgTable(
     revision: integer('revision').notNull(),
     openedAt: timestamptz().notNull(),
     decidedAt: timestamptz(),
+    /** When the content was deleted under retention. Null while it is kept. */
+    contentDeletedAt: timestamptz(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

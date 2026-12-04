@@ -25,6 +25,7 @@ import {
 } from '../trust/applicationTrust.service';
 import {
   countCasesByStatusAcrossTenants,
+  countRetentionAcrossTenants,
   countDecisionsByOutcomeAcrossTenants,
   findEscalatedCasesAcrossTenants,
   summariseReviewActivityAcrossTenants,
@@ -332,6 +333,7 @@ trustSafetyRouter.get(
         countDecisionsByOutcomeAcrossTenants(),
         summariseReviewActivityAcrossTenants(),
       ]);
+    const retention = await countRetentionAcrossTenants();
 
     const attempted = deliveries.succeeded + deliveries.deadLetter;
     const decided = Object.values(decisionsByOutcome).reduce((total, count) => total + count, 0);
@@ -355,6 +357,7 @@ trustSafetyRouter.get(
        */
       inconclusiveRate: decided === 0 ? null : decisionsByOutcome.inconclusive / decided,
       reviews,
+      retention,
       unavailable: [
         // Needs the age of the oldest undecided case per queue, which is a time-window
         // aggregation rather than a count; worth adding, not free.

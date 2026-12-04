@@ -82,6 +82,9 @@ export const cases = pgTable(
     decidedRevision: integer('decided_revision').notNull(),
     incidentId: text('incident_id'),
 
+    /** When the content was deleted under retention. Null while it is kept. */
+    contentDeletedAt: timestamptz(),
+
     firstReportedAt: timestamptz().notNull(),
     lastReportedAt: timestamptz().notNull(),
     createdAt: createdAt(),

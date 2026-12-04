@@ -88,6 +88,12 @@ export async function handleAssignmentVacated(event: OutboxEventDocument): Promi
 
   const vacated = await assignments.findOne({ assignmentId });
   if (!vacated) {
+    // Deleted with its case under retention: nothing is owed a replacement.
+    const gone = await cases.findOne(
+      createTenantContext(event.organizationId, event.applicationId),
+      { caseId },
+    );
+    if (gone?.contentDeletedAt) return;
     throw new Error(
       `Outbox event '${event.eventId}' names assignment '${assignmentId}', which does not exist.`,
     );
