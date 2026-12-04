@@ -170,6 +170,9 @@ publish them. The per-field reasoning is in
 | POST | `/v1/trust-safety/control-items` | `policy` |
 | POST | `/v1/trust-safety/control-items/{itemId}/retire` | `policy` |
 
+`/metrics` includes `retention.deleted` and `retention.overdue`, the figures for
+[case deletion](../architecture/retention.md).
+
 The last three are the [control-case bank](../architecture/control-cases.md): the
 answers jurors are measured against, which no other route returns.
 

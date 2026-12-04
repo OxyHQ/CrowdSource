@@ -49,8 +49,9 @@ subscribing to one of those is silently a subscription to nothing.
 | `case.closed` | `{ caseId }` | **no** |
 
 What is wired is `WEBHOOK_EVENT_SOURCES` in
-`packages/backend/src/modules/webhooks/fanout.ts`. `case.closed` waits on
-retention and closure. `case.created` and `case.escalated` are observable inside
+`packages/backend/src/modules/webhooks/fanout.ts`. `case.closed` waits on case
+closure; [retention](../architecture/retention.md) deletes content and publishes
+no event. `case.created` and `case.escalated` are observable inside
 ingestion and triage but are not published to the outbox.
 
 `case.decided` and `decision.corrected` carry the same object; what differs is

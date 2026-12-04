@@ -72,9 +72,8 @@ garbage-collects an application's file that is referenced.
 
 **Removal.** A deleted file owes the removal of CrowdSource's reference
 (`removal_pending`, then `references.remove` → `removed`), so Oxy's record of who
-uses what stays exact. Nothing else removes a reference today, because nothing
-deletes a case: case retention is not built (`account-erasure.md`), and the
-references live exactly as long as the cases.
+uses what stays exact. [Retention](retention.md) owes the same removal for every
+file of a case whose content it deletes.
 
 ## 3. Reconciling: the nightly safety net
 

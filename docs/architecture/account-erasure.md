@@ -152,10 +152,9 @@ are a contract record of the company and are not keyed to an Oxy account.
 
 ## Not covered yet
 
-- **Case retention.** `cases.retention_days` is recorded but nothing sweeps a
-  case, so the retained moderation records above have no end date. That is a
-  gap of the retention model, not of erasure, and it is where their eventual
-  deletion belongs.
+- **Case retention** is its own path: content and votes go 30 days after the
+  final decision ([retention](retention.md)). A case that is never decided has no
+  deletion date.
 - **`webhook_attempts`** hold a tenant server's redacted response bodies and
   are swept after 90 days (`db/postgres/expiry.ts`); erasure does not read them.
 - **Evidence files** are Oxy files owned by the reporting application or its

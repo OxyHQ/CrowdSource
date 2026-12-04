@@ -208,6 +208,12 @@ export async function fileAppeal(
     throw new ApiError('not_found', 'No such case.');
   }
 
+  if (stored.contentDeletedAt) {
+    throw new ApiError(
+      'conflict',
+      'This case’s content was deleted under retention; there is nothing left to review.',
+    );
+  }
   const decision = await appealableDecision(context, stored);
   assertAppellantIsAPrincipal(stored, filing.submission);
   assertContextResourcesBelongToTheCase(stored, filing.submission);

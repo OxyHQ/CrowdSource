@@ -1,4 +1,4 @@
-import { asc, desc, eq, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { DECISION_OUTCOMES, type DecisionOutcome } from '@crowdsource.you/contracts';
 
 import { getPostgresDatabase } from '../../db/postgres/database';
@@ -6,12 +6,14 @@ import {
   applications as applicationRows,
   cases as caseRows,
   decisions as decisionRows,
+  outboxEvents as outboxRows,
   reviews as reviewRows,
   sortitionDraws as drawRows,
 } from '../../db/postgres/schema';
 import { withTenant } from '../../db/postgres/withTenant';
 import { CASE_STATUSES, type CaseStatus } from '../cases/case.collection';
 import { CONTROL_TENANT } from '../controls/controlTenant';
+import { OUTBOX_EVENT_TYPES } from '../outbox/outbox.collection';
 import type { SensitivityClass, ReviewPool } from '../triage/triage';
 
 /**
@@ -270,6 +272,42 @@ export async function countCasesByStatusAcrossTenants(): Promise<
     }
   }
   return result;
+}
+
+/**
+ * Retention, as SCALARS: how many cases and aid reviews have had their content
+ * deleted, and how many deletions are overdue (`modules/retention/`).
+ */
+export async function countRetentionAcrossTenants(
+  now: Date = new Date(),
+): Promise<{ readonly deleted: number; readonly overdue: number }> {
+  const [deletions] = await getPostgresDatabase()
+    .select({ overdue: sql<number>`count(*)::integer` })
+    .from(outboxRows)
+    .where(
+      and(
+        inArray(outboxRows.type, [
+          OUTBOX_EVENT_TYPES.caseRetentionDue,
+          OUTBOX_EVENT_TYPES.aidRetentionDue,
+        ]),
+        or(
+          eq(outboxRows.status, 'failed'),
+          // A day of grace: the dispatcher is allowed to be a little behind.
+          and(
+            ne(outboxRows.status, 'dispatched'),
+            lt(outboxRows.availableAt, new Date(now.getTime() - 24 * 60 * 60 * 1000)),
+          ),
+        ),
+      ),
+    );
+  const perTenant = await forEveryTenant((tx) =>
+    tx
+      .select({ count: sql<number>`count(*)::integer` })
+      .from(caseRows)
+      .where(isNotNull(caseRows.contentDeletedAt)),
+  );
+  const deleted = perTenant.flat().reduce((total, row) => total + row.count, 0);
+  return { deleted, overdue: deletions?.overdue ?? 0 };
 }
 
 /**

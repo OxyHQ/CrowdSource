@@ -10,6 +10,7 @@ import type {
 
 import { duplicateKeyViolation, withTransaction } from '../../db/transaction';
 import type { TenantContext } from '../../db/tenantScope';
+import { retentionDueAt } from '../../domain/retention';
 import { newPublicId } from '../../utils/identifiers';
 import { cases } from '../cases/case.collection';
 import { isControlTenant } from '../controls/controlTenant';
@@ -181,6 +182,12 @@ export async function publishDecision(input: PublishDecisionInput): Promise<Publ
         type: OUTBOX_EVENT_TYPES.caseDecided,
         payload: { caseId: input.caseId, decisionId },
       });
+      // The content is owed deletion 30 days on (`modules/retention/`).
+      await appendOutboxEvent(input.context, session, {
+        type: OUTBOX_EVENT_TYPES.caseRetentionDue,
+        payload: { caseId: input.caseId },
+        availableAt: retentionDueAt(input.now),
+      });
 
       // A civic case (the identity source's) also moves reputation, as separate work.
       if (civic) {
@@ -270,6 +277,26 @@ export async function markSuperseded(
     { set: { status: 'superseded', updatedAt: now } },
     session,
   );
+}
+
+/**
+ * Retention's one write: who agreed is a record of how jurors voted, and goes
+ * with the votes (`modules/retention/`). What was decided is untouched.
+ */
+export async function forgetAgreeingJurors(
+  context: TenantContext,
+  caseId: string,
+  now: Date,
+  session: TransactionSession,
+): Promise<void> {
+  for (const { revision } of await decisions.find(context, { caseId })) {
+    await decisions.updateOne(
+      context,
+      { caseId, revision },
+      { set: { agreeingReviewerIds: [], updatedAt: now } },
+      session,
+    );
+  }
 }
 
 /** The decision currently in force for a case, or null before one is published. */

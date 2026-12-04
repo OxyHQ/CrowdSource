@@ -104,9 +104,13 @@ Every handler is idempotent — it has to be, because at-least-once delivery is
 the contract — so replaying one that partly succeeded is safe. The domain
 absorbs it through the same unique indexes idempotency rests on everywhere else.
 
-`control.settlement_due` rows are **meant** to be pending with a future
-`available_at`: graded control votes wait for the weekly settlement
-([control cases](../architecture/control-cases.md)). A backlog is rows whose
+Some rows are **meant** to be pending with a future `available_at`:
+`control.settlement_due` waits for the weekly settlement
+([control cases](../architecture/control-cases.md)), and `case.retention_due` and
+`aid_review.retention_due` wait 30 days to delete a decided case's content
+([retention](../architecture/retention.md)). A refused jury draw owes
+the same event again 6 hours later
+([case cannot empanel](./case-cannot-empanel.md)). A backlog is rows whose
 `available_at` has passed.
 
 **There is no HTTP route for outbox replay**, for any caller class. This is a
@@ -141,9 +145,9 @@ case never got a panel.
   Valkey, or two Oxy backends elect one leader between them and consume each
   other's jobs — and it would be a latency optimisation over this loop, never a
   correctness component.
-- **No retention or closure job.** `case.closed` is defined as a webhook event
-  and nothing publishes it. Cases do not currently expire, and neither does
-  evidence.
+- **No closure job.** `case.closed` is defined as a webhook event and nothing
+  publishes it. Content is deleted by [retention](../architecture/retention.md),
+  which closes nothing.
 - **No `Incident` table.** `cases.incident_id` is currently `null` on rows created
   by `modules/cases/case.service.ts`, so cross-tenant
   correlation of one piece of material across applications **does not exist**.
@@ -156,7 +160,7 @@ case never got a panel.
 outbox-statuses: pending, dispatching, dispatched, failed
 outbox-max-attempts: 8
 outbox-lease-ms: 60000
-outbox-event-types: report.received, case.ready_for_triage, case.ready_for_review, assignment.vacated, review.submitted, case.decided, civic.decided, decision.corrected, appeal.created, appeal.decided, community_note.rated, community_note.status_changed, control.settlement_due, control.juror_accurate, aid_review.panel_needed, aid_review.vote_submitted, aid_review.decided
+outbox-event-types: report.received, case.ready_for_triage, case.ready_for_review, assignment.vacated, review.submitted, case.decided, civic.decided, decision.corrected, appeal.created, appeal.decided, community_note.rated, community_note.status_changed, control.settlement_due, control.juror_accurate, aid_review.panel_needed, aid_review.vote_submitted, aid_review.decided, case.retention_due, aid_review.retention_due
 no-incident-module: true
 no-queue-dependency: true
 ```

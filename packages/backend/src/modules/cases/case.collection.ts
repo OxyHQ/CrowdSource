@@ -105,6 +105,9 @@ export interface CaseDocument extends TenantContext {
    */
   incidentId: string | null;
 
+  /** Set once retention deleted the content (`modules/retention/`). */
+  contentDeletedAt?: Date | null;
+
   firstReportedAt: Date;
   lastReportedAt: Date;
   createdAt: Date;

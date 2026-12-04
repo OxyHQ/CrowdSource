@@ -15,7 +15,8 @@ import { describe, expect, it } from 'bun:test';
  * not "nothing about a decision changes", it is:
  *
  *   1. exactly one module may write to an already-published decision at all, and
- *   2. the one write it performs sets `status` and nothing else.
+ *   2. its writes set `status` when a revision supersedes, and empty
+ *      `agreeingReviewerIds` when retention deletes the votes; nothing else.
  *
  * A behavioural test can only show that today's code does not rewrite an
  * outcome. This is what fails when somebody adds the function that would.
@@ -108,7 +109,7 @@ describe('only one module writes to a decision', () => {
   });
 });
 
-describe('the one sanctioned write moves the status and nothing else', () => {
+describe('the sanctioned writes move the status or forget jurors, nothing else', () => {
   const service =
     sources.find((file) => file.path === 'src/modules/decision/decision.service.ts')?.source ?? '';
 
@@ -136,13 +137,24 @@ describe('the one sanctioned write moves the status and nothing else', () => {
 
   /** The body of every `updateOne` call in the service, as text. */
   function updateBodies(source: string): string[] {
-    return [...source.matchAll(/decisions\s*\.\s*updateOne\s*\(([\s\S]*?)\n\s{2}\);/g)].map(
+    return [...source.matchAll(/decisions\s*\.\s*updateOne\s*\(([\s\S]*?)\n\s*\);/g)].map(
       (match) => match[1],
     );
   }
 
-  it('performs exactly one update against the collection', () => {
-    expect(updateBodies(service)).toHaveLength(1);
+  it('performs exactly two updates against the collection', () => {
+    expect(updateBodies(service)).toHaveLength(2);
+  });
+
+  it('retention empties who agreed, and names nothing else', () => {
+    const [, retention] = updateBodies(service);
+
+    expect(retention).toContain('set: { agreeingReviewerIds: [], updatedAt: now }');
+    for (const field of IMMUTABLE_FIELDS.filter((field) => field !== 'revision')) {
+      expect(retention, `the retention update names '${field}'`).not.toMatch(
+        new RegExp(`\\b${field}\\s*:`),
+      );
+    }
   });
 
   it('sets status, and names no field §9.9 protects', () => {
@@ -186,6 +198,7 @@ describe('the one sanctioned write moves the status and nothing else', () => {
     expect(exported).toEqual([
       'publishDecision',
       'markSuperseded',
+      'forgetAgreeingJurors',
       'currentDecision',
       'decisionHistory',
       'decisionView',

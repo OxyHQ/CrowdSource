@@ -2,6 +2,7 @@ import { registerAidWorkers } from '../aid/aid.worker';
 import { registerCommunityNotesWorker } from '../communityNotes/communityNotes.worker';
 import { registerConsensusWorker } from '../consensus/consensus.worker';
 import { registerControlWorker } from '../controls/controls.worker';
+import { registerRetentionWorker } from '../retention/retention.worker';
 import { registerCivicWorker } from '../reputation/civic/civic.worker';
 import { registerSortitionWorkers } from '../sortition/sortition.worker';
 import { registerTriageWorker } from '../triage/triage.worker';
@@ -37,4 +38,5 @@ export function registerOutboxWorkers(): void {
   registerWebhookFanout();
   registerControlWorker();
   registerAidWorkers();
+  registerRetentionWorker();
 }
