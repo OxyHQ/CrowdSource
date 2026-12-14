@@ -29,6 +29,7 @@ own, off by default: [activation](activation.md).
 | [civic.md](civic.md) | Civic validations and personhood audits in this jury, the vouch cascade, and what stays in Oxy. |
 | [conduct.md](conduct.md) | Identity bindings, conduct strikes, standing, and one penalty per incident. |
 | [jury-and-appeals.md](jury-and-appeals.md) | When a human decides, what the ledger checks, restorations and appeals. |
+| [weighted-juries.md](weighted-juries.md) | How a juror's Ethos weighs their vote (bounded, 1.0 at Ethos 0, off while scoring is off), the country spread of a panel, and the jury-confirmed spam contract. |
 | [red-team.md](red-team.md) | The ways to cheat and what stops each; scheduled jobs. |
 | [purposes-and-consent.md](purposes-and-consent.md) | Who may read, for what, and with whose consent. |
 | [gates.md](gates.md) | The switches and legal gates, and how they are recorded. |

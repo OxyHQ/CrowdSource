@@ -272,12 +272,16 @@ specialist **and** no critical conflict between findings. A panel that reaches
 five of seven and never had a specialist does not decide — that is the
 difference between "the jury agreed" and "the jury the rules asked for agreed".
 
-The engine never sees a reviewer's reliability, tier or selection weight, and
-has no parameter it could receive one through. Confidence is computed **after** a
-verdict, from the verdict. A high-quality panel and a low-quality one that cast
-identical ballots reach the identical outcome and differ only in the number
-attached to it. **One qualified person, one vote** — Ethos affects who is
-drawn, never how much a vote counts.
+The engine never sees a reviewer's reliability, tier or selection weight. It
+sees one number per ballot, the [vote weight](../ethos/weighted-juries.md): a
+bounded, log-scaled multiplier of the juror's Ethos, 1.0 at Ethos 0 and capped at
+1.5, and exactly 1.0 for everybody while Ethos scoring is off. A position decides
+when its **weighted share** reaches the fraction the round asks for (3 of 3, 4 of
+5, 5 of 7, raised by the risk row and by an appeal's bar) **and** enough people
+agree: never fewer than three, three of every five, or the risk row's minimum.
+Confidence is computed **after** a verdict, from the verdict, and never from a
+weight. A high-quality panel and a low-quality one that cast identical ballots
+reach the identical outcome and differ only in the number attached to it.
 
 ## Decision outcomes
 

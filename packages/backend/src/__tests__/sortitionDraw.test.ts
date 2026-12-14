@@ -313,9 +313,11 @@ describe('mixed juries: one community cannot decide a case alone', () => {
     if (!outcome.ok) throw new Error('expected a panel');
     return outcome.seats.filter((seat) => seat.community === community).length;
   };
-  // Mostly one locale, a few others: the case this limit is for.
+  // Mostly one locale, a few others: the case this limit is for. Both locales
+  // are Spain's, so the country preference (`sortitionCountryCap.test.ts`) has
+  // nothing to spread and this limit is what is being tested.
   const lopsided = () =>
-    pool(30, (index) => ({ community: index < 25 ? 'es-ES' : 'es-AR', reliability: 0.9 }));
+    pool(30, (index) => ({ community: index < 25 ? 'es-ES' : 'ca-ES', reliability: 0.9 }));
 
   it('allows each rung one seat fewer than its deciding votes', () => {
     for (const round of [1, 2, 3]) {

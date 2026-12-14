@@ -9,4 +9,4 @@
  * Its own module so that anything drawing a panel can name it without importing
  * the moderation draw (`aidEthosBoundary.test.ts`).
  */
-export const SORTITION_RULES_VERSION = '2026.2';
+export const SORTITION_RULES_VERSION = '2026.3';

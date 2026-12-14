@@ -22,3 +22,22 @@ export function communityOf(languages: unknown): string | null {
     return null;
   }
 }
+
+/**
+ * The country of a community: the region of the account's primary locale, upper
+ * case (`es-AR` -> `AR`), or null when the locale names no region (`es`).
+ *
+ * The same signal `communityOf` reads and nothing new: no location, no
+ * residency, no IP, no document. A person whose Oxy language is `en-US` and who
+ * lives elsewhere counts as `US` here; the country cap is a diversity heuristic
+ * on the locales jurors chose, not a statement about where anybody is. A null
+ * country belongs to no country and is never held back by the cap.
+ */
+export function countryOf(community: string | null | undefined): string | null {
+  if (typeof community !== 'string') return null;
+  try {
+    return new Intl.Locale(community).region?.toUpperCase() ?? null;
+  } catch {
+    return null;
+  }
+}

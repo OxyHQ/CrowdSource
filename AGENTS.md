@@ -39,7 +39,9 @@ other packages import its built `dist` (why: [agent-rules](docs/agent-rules.md))
 - Nobody chooses the case they review: the server issues assignments; no case
   search, shareable case link or public queue.
 - A reviewer never sees partial votes, other jurors, the reporter or anyone's Ethos.
-- One qualified person, one vote; Ethos affects eligibility and selection, never vote weight.
+- One qualified person, one ballot: Ethos affects eligibility and selection, and weighs a vote only by the bounded
+  multiplier of [weighted juries](docs/ethos/weighted-juries.md) (1.0 at Ethos 0, cap 1.5, and exactly 1.0 while scoring
+  is off); headcount floors always hold and a weight is never stored on a vote.
 - A juror is a verified real adult as Oxy says (`jurorIdentity.ts`), re-read at the draw and at every case action;
   nothing about age or personhood is self-attested.
 - A published decision is never edited, only superseded by a new revision.

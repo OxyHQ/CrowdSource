@@ -38,6 +38,8 @@ import {
   type ConsensusVerdict,
 } from './consensus';
 import { confidenceScore } from './confidence';
+import { jurorVoteWeights } from './jurorVoteWeights';
+import { VOTE_WEIGHT_POLICY_VERSION } from './voteWeight';
 import { findingAttributionOf, findingScopeOf } from './findingScope';
 
 /**
@@ -137,6 +139,7 @@ function ballotsOf(
   submitted: readonly ReviewDocument[],
   profiles: ReadonlyMap<string, ReviewerProfileDocument>,
   families: readonly TaxonomyFamily[],
+  weights: ReadonlyMap<string, number>,
 ): readonly Ballot[] {
   return submitted.map((review) => {
     const profile = profiles.get(review.reviewerId);
@@ -156,6 +159,11 @@ function ballotsOf(
       isSpecialist: (profile?.specialistCategories ?? []).some((family) =>
         families.includes(family),
       ),
+      /**
+       * Read from the ledger now, never stored on the review: a missing profile
+       * (and so no Oxy account to look up) weighs the floor, like a newcomer.
+       */
+      weight: profile === undefined ? 1 : (weights.get(profile.oxyUserId) ?? 1),
     };
   });
 }
@@ -329,7 +337,8 @@ export async function evaluateCase(
     reviewerId: { $in: submitted.map((review) => review.reviewerId) },
   });
   const byReviewer = new Map(profiles.map((profile) => [profile.reviewerId, profile]));
-  const ballots = ballotsOf(submitted, byReviewer, families);
+  const weights = await jurorVoteWeights(profiles.map((profile) => profile.oxyUserId));
+  const ballots = ballotsOf(submitted, byReviewer, families, weights);
 
   const verdict = evaluateConsensus({
     ballots,
@@ -369,6 +378,8 @@ async function expandPanel(
       unmet: verdict.unmet,
       leadingVotes: verdict.leadingVotes,
       decisiveVotes: verdict.decisiveVotes,
+      weights: verdict.weights,
+      voteWeightPolicy: VOTE_WEIGHT_POLICY_VERSION,
     },
     'Consensus was not reached; expanding the panel',
   );
@@ -490,6 +501,8 @@ async function publish(
       outcome,
       winningVotes,
       decisiveVotes,
+      weights: verdict.weights,
+      voteWeightPolicy: VOTE_WEIGHT_POLICY_VERSION,
     },
     'A decision was published',
   );

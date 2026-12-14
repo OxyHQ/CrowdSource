@@ -1,5 +1,7 @@
+import { countryOf } from '../reviewer/community';
 import { createSeededUniforms } from './seededRandom';
 import {
+  PREFERRED_JURORS_PER_COUNTRY,
   RELIABLE_MIN_RELIABILITY,
   SLOT_FALLBACKS,
   slotAllowsFallback,
@@ -27,6 +29,19 @@ import {
  * The keys are drawn ONCE, in a canonical order, before any slot is filled — so
  * the order the slots happen to be listed in cannot change who is available for
  * a later slot in a way the seed did not decide.
+ *
+ * ## Spreading a panel across countries
+ *
+ * Within every class of every slot, the draw prefers a candidate whose country
+ * has the fewest jurors seated (`PREFERRED_JURORS_PER_COUNTRY`, one), and relaxes
+ * that preference one step at a time, to two, to three, rather than refuse, when
+ * nobody of a fresher country can take the seat. The country is the region of the
+ * locale the juror chose for their account (`reviewer/community.ts`); a juror whose
+ * locale names none is never held back. The preference sits BELOW the slot's class
+ * order and the community limit: spreading a panel never lowers who may sit in a
+ * seat, and the specialist and reliability rules are untouched. The rules version
+ * (`rulesVersion.ts`) was bumped for it, because a seed drawn under the old rules
+ * does not reproduce the same panel.
  *
  * ## Where a refusal comes from
  *
@@ -174,6 +189,24 @@ export function drawPanel(input: PanelDrawInput): PanelDrawOutcome {
     communityCounts.set(seat.community, (communityCounts.get(seat.community) ?? 0) + 1);
   }
 
+  const countryCounts = new Map<string, number>();
+  for (const seat of incumbents) {
+    const country = countryOf(seat.community);
+    if (country === null) continue;
+    countryCounts.set(country, (countryCounts.get(country) ?? 0) + 1);
+  }
+
+  /**
+   * The country cap a candidate needs to be admitted: one more than the jurors of
+   * their country already seated, never below the preferred cap. A country not
+   * yet seated, and a candidate with none, both need the preferred cap.
+   */
+  const countryCapNeeded = (candidate: WeightedCandidate): number => {
+    const country = countryOf(candidate.community);
+    const seated = country === null ? 0 : (countryCounts.get(country) ?? 0);
+    return Math.max(PREFERRED_JURORS_PER_COUNTRY, seated + 1);
+  };
+
   for (let index = 0; index < slots.length; index += 1) {
     const slot = slots[index];
 
@@ -231,17 +264,23 @@ export function drawPanel(input: PanelDrawInput): PanelDrawOutcome {
       for (const asSlot of classes) {
         let best: WeightedCandidate | null = null;
         let bestKey = -1;
+        // The country cap the best candidate needed: the lowest wins, which is
+        // the cap relaxed exactly as far as this seat requires and no further.
+        let bestCap = Number.POSITIVE_INFINITY;
 
         for (const candidate of byId.values()) {
           if (!admissible(candidate, asSlot)) continue;
           if (limited && !withinCommunityLimit(candidate)) continue;
+          const cap = countryCapNeeded(candidate);
+          if (cap > bestCap) continue;
           const key = keys.get(candidate.reviewerId) ?? 0;
           // Strictly greater, and the ids are unique, so ties (which the 53-bit
           // key makes vanishingly unlikely) resolve by iteration order over a
           // map built from a sorted array — deterministic either way.
-          if (key > bestKey) {
+          if (cap < bestCap || key > bestKey) {
             best = candidate;
             bestKey = key;
+            bestCap = cap;
           }
         }
 
@@ -269,6 +308,10 @@ export function drawPanel(input: PanelDrawInput): PanelDrawOutcome {
     taken.add(chosen.reviewerId);
     if (chosen.community !== null) {
       communityCounts.set(chosen.community, (communityCounts.get(chosen.community) ?? 0) + 1);
+    }
+    const chosenCountry = countryOf(chosen.community);
+    if (chosenCountry !== null) {
+      countryCounts.set(chosenCountry, (countryCounts.get(chosenCountry) ?? 0) + 1);
     }
     if (chosen.riskClusterId !== null) {
       clusterCounts.set(chosen.riskClusterId, (clusterCounts.get(chosen.riskClusterId) ?? 0) + 1);

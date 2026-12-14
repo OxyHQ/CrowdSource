@@ -269,8 +269,13 @@ run by one person, or a party to the case sitting on its own jury.
    but name.
 7. **The draw is reproducible and audited.** Seed, candidate snapshot and rules
    version are persisted, so a suspicious panel can be replayed.
-8. **Collusion cannot be amplified by weight.** One qualified person, one vote —
-   see ADR 0003.
+8. **Collusion is amplified by weight only within a bound, and never past the
+   headcount.** A juror's vote weight is 1.0 at Ethos 0 and at most 1.5 at any
+   balance, so a bloc of high-Ethos jurors carries at most one and a half times
+   its headcount, and no weight lets a position decide with fewer people than
+   the ladder asked for ([weighted juries](../ethos/weighted-juries.md)).
+   Weights are 1.0 while scoring is off, and the figure comes from the ledger the
+   fraud and collusion rules already guard.
 
 **Tested.** Yes, and the tests are mutation-tested.
 `packages/backend/src/__tests__/sortitionExclusions.test.ts` breaks each rule,
@@ -287,6 +292,10 @@ panel and that two draws of one case never share a seed.
 
 - **Sophisticated collusion is never eliminated.** That is the plan's own
   assessment and it stands.
+- **The country spread is as good as the locale.** The country is the region of the
+  locale a juror chose for their Oxy account, so it can be set to any region to
+  look like a different country. The preference is a diversity heuristic, never
+  a guarantee, and it gives nobody a seat they were not already eligible for.
 - **`riskClusterId` is never written.** It is declared on the profile, indexed,
   read by the draw and honoured by the cap — and no code path assigns it. Every
   cluster is `null` today, so the cluster exclusion and the per-panel cap

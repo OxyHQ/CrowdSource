@@ -4,8 +4,14 @@
  * This number changes how OFTEN a reviewer is drawn. It must never change how
  * much their vote counts once they are on the panel. The plan states both halves
  * in one breath — "reliability may affect eligibility, the slot and the
- * aggregate confidence score, but it does not turn one vote into several" — and
- * `AGENTS.md` raises it to an invariant: one qualified person, one vote.
+ * aggregate confidence score, but it does not turn one vote into several".
+ *
+ * Since 2026-12-14 a vote carries its own, separate weight: a bounded multiplier
+ * of the juror's Ethos, computed at tally time (`consensus/voteWeight.ts`, capped
+ * at 1.5, exactly 1.0 while scoring is off). That figure shares NOTHING with this
+ * one: this one is a function of reliability, calibration, personhood and
+ * availability and never reaches consensus; that one is a function of Ethos and
+ * never reaches the draw. `weightSeparation.test.ts` pins both directions.
  *
  * The reason this file says so at length is that the system CrowdSource replaces
  * got it wrong in a way that is easy to reproduce. Oxy's civic validator has a
