@@ -27,8 +27,19 @@ suites:
     # suite under Bun 1.4.3: 98.90% of lines (13510/13660) and 99.02% of
     # functions (1413/1427) across 153 files. Raise as coverage grows; never
     # lower one to make a run pass.
+    #
+    # The functions floor moved from 98.5 to 98.2 with the move to Bun 1.4.5
+    # (owner decision 2026-12-14), on unchanged source, because Bun 1.4.4
+    # changed what it counts: `% Funcs` stopped counting implicit
+    # constructors, class field initializers, static blocks and generator and
+    # async function bodies, and lines after an `await` that never resumed
+    # stopped counting as covered (Bun 1.4.4 release notes). Under 1.4.3 this
+    # suite measured 98.83% of lines (23312/23587) and 98.77% of functions
+    # (2489/2520); under 1.4.5 it measures 98.66% of lines (22125/22425) and
+    # 98.24% of functions (1789/1821), and 1.4.4 measures the same 1821
+    # functions. The floor is that measurement rounded down, with no slack.
     coverage_lines: 98.5
-    coverage_functions: 98.5
+    coverage_functions: 98.2
     # Measured 2026-10-13: 1477 tests across 90 files, the same under vitest
     # and `bun test`. RETIREMENT CONDITION: raise it as the suite grows;
     # lower it ONLY in the same change that deletes the tests, naming them.

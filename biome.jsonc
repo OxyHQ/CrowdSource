@@ -14,12 +14,6 @@
       "!packages/*/public"
     ]
   },
-  // Biome 2.6 added Markdown and YAML formatters. Neither was ever formatted here:
-  // the YAML formatter re-quotes every workflow string (deployWiring.test.ts reads
-  // ci.yml as text) and the docs are read as text by docsClaims.test.ts and
-  // reference-documents.test.ts; turning them on is its own change.
-  "markdown": { "formatter": { "enabled": false } },
-  "yaml": { "formatter": { "enabled": false } },
   "css": { "parser": { "tailwindDirectives": true } },
   "linter": {
     "rules": {
