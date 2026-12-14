@@ -240,8 +240,7 @@ export const ethosTransactions = pgTable(
     // The idempotency guard. See the header on why it is not partial.
     uniqueIndex('ethos_transactions_source_event_key').on(t.applicationId, t.sourceEventId),
     // One decision justifies at most one change to one person under one rule.
-    // Still under its pre-rename name; see `writeAward`.
-    uniqueIndex('reputation_transactions_decision_user_rule_key')
+    uniqueIndex('ethos_transactions_decision_user_rule_key')
       .on(t.decisionId, t.userId, t.ruleId)
       .where(sql`${t.decisionId} is not null and ${t.reversedTransactionId} is null`),
     // Exactly once per (decision, person), whatever path reached them. A
@@ -479,8 +478,7 @@ export const ethosSettings = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    // The key keeps its pre-rename value for one release; see `ethosSettings.ts`.
-    check('ethos_settings_singleton_check', sql`${t.id} = 'reputation'`),
+    check('ethos_settings_singleton_check', sql`${t.id} = 'ethos'`),
     // Scoring cannot be on without the ledger and its legal gates, whatever wrote the row.
     check(
       'ethos_settings_active_gates_check',
@@ -729,8 +727,7 @@ export const ethosConductEffects = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    // Still under its pre-rename name; see `writeAward`.
-    uniqueIndex('reputation_conduct_effects_incident_key').on(
+    uniqueIndex('ethos_conduct_effects_incident_key').on(
       t.incidentId,
       t.userId,
       t.effectType,

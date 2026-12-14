@@ -106,15 +106,14 @@ whose actions only Oxy's own services may report. The generic catalog is schedul
 separately (`nextCatalogEffectiveFrom`, at least 30 days after its announcement,
 [catalog](catalog.md)).
 
-SQL for steps 1 and 3 together. The row's `id` is still `'reputation'`, its value from
-before the Ethos rename; the next release renames it.
+SQL for steps 1 and 3 together:
 
 ```sql
 INSERT INTO ethos_settings
   (id, ledger_enabled, active, eu_eea_enabled, catalog_reviewed_version,
    legal_docs_published_version, identity_source_application_id, updated_by)
 VALUES
-  ('reputation', true, true, false, 6, '1.0', '<app_…>', '<your oxy user id>')
+  ('ethos', true, true, false, 6, '1.0', '<app_…>', '<your oxy user id>')
 ON CONFLICT (id) DO UPDATE SET
   ledger_enabled = true,
   active = true,
@@ -174,7 +173,7 @@ UPDATE ethos_settings SET
   eu_eea_enabled = true,
   updated_by = '<your oxy user id>',
   updated_at = now()
-WHERE id = 'reputation';
+WHERE id = 'ethos';
 ```
 
 ### Step 3: backfill the signals

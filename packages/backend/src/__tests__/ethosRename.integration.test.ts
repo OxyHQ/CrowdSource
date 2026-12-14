@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import express, { Router } from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test';
@@ -8,9 +7,8 @@ import { stubOxySession } from './support/reviewers';
 
 /**
  * What Reputation's rename to Ethos promises a caller that has not moved: every
- * old path answers as its successor and says so, the old scope strings still
- * grant what they granted, and the database names the previous image uses keep
- * working while it is still serving.
+ * old path answers as its successor and says so, and the old scope strings still
+ * grant what they granted.
  */
 const actualOxyServer = await import('@oxy.so/core/server');
 mock.module('@oxy.so/core/server', () => ({
@@ -164,46 +162,5 @@ describe('the old scope strings', () => {
     // Past the scope check: what refuses now is the missing consent.
     expect(read.status).toBe(403);
     expect(read.body.error.details.reason).toBe('consent_required');
-  });
-});
-
-describe('the names the previous image still uses', () => {
-  const userId = `user_${randomUUID().replace(/-/g, '')}`;
-  const rows = async (query: ReturnType<typeof sql>) =>
-    (await getPostgresDatabase().execute(query)) as unknown as Record<string, unknown>[];
-
-  it('read and write the renamed tables, ON CONFLICT included', async () => {
-    const upsert = () =>
-      rows(sql`insert into reputation_subjects (user_id, outside_eea) values (${userId}, default)
-        on conflict (user_id) do update set outside_eea = not reputation_subjects.outside_eea
-        returning outside_eea`);
-    expect(await upsert()).toEqual([{ outside_eea: false }]);
-    expect(await upsert()).toEqual([{ outside_eea: true }]);
-    expect(
-      await rows(sql`select outside_eea from ethos_subjects where user_id = ${userId}`),
-    ).toEqual([{ outside_eea: true }]);
-    await rows(sql`delete from reputation_subjects where user_id = ${userId}`);
-    expect(await rows(sql`select 1 from ethos_subjects where user_id = ${userId}`)).toEqual([]);
-  });
-
-  it('hold both spellings of the trust flag equal, whichever is written', async () => {
-    const applicationId = `app_${randomUUID().replace(/-/g, '')}`;
-    const flags = () =>
-      rows(sql`select global_reputation_effects_allowed as old, global_ethos_effects_allowed as new
-        from app_trust_snapshots where application_id = ${applicationId}`);
-    try {
-      await rows(sql`insert into app_trust_snapshots
-        (application_id, organization_id, standing, global_reputation_effects_allowed, last_standing_reason)
-        values (${applicationId}, 'org_old', 'sandbox', true, 'initial')`);
-      expect(await flags()).toEqual([{ old: true, new: true }]);
-      await rows(sql`update app_trust_snapshots set global_ethos_effects_allowed = false
-        where application_id = ${applicationId}`);
-      expect(await flags()).toEqual([{ old: false, new: false }]);
-      await rows(sql`update app_trust_snapshots set global_reputation_effects_allowed = true
-        where application_id = ${applicationId}`);
-      expect(await flags()).toEqual([{ old: true, new: true }]);
-    } finally {
-      await rows(sql`delete from app_trust_snapshots where application_id = ${applicationId}`);
-    }
   });
 });
