@@ -5,7 +5,7 @@
   //
   // It exists because tests must not be emitted into `dist/` (they would ship in
   // the published tarball) but must still be type-checked — a contract test that
-  // does not compile is a contract test nobody is running. `bun run lint` runs
+  // does not compile is a contract test nobody is running. `bun run typecheck` runs
   // this project after the emitting one.
   //
   // `composite` and the declaration outputs are off: nothing references this

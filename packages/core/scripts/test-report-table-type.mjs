@@ -42,7 +42,7 @@ const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * The fixture lives INSIDE the package, because it imports the package's own
  * sources by relative path and must resolve the same `node_modules` the package
  * does. `tsconfig.json`'s `include` is `src/**` only, so nothing here is visible
- * to `bun run lint`, and `files` in `package.json` is `dist` plus `src`, so
+ * to `bun run typecheck`, and `files` in `package.json` is `dist` plus `src`, so
  * nothing here can reach a tarball either.
  */
 const FIXTURE_PREFIX = resolve(packageRoot, '.report-table-type-');

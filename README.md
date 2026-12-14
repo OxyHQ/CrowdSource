@@ -9,7 +9,7 @@
   <img alt="Expo SDK 56" src="https://img.shields.io/badge/Expo-SDK%2056-000020?style=flat-square&logo=expo&logoColor=white">
   <img alt="React Native 0.85" src="https://img.shields.io/badge/React%20Native-0.85-61DAFB?style=flat-square&logo=react&logoColor=black">
   <img alt="TypeScript 5.9" src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white">
-  <img alt="Bun 1.4.3" src="https://img.shields.io/badge/Bun-1.4.3-000000?style=flat-square&logo=bun&logoColor=white">
+  <img alt="Bun 1.4.5" src="https://img.shields.io/badge/Bun-1.4.5-000000?style=flat-square&logo=bun&logoColor=white">
 </p>
 
 ---
@@ -110,7 +110,7 @@ Start with the [integration guide](./docs/integration.md).
 
 ## Quick start
 
-Requires [Bun](https://bun.sh) 1.4.3 and Node.js 22.17.0 for the Expo and Jest toolchains.
+Requires [Bun](https://bun.sh) 1.4.5 and Node.js 22.17.0 for the Expo and Jest toolchains.
 
 ```bash
 bun install
@@ -127,16 +127,17 @@ Copy `packages/backend/.env.example` to `.env` for local configuration; the apps
 <br>
 
 ```bash
-bun run check           # the same gate CI runs
+bun run check           # the same gate CI runs: check:quality, check:lockfile, test
+bun run lint            # Biome over the whole tree (read only), Expo env-var ESLint
+bun run format          # apply Biome formatting
+bun run typecheck       # bun check / tsc in every package, after building contracts
+bun run test            # bun test for contracts and the backend, vitest for core, jest for the two Expo apps
 bun run build           # contracts, backend, SDKs
 bun run build:reviewer  # reviewer static web export
 bun run build:console   # console static web export
-bun run test            # bun test for contracts and the backend, vitest for core, jest for the two Expo apps
-bun run lint            # Biome format + lint over the whole tree, per-package bun check, Expo env-var ESLint
-bun run format          # apply Biome formatting
 ```
 
-`check` is the whole gate: workspace doctor, workflow validation, security audit, injection sink scan, peer contract check, build, published shape checks, type check and lint. Formatting and linting are [Biome](https://biomejs.dev) (`biome.json` at the root, covering source, tests and scripts alike); the two Expo apps keep a minimal ESLint config for `eslint-plugin-expo`'s env-var rules only.
+`check` is the whole gate: image input review, Oxy doctor, translation keys, lint, secret scan, workspace doctor, workflow validation, security audit, injection sink scan, peer contract check, build, published shape checks, type check, release safeguards, lockfile sync and the test suites (which need the Postgres of `docker-compose.postgres.yml`). Formatting and linting are [Biome](https://biomejs.dev) (`biome.jsonc` at the root, covering source, tests and scripts alike); the two Expo apps keep a minimal ESLint config for `eslint-plugin-expo`'s env-var rules only.
 
 Rebuild `contracts` before you believe a red type check. Every other package imports the built shape, never `src`, so after a rebase that lands a contracts change the rest of the repo still compiles against the previous build and reports the new symbols as missing in files nobody touched.
 

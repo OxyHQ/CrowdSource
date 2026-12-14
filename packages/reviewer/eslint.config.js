@@ -1,5 +1,5 @@
 // Minimal ESLint: only the rules Biome has no equivalent for. Formatting and
-// every other lint rule live in the root `biome.json` (`bun run lint` runs both).
+// every other lint rule live in the root `biome.jsonc` (`bun run lint` runs both).
 //
 // eslint-plugin-expo's env-var rules catch `process.env.EXPO_PUBLIC_*` reads that
 // Metro silently fails to inline — a destructured or dynamically keyed read is

@@ -476,7 +476,7 @@ for (const mutation of MUTATIONS) {
   console.log(`   applied (${original.length} → ${onDisk.length} bytes)`);
 
   // --- 2. the mutated tree still type-checks.
-  const typecheck = run(['bun', 'run', 'lint']);
+  const typecheck = run(['bun', 'run', 'typecheck']);
   if (typecheck.status !== 0) {
     failures.push(
       `${mutation.file}: the mutated tree does not type-check, so a red test would ` +

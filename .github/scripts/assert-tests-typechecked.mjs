@@ -164,7 +164,7 @@ if (uncovered.length > 0) {
     '',
     'A test that does not compile is a test nobody is running, and lint passing is',
     'not evidence that it does. Add a type-check-only project covering the tests',
-    "(see packages/backend/tsconfig.test.json) and run it from the package's lint.",
+    "(see packages/backend/tsconfig.test.json) and run it from the package's typecheck.",
   ]);
 }
 

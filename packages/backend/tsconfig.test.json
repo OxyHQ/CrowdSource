@@ -8,9 +8,9 @@
   // that tree), but they must still be type-checked, because a test that does not
   // compile is a test nobody is running.
   //
-  // Without this project `bun run lint` here was `tsc --noEmit` over an emitting
+  // Without this project `bun run typecheck` here was `tsc --noEmit` over an emitting
   // config that EXCLUDES `src/__tests__` and `**/*.test.ts`, so a change breaking
-  // only test files passed lint and surfaced only if the suite happened to run.
+  // only test files passed the type check and surfaced only if the suite happened to run.
   // `.github/scripts/assert-tests-typechecked.mjs` now fails if any package's test
   // files fall outside every type-checked project, so the hole cannot reopen
   // silently.
