@@ -333,7 +333,7 @@
       "title": "Context"
     },
     "hidden": {
-      "body": "How many reports this has, who reported it, who made it, anyone's reputation, who else is on this jury, and how any of them voted. None of it reaches this screen, and none of it should change what you see in the material.",
+      "body": "How many reports this has, who reported it, who made it, anyone's Ethos, who else is on this jury, and how any of them voted. None of it reaches this screen, and none of it should change what you see in the material.",
       "title": "What you are not being shown"
     },
     "material": {
@@ -468,12 +468,12 @@
       "title": "How review works"
     },
     "privacy": "Privacy",
-    "reputation": {
-      "help": "Reputation affects how often you are drawn for a case. It never makes your vote count for more than one.",
-      "none": "Nothing recorded yet. Reputation is earned by reviewing, and it is only ever yours to see.",
+    "ethos": {
+      "help": "Ethos affects how often you are drawn for a case. It never makes your vote count for more than one.",
+      "none": "Nothing recorded yet. Ethos is earned by reviewing, and it is only ever yours to see.",
       "points": "points",
       "tier": "Trust tier: {{tier}}",
-      "title": "Your reputation"
+      "title": "Ethos"
     },
     "support": {
       "action": "Go to wellbeing",

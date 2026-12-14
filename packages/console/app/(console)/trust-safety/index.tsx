@@ -22,11 +22,11 @@
  * closed vocabulary — never free text, because this row is kept indefinitely and
  * shown on an operator screen.
  *
- * `globalReputationEffectsAllowed` is a REQUEST. Asking for it at a standing that
+ * `globalEthosEffectsAllowed` is a REQUEST. Asking for it at a standing that
  * forbids it is accepted and simply not granted: the server decides, and the row it
  * returns is the answer. So the screen reports what came back rather than what was
  * sent — presenting the request as if it had won is how an operator comes to believe
- * an application can move reputation when it cannot.
+ * an application can move Ethos when it cannot.
  */
 
 import { Button } from '@oxy.so/bloom/button';
@@ -110,8 +110,8 @@ export default function ApplicationTrustScreen() {
       header: t('trustSafety.column.globalEffects'),
       width: 130,
       render: (row) => (
-        <Cell muted={!row.globalReputationEffectsAllowed}>
-          {row.globalReputationEffectsAllowed ? t('common.yes') : t('common.no')}
+        <Cell muted={!row.globalEthosEffectsAllowed}>
+          {row.globalEthosEffectsAllowed ? t('common.yes') : t('common.no')}
         </Cell>
       ),
     },
@@ -234,13 +234,13 @@ function SetStandingForm({
   const setStanding = useSetStanding();
   const [standing, setStandingValue] = useState<ApplicationStanding>(application.standing);
   const [reason, setReason] = useState<StandingReason>('promotion_review_passed');
-  const [requestEffects, setRequestEffects] = useState(application.globalReputationEffectsAllowed);
+  const [requestEffects, setRequestEffects] = useState(application.globalEthosEffectsAllowed);
 
   const handleSubmit = useCallback(() => {
     setStanding.mutate(
       {
         applicationId: application.applicationId,
-        input: { standing, reason, globalReputationEffectsAllowed: requestEffects },
+        input: { standing, reason, globalEthosEffectsAllowed: requestEffects },
       },
       {
         onSuccess: (row) => {
@@ -250,7 +250,7 @@ function SetStandingForm({
           toast.success(
             t('trustSafety.standing.done', {
               standing: t(`standing.${row.standing}`),
-              effects: row.globalReputationEffectsAllowed ? t('common.yes') : t('common.no'),
+              effects: row.globalEthosEffectsAllowed ? t('common.yes') : t('common.no'),
             }),
           );
           onDone();

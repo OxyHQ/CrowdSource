@@ -9,8 +9,8 @@
  * projection used to COPY an allowlist of fields, which meant a forbidden field
  * was dropped and the screen rendered anyway. It now PARSES against the published
  * contract's strict schemas, so a payload carrying a report count or an author's
- * reputation is REFUSED. That is the better direction for this surface: a screen
- * that fails to render is a bug somebody fixes today, and an author's reputation
+ * Ethos is REFUSED. That is the better direction for this surface: a screen
+ * that fails to render is a bug somebody fixes today, and an author's Ethos
  * on screen is a bug nobody notices.
  *
  * `scanForForbiddenFields` still runs first and still reports paths only, so the
@@ -80,15 +80,19 @@ function forbiddenFields() {
   return {
     reportCount: 47,
     totalReports: 47,
-    reporter: { id: 'usr_a', handle: 'someone', reputation: 900 },
+    reporter: { id: 'usr_a', handle: 'someone', reputation: 900, ethos: 900 },
     reporterId: 'usr_a',
     reporterReputation: 900,
+    reporterEthos: 900,
     author: { id: 'usr_b', handle: 'author', reputation: 12 },
     authorId: 'usr_b',
     authorReputation: 12,
+    authorEthos: 12,
     subjectReputation: 12,
+    subjectEthos: 12,
     subjectStanding: 'good',
     reputation: 12,
+    ethos: 12,
     votes: [{ reviewerId: 'usr_c', outcome: 'violation' }],
     voteCount: 2,
     partialResult: 'violation',
@@ -169,7 +173,7 @@ describe('scanForForbiddenFields', () => {
   it('does not fire on the envelope-scoped author pseudonym', () => {
     /**
      * `authorPrincipalRef` is on the reviewer surface DELIBERATELY: §9.1 hides the
-     * author's identity and reputation, and a ref that resolves to nothing outside
+     * author's identity and Ethos, and a ref that resolves to nothing outside
      * one case is neither. Which resources share an author is the context a
      * harassment allegation cannot be judged without, and a pattern that caught it
      * would make the alarm fire on every legitimate payload.

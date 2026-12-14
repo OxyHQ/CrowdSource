@@ -343,7 +343,7 @@
     },
     "privileged": {
       "title": "Scopes que no puedes conceder aquí",
-      "body": "Emitir decisiones, aplicar reputación de moderación y operar Confianza y Seguridad son scopes privilegiados. No son autoconcedibles con ningún rol —el esquema de la solicitud los rechaza antes que el dominio— y las superficies que los necesitan no forman parte de esta consola."
+      "body": "Emitir decisiones, aplicar efectos de moderación en Ethos y operar Confianza y Seguridad son scopes privilegiados. No son autoconcedibles con ningún rol —el esquema de la solicitud los rechaza antes que el dominio— y las superficies que los necesitan no forman parte de esta consola."
     }
   },
   "webhooks": {

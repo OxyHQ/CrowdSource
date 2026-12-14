@@ -1,11 +1,11 @@
 /**
- * What the reputation widget shows, and what it refuses to depend on.
+ * What the Ethos widget shows, and what it refuses to depend on.
  *
  * Two of these guard things that cannot be seen in a browser here: no Oxy OAuth
  * client is registered for CrowdSource, so no session can exist locally and the
  * widget's signed-in branches never render in a manual check.
  *
- * The third guards a live upstream defect. The `/reputation/:id/balance`
+ * The third guards a live upstream defect. The Oxy `/reputation/:id/balance`
  * response was narrowed for non-owners — they receive `userId`, `total` and
  * `trustTier` only — but `@oxy.so/core`'s types still declare `breakdown`,
  * `influence` and `reliability` as REQUIRED. TypeScript therefore states that
@@ -18,7 +18,7 @@
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
-import { ReputationWidget } from '../ReputationWidget';
+import { EthosWidget } from '../EthosWidget';
 
 const mockUseQuery = jest.fn();
 const mockUseAuth = jest.fn();
@@ -37,7 +37,7 @@ jest.mock('@/lib/reviewer-api/use-reviewer-viewer', () => ({
 }));
 
 jest.mock('@/lib/oxyServices', () => ({
-  oxyServices: { getReputationBalance: jest.fn() },
+  oxyServices: { reputation: { balance: jest.fn() } },
 }));
 
 // Bloom's leaves resolve colours through `useTheme`, which throws outside a
@@ -70,7 +70,7 @@ function textOf(tree: TestRenderer.ReactTestRenderer): string[] {
 function render(): TestRenderer.ReactTestRenderer {
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
-    tree = TestRenderer.create(<ReputationWidget />);
+    tree = TestRenderer.create(<EthosWidget />);
   });
   if (!tree) throw new Error('render produced no tree');
   return tree;
@@ -83,9 +83,9 @@ beforeEach(() => {
   mockUseQuery.mockReturnValue({ data: undefined, isPending: true, error: null });
 });
 
-describe('ReputationWidget', () => {
+describe('EthosWidget', () => {
   it('says nothing has been recorded rather than showing a zero', () => {
-    // The case essentially every reviewer is in today: reputation replaced karma
+    // The case essentially every reviewer is in today: Ethos replaced karma
     // recently and almost nothing has been earned. A literal "0" reads as a
     // score being lost at; this must read as an absence.
     mockUseQuery.mockReturnValue({
@@ -95,7 +95,7 @@ describe('ReputationWidget', () => {
     });
 
     const text = textOf(render());
-    expect(text).toContain('rightBar.reputation.none');
+    expect(text).toContain('rightBar.ethos.none');
     expect(text).not.toContain('0');
   });
 
@@ -108,7 +108,7 @@ describe('ReputationWidget', () => {
 
     const text = textOf(render());
     expect(text).toContain('42');
-    expect(text).not.toContain('rightBar.reputation.none');
+    expect(text).not.toContain('rightBar.ethos.none');
   });
 
   it('renders from the NON-OWNER response shape without throwing', () => {
@@ -124,7 +124,7 @@ describe('ReputationWidget', () => {
 
     const text = textOf(render());
     expect(text).toContain('7');
-    expect(text).toContain('rightBar.reputation.tier');
+    expect(text).toContain('rightBar.ethos.tier');
   });
 
   it('renders nothing at all before a session exists', () => {

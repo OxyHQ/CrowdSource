@@ -4,7 +4,7 @@
  * Everything on this screen starts empty. `createInitialReviewFormState()` takes
  * no arguments, so nothing here can be pre-filled from the allegation, and the
  * allegation itself is rendered as what it is: an unverified claim by someone
- * whose identity, reputation and report count the reviewer does not get to see
+ * whose identity, Ethos and report count the reviewer does not get to see
  * (PLAN §9.1).
  *
  * The findings a reviewer may record come from the policy brief the SERVER sent

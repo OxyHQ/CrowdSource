@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@oxy.so/bloom/button';
 import { useRouter } from 'expo-router';
 import { BaseWidget } from './widgets/BaseWidget';
-import { ReputationWidget } from './widgets/ReputationWidget';
+import { EthosWidget } from './widgets/EthosWidget';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { useIsRightBarVisible } from '@/hooks/useOptimizedMediaQuery';
 import { asViewStyle, asTextStyle, type WebViewStyle } from '@/types/webStyles';
@@ -56,11 +56,11 @@ export function RightBar() {
   // for and nothing to recommend. The rail restates the rules that govern every
   // screen instead, and shows no state about the QUEUE or the case in hand — a
   // column that is always on screen is the worst possible place to leak either.
-  // The reviewer's own reputation is the one figure that may live here: it is
+  // The reviewer's own Ethos is the one figure that may live here: it is
   // theirs, it is shown to nobody else, and it says nothing about any case.
   return (
     <View className="flex-col px-4 pt-4 gap-4" style={styles.container}>
-      <ReputationWidget divider />
+      <EthosWidget divider />
       <BaseWidget title={t('rightBar.principles.title')} divider>
         <View className="gap-2">
           {PRINCIPLE_KEYS.map((key) => (

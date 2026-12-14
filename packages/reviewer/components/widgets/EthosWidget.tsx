@@ -1,17 +1,17 @@
 /**
- * The signed-in reviewer's own Oxy reputation, in the rail.
+ * The signed-in reviewer's own Ethos, in the rail.
  *
  * Three things about this are deliberate and none should be relaxed.
  *
  * **It is only ever your own.** The balance is read for the signed-in user id
  * and no other, and this widget takes no subject prop, so there is no shape of
  * call site that could point it at somebody else. PLAN §9.1 keeps every other
- * person's reputation out of a reviewer's view entirely, and §8.4 is why: a
+ * person's Ethos out of a reviewer's view entirely, and §8.4 is why: a
  * figure buys more invitations, never a louder vote. A rail that could show
  * another reviewer's standing would be a leaderboard, which this product does
  * not have.
  *
- * **Empty is the normal case, not a failure.** Reputation replaced karma
+ * **Empty is the normal case, not a failure.** Ethos replaced karma
  * recently and almost nothing has been earned against it yet — in practice
  * essentially every reviewer's balance is untouched today. So a zero total is
  * not "0 points", which reads as a score you are losing at; it says nothing has
@@ -37,22 +37,22 @@ import { oxyServices } from '@/lib/oxyServices';
 import { reviewerQueryKeys } from '@/lib/reviewer-api/query-keys';
 import { useReviewerViewer } from '@/lib/reviewer-api/use-reviewer-viewer';
 
-const logger = createScopedLogger('ReputationWidget');
+const logger = createScopedLogger('EthosWidget');
 
 /** Cache key placeholder while cold boot has not resolved the viewer yet. */
 const UNRESOLVED_VIEWER_KEY = 'unresolved';
 
-/** Reputation moves slowly and this is ambient. Five minutes. */
+/** Ethos moves slowly and this is ambient. Five minutes. */
 const STALE_TIME_MS = 5 * 60 * 1000;
 
-export function ReputationWidget({ divider }: { divider?: boolean }) {
+export function EthosWidget({ divider }: { divider?: boolean }) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const viewer = useReviewerViewer();
   const userId = user?.id;
 
   const balanceQuery = useQuery({
-    queryKey: reviewerQueryKeys.reputation(viewer.key ?? UNRESOLVED_VIEWER_KEY),
+    queryKey: reviewerQueryKeys.ethos(viewer.key ?? UNRESOLVED_VIEWER_KEY),
     // Gated on the same signal as every other private read: `isAuthenticated`
     // alone is not enough, because a session can be committed a moment before
     // its access token is, and a request sent in that window comes back 401.
@@ -60,8 +60,9 @@ export function ReputationWidget({ divider }: { divider?: boolean }) {
     staleTime: STALE_TIME_MS,
     queryFn: async () => {
       if (!userId) {
-        throw new Error('reputation requested without a signed-in user');
+        throw new Error('Ethos requested without a signed-in user');
       }
+      // Oxy's SDK still names this namespace `reputation`; it serves the same Ethos.
       return oxyServices.reputation.balance(userId);
     },
   });
@@ -74,7 +75,7 @@ export function ReputationWidget({ divider }: { divider?: boolean }) {
 
   if (balanceQuery.isPending) {
     return (
-      <BaseWidget title={t('rightBar.reputation.title')} divider={divider}>
+      <BaseWidget title={t('rightBar.ethos.title')} divider={divider}>
         <View className="gap-2">
           <Skeleton.Box width="100%" height={16} borderRadius={4} />
           <Skeleton.Box width="100%" height={16} borderRadius={4} />
@@ -88,7 +89,7 @@ export function ReputationWidget({ divider }: { divider?: boolean }) {
     // number, so a failure to read it must not put an error in the corner of
     // every screen. Recorded rather than swallowed, and the rail simply omits
     // the widget.
-    logger.warn('Could not read the reviewer reputation balance', {
+    logger.warn('Could not read the reviewer Ethos balance', {
       error: balanceQuery.error,
     });
     return null;
@@ -102,12 +103,12 @@ export function ReputationWidget({ divider }: { divider?: boolean }) {
   const hasEarned = balance.total !== 0;
 
   return (
-    <BaseWidget title={t('rightBar.reputation.title')} divider={divider}>
+    <BaseWidget title={t('rightBar.ethos.title')} divider={divider}>
       <View className="gap-2">
         {hasEarned ? (
           <View className="flex-row items-baseline gap-2">
             <Text className="text-2xl font-bold text-foreground">{balance.total}</Text>
-            <Text className="text-sm text-muted-foreground">{t('rightBar.reputation.points')}</Text>
+            <Text className="text-sm text-muted-foreground">{t('rightBar.ethos.points')}</Text>
           </View>
         ) : (
           <View className="flex-row items-center gap-2">
@@ -118,20 +119,18 @@ export function ReputationWidget({ divider }: { divider?: boolean }) {
               className="text-muted-foreground"
             />
             <Text className="flex-1 text-sm leading-5 text-muted-foreground">
-              {t('rightBar.reputation.none')}
+              {t('rightBar.ethos.none')}
             </Text>
           </View>
         )}
 
         <Text className="text-sm text-muted-foreground">
-          {t('rightBar.reputation.tier', {
+          {t('rightBar.ethos.tier', {
             tier: t(`trustTier.${balance.trustTier}`, { defaultValue: balance.trustTier }),
           })}
         </Text>
 
-        <Text className="text-xs leading-4 text-muted-foreground">
-          {t('rightBar.reputation.help')}
-        </Text>
+        <Text className="text-xs leading-4 text-muted-foreground">{t('rightBar.ethos.help')}</Text>
       </View>
     </BaseWidget>
   );

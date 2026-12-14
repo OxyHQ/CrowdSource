@@ -233,7 +233,7 @@ describe('projectApplications and projectApplicationDetail', () => {
           name: 'Mention',
           status: 'active',
           standing: 'sandbox',
-          globalReputationEffectsAllowed: false,
+          globalEthosEffectsAllowed: false,
           createdAt: '2026-01-01T00:00:00.000Z',
         },
       ],
@@ -241,7 +241,7 @@ describe('projectApplications and projectApplicationDetail', () => {
     expect(Object.keys(projected[0]).sort()).toEqual([
       'applicationId',
       'createdAt',
-      'globalReputationEffectsAllowed',
+      'globalEthosEffectsAllowed',
       'name',
       'standing',
       'status',
@@ -263,7 +263,7 @@ describe('projectApplications and projectApplicationDetail', () => {
       trust: {
         ...PROBES,
         standing: 'trusted',
-        globalReputationEffectsAllowed: true,
+        globalEthosEffectsAllowed: true,
         evidenceIntegrity: null,
         identityBindingReliability: null,
         policyQuality: null,
@@ -271,7 +271,7 @@ describe('projectApplications and projectApplicationDetail', () => {
         standingChangedAt: null,
         updatedAt: '2026-01-02T00:00:00.000Z',
       },
-      quota: { ...PROBES, reportsPerDay: 100, webhookEndpoints: 2, globalReputationEffects: true },
+      quota: { ...PROBES, reportsPerDay: 100, webhookEndpoints: 2, globalEthosEffects: true },
     });
 
     expect(projected.trust.evidenceIntegrity).toBeNull();
@@ -279,7 +279,7 @@ describe('projectApplications and projectApplicationDetail', () => {
     expect(projected.trust.policyQuality).toBeNull();
     expect(Object.keys(projected.trust).sort()).toEqual([
       'evidenceIntegrity',
-      'globalReputationEffectsAllowed',
+      'globalEthosEffectsAllowed',
       'identityBindingReliability',
       'lastStandingReason',
       'policyQuality',
@@ -554,7 +554,7 @@ describe('projectUsage and projectAuditEvents', () => {
       window: { ...PROBES, from: '2026-01-01', to: '2026-01-30', days: 30 },
       counts: { ...PROBES, reportsReceived: 5, casesCreated: 3, decisionsPublished: 2 },
       daily: [{ ...PROBES, day: '2026-01-30', reportsReceived: 1 }],
-      quota: { ...PROBES, reportsPerDay: 100, webhookEndpoints: 2, globalReputationEffects: false },
+      quota: { ...PROBES, reportsPerDay: 100, webhookEndpoints: 2, globalEthosEffects: false },
       atDailyLimit: false,
     });
     expect(Object.keys(projected.daily[0]).sort()).toEqual(['day', 'reportsReceived']);
@@ -604,7 +604,7 @@ describe('the Trust & Safety projections', () => {
           organizationName: 'Acme',
           applicationName: 'Mention',
           standing: 'restricted',
-          globalReputationEffectsAllowed: false,
+          globalEthosEffectsAllowed: false,
           evidenceIntegrity: null,
           identityBindingReliability: null,
           policyQuality: null,

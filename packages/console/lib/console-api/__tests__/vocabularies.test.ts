@@ -81,11 +81,7 @@ describe('the vocabularies this console validates against', () => {
       'APPLICATION_SCOPES',
     );
     expect(server.length).toBe(12);
-    // The server renamed `reputation` scopes to `ethos` and accepts both. The console
-    // moves in the release after, so it never asks a server for a spelling it does not
-    // know yet.
-    const current = (scope: string) => scope.replace(':reputation:', ':ethos:');
-    expect(APPLICATION_SCOPES.map(current)).toEqual(server);
+    expect([...APPLICATION_SCOPES]).toEqual(server);
   });
 
   it('grants no privileged scope', () => {
