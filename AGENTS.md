@@ -104,6 +104,8 @@ packages through `release-packages.yml`; never publish from a laptop
 `DATABASE_URL` is required to boot and comes from the ECS task definition; the
 migrator credential never reaches the serving task. Never print `*_DATABASE_URL` values.
 
+A secret lives only in the environment, SSM or GitHub secrets: never in a file, script, doc, test or example (a test that needs a key-shaped value builds it at runtime). `scripts/check-secret-scan.mjs` refuses one on push and in CI, and GitHub push protection on the server; never bypass either. If one leaks, rotate it first, then clean up.
+
 ## Links
 
 [docs index](docs/README.md) | [agent-rules](docs/agent-rules.md) |
