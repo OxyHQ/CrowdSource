@@ -33,6 +33,9 @@ const webStickyContainer: WebViewStyle = {
 // Static footer links that don't depend on translations — URLs never change
 const STATIC_FOOTER_URLS = [
   { key: 'privacy', url: 'https://oxy.so/company/transparency/policies/privacy' },
+  // A separate notice from the Privacy Policy (Washington My Health My Data Act,
+  // Nevada SB 370), so it is its own link and never folded into the one above.
+  { key: 'healthPrivacy', url: 'https://oxy.so/transparency/legal/health-privacy/' },
   { key: 'terms', url: 'https://oxy.so/company/transparency/policies/terms-of-service' },
   { key: 'cookies', url: 'https://oxy.so/company/transparency/policies/cookies' },
   { key: 'oxy', url: 'https://oxy.so/', label: 'Oxy' },
