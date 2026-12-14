@@ -25,10 +25,7 @@ import {
   stopAccountEventReconciliation,
 } from './src/modules/accountErasure/accountEventReconciliation';
 import { settleBackgroundErasures } from './src/modules/accountErasure/accountErasure.service';
-import {
-  startReputationMaintenance,
-  stopReputationMaintenance,
-} from './src/modules/reputation/maintenance';
+import { startEthosMaintenance, stopEthosMaintenance } from './src/modules/ethos/maintenance';
 import {
   startEvidenceReconciliation,
   startEvidenceReferenceWorker,
@@ -135,9 +132,9 @@ async function start(): Promise<void> {
 
   startEvidenceReferenceWorker();
   startEvidenceReconciliation();
-  // The reputation jobs (`docs/reputation/red-team.md`): every tick does nothing
+  // The Ethos jobs (`docs/ethos/red-team.md`): every tick does nothing
   // until scoring is active.
-  startReputationMaintenance();
+  startEthosMaintenance();
   if (!config.oxy.filesWebhookSecret) {
     logger.warn(
       'OXY_FILES_WEBHOOK_SECRET is unset: Oxy file events answer 503 until it is configured.',
@@ -173,7 +170,7 @@ function shutdown(signal: NodeJS.Signals): void {
   stopAccountEventReconciliation();
   stopEvidenceReferenceWorker();
   stopEvidenceReconciliation();
-  stopReputationMaintenance();
+  stopEthosMaintenance();
 
   server.close((error) => {
     if (error) {

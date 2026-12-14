@@ -11,7 +11,7 @@ import {
  * reviewed in, the POOL required, and whether the material may be shown to the
  * community. **It does not decide guilt.** Everything below is computed from
  * allegations, which are unverified claims (§6.2), and none of it is ever shown
- * to a jury — §9.1 lists report count, reporter reputation and prior votes among
+ * to a jury — §9.1 lists report count, reporter Ethos and prior votes among
  * the things a reviewer must not see, and every one of them is an input here.
  *
  * A pure function of a stated input, on purpose. It is re-run whenever a case
@@ -239,7 +239,7 @@ const CODE_SEVERITY_WEIGHT: Partial<Record<TaxonomyCode, number>> = Object.freez
  * The ceiling on every component, and the whole score.
  *
  * Every term is bounded so no single signal can dominate. The one that matters
- * most is `REPORTER_PRIORITY_BOOST`: §7.4 says reporter reputation "may
+ * most is `REPORTER_PRIORITY_BOOST`: §7.4 says reporter Ethos "may
  * influence priority only in a limited way, is never shown to the jury and is
  * never used as evidence that the allegation is true". Five points out of a
  * possible 105 is that limit expressed as a number, and `triageCase` clamps to
@@ -286,7 +286,7 @@ export interface TriageInput {
    * here.
    *
    * Nothing supplies it today: Oxy Trust holds no reporter reliability yet, and
-   * inventing one would be exactly the "reputation as evidence" §7.4 forbids.
+   * inventing one would be exactly the "Ethos as evidence" §7.4 forbids.
    * The parameter exists so the cap is enforced by the code that will receive
    * the value, rather than by whoever remembers to clamp it at the call site.
    */

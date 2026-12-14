@@ -33,7 +33,7 @@ The infrastructure is centralised. The decisions are not.
 
 Not a public feed of accusations, and not open voting. Access to a case is granted by the server, temporary and blind.
 
-Not a way for an application to subtract points from someone. Only a finished moderation decision can produce a reputation effect, and only Oxy Trust decides what that effect is.
+Not a way for an application to subtract points from someone. Only a finished moderation decision can produce an Ethos effect, and only Oxy Trust decides what that effect is.
 
 Not a permanent archive of everything anyone reported, and not a universal blocklist without context, appeal or expiry.
 
@@ -48,21 +48,21 @@ Not an AI judge. Automation may prioritise, translate and detect duplicates. It 
 These come from the approved product specification. They are not preferences. A change that violates one is wrong even if it passes review.
 
 - **Nobody chooses the case they review.** The server issues an assignment. There is no case search, no shareable case link, no public queue.
-- **A reviewer never sees partial votes**, other jurors' identities, the reporter's identity, or anyone's reputation.
-- **One qualified person, one vote.** Reputation affects eligibility and selection probability, never the weight of a vote inside a jury.
+- **A reviewer never sees partial votes**, other jurors' identities, the reporter's identity, or anyone's Ethos.
+- **One qualified person, one vote.** Ethos affects eligibility and selection probability, never the weight of a vote inside a jury.
 - **A published decision is never edited, only superseded.** An appeal creates a new revision.
 - **One penalty per incident.** A hundred reports about the same material produce one case and one consequence.
 - **Every effect is idempotent, explainable and reversible**, and carries the policy version it was decided under.
 - **Sensitive content never reaches logs, metrics or attestations.**
 - **Absence of consensus is neither guilt nor innocence.** `inconclusive` is its own outcome and never collapses into `no_violation`.
 - **`applicationId` comes from the credential, never from the request body.**
-- **No binding proof, no reputation effect.** An application emits a report; CrowdSource emits a decision.
+- **No binding proof, no Ethos effect.** An application emits a report; CrowdSource emits a decision.
 
 ## Workspaces
 
 | Package | Path | What it holds |
 |---|---|---|
-| [`@crowdsource.you/contracts`](https://www.npmjs.com/package/@crowdsource.you/contracts) | [`packages/contracts`](./packages/contracts) | The versioned contracts every surface agrees on, as Zod schemas and JSON Schema: case envelope, resources, taxonomy, policies, reviews, decisions, webhooks, reputation events |
+| [`@crowdsource.you/contracts`](https://www.npmjs.com/package/@crowdsource.you/contracts) | [`packages/contracts`](./packages/contracts) | The versioned contracts every surface agrees on, as Zod schemas and JSON Schema: case envelope, resources, taxonomy, policies, reviews, decisions, webhooks, Ethos events |
 | `@crowdsource/backend` | [`packages/backend`](./packages/backend) | PostgreSQL/Drizzle Express 5 modular monolith: RLS-scoped tenancy, ingestion, evidence, cases, sortition, review, consensus, decisions and webhook delivery |
 | `@crowdsource/reviewer` | [`packages/reviewer`](./packages/reviewer) | The reviewer app, Expo Router and React Native Web from one codebase |
 | `@crowdsource/console` | [`packages/console`](./packages/console) | Developer and Trust and Safety console, Expo Router on the web only |
@@ -142,14 +142,15 @@ Rebuild `contracts` before you believe a red type check. Every other package imp
 
 </details>
 
-## Reputation
+## Ethos
 
-CrowdSource also holds Oxy's one reputation system: a public, versioned catalog of
+CrowdSource also holds Ethos by Oxy, one system for every Oxy app and service (called
+Reputation until 2026-12-14): a public, versioned catalog of
 actions with fixed point tiers, an append-only ledger that explains every change, no
 deduction without a jury of five (three of every five agreeing), a fixed formula with no
 machine learning, source weights that money cannot move, collusion checks, and reads only
 for stated purposes with the person's consent. It ships off until the switches and legal
-gates are recorded. Start at [`docs/reputation/`](./docs/reputation/README.md).
+gates are recorded. Start at [`docs/ethos/`](./docs/ethos/README.md).
 
 ## How it fits the Oxy platform
 
@@ -157,21 +158,21 @@ CrowdSource is a product of its own, not a feature of any application that uses 
 
 Reviewers, developers and Trust and Safety staff sign in with their [Oxy](https://github.com/OxyHQ/oxy) account. The apps mount one `OxyProvider` from `@oxy.so/services` and the backend verifies sessions with `@oxy.so/core/server`, in one place, never an app local bearer parser. Applications calling the ingestion API use CrowdSource's own service credentials instead, and the two authentication surfaces never satisfy each other's routes.
 
-Reputation only ever moves in one direction. CrowdSource emits an authenticated event and Oxy Trust's own consequence engine decides the effect.
+Ethos only ever moves in one direction. CrowdSource emits an authenticated event and Oxy Trust's own consequence engine decides the effect.
 
 ## Documentation
 
 | Area | Contents |
 |---|---|
 | [Integration](./docs/integration.md) | Connecting an application end to end |
-| [Architecture](./docs/architecture) | The universal case envelope, appeals, reputation axes, the threat model, and where the implementation diverges from the plan |
+| [Architecture](./docs/architecture) | The universal case envelope, appeals, Ethos axes, the threat model, and where the implementation diverges from the plan |
 | [API](./docs/api) | The application, reviewer, console and webhook surfaces |
 | [Policies](./docs/policies) | The policy sets cases are decided under |
 | [Runbooks](./docs/runbooks) | Webhook dead letters, outbox backlog, a case that cannot empanel, audit trails |
 
-### Legal and reputation
+### Legal and Ethos
 
-The unified reputation system is **approved and not activated**: the code is deployed dark. It can be [activated outside the EU/EEA](./docs/reputation/activation.md); the EU/EEA stays gated off until the EU representative under GDPR Article 27 is appointed and the DPIA is closed, neither of which has happened. [`docs/reputation.md`](./docs/reputation.md) describes the approved design and where the code still differs; [`docs/reputation/`](./docs/reputation/README.md) describes the implementation.
+The unified Ethos system is **approved and not activated**: the code is deployed dark. It can be [activated outside the EU/EEA](./docs/ethos/activation.md); the EU/EEA stays gated off until the EU representative under GDPR Article 27 is appointed and the DPIA is closed, neither of which has happened. [`docs/ethos.md`](./docs/ethos.md) describes the approved design and where the code still differs; [`docs/ethos/`](./docs/ethos/README.md) describes the implementation.
 
 The v1.0 legal texts are published verbatim in [`docs/legal/`](./docs/legal/README.md) and on oxy.so:
 
@@ -181,10 +182,10 @@ The v1.0 legal texts are published verbatim in [`docs/legal/`](./docs/legal/READ
 | Privacy Notice | [`crowdsource-privacy.md`](./docs/legal/crowdsource-privacy.md) | [oxy.so/transparency/legal/crowdsource-privacy/](https://oxy.so/transparency/legal/crowdsource-privacy/) |
 | API Terms and DPA (template) | [`third-party-api-terms-and-dpa.md`](./docs/legal/third-party-api-terms-and-dpa.md) | [oxy.so/transparency/legal/crowdsource-api/](https://oxy.so/transparency/legal/crowdsource-api/) |
 | Points Catalog legal rules | [`catalog-legal-rules.md`](./docs/legal/catalog-legal-rules.md) | [oxy.so/transparency/legal/crowdsource-catalog/](https://oxy.so/transparency/legal/crowdsource-catalog/) |
-| Legal rules for integrators | [`docs-reputation-legal.md`](./docs/legal/docs-reputation-legal.md) | [oxy.so/transparency/legal/crowdsource-integrators/](https://oxy.so/transparency/legal/crowdsource-integrators/) |
+| Legal rules for integrators | [`docs-ethos-legal.md`](./docs/legal/docs-ethos-legal.md) | [oxy.so/transparency/legal/crowdsource-integrators/](https://oxy.so/transparency/legal/crowdsource-integrators/) |
 | Council collaboration agreement (template) | [`council-agreement.md`](./docs/legal/council-agreement.md) | [oxy.so/transparency/legal/crowdsource-council/](https://oxy.so/transparency/legal/crowdsource-council/) |
 
-Technical pages: [oxy.so/developers/docs/crowdsource/](https://oxy.so/developers/docs/crowdsource/) and [its reputation page](https://oxy.so/developers/docs/crowdsource/reputation/).
+Technical pages: [oxy.so/developers/docs/crowdsource/](https://oxy.so/developers/docs/crowdsource/) and [its Ethos page](https://oxy.so/developers/docs/crowdsource/ethos/).
 
 Instructions for AI coding agents live in [`AGENTS.md`](./AGENTS.md).
 

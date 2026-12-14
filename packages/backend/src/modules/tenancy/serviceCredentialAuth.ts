@@ -8,7 +8,7 @@ import {
   looksLikeOxyServiceToken,
   verifyOxyApplication,
 } from './oxyApplicationAuth';
-import { isApplicationScope, type Scope } from './scopes';
+import { holdsScope, isApplicationScope, type Scope } from './scopes';
 
 /**
  * The application-API authentication middleware.
@@ -65,7 +65,7 @@ function authenticateApplication(scope?: Scope): RequestHandler {
         scope &&
         (caller.authority === 'first_party'
           ? !isApplicationScope(scope)
-          : !caller.scopes.includes(scope))
+          : !holdsScope(caller.scopes, scope))
       ) {
         throw new ApiError('forbidden', `This endpoint requires the '${scope}' authority.`);
       }

@@ -30,7 +30,7 @@ import type { AssignmentDocument } from './assignment.collection';
  * UNVERIFIED ALLEGATION, the applicable policy and its rules, language, warnings
  * and sensitivity, and the tools to work with the material.
  *
- * HIDDEN: the number of reports, any reputation, prior votes or partial results,
+ * HIDDEN: the number of reports, any Ethos, prior votes or partial results,
  * the identity of other jurors, and the application's identity — a reviewer who
  * knows which product a case came from is a reviewer who knows its brand.
  *
@@ -155,7 +155,7 @@ function resourceBase(resource: Resource) {
     ...(resource.language === undefined ? {} : { language: resource.language }),
     ...(resource.createdAt === undefined ? {} : { createdAt: resource.createdAt }),
     /**
-     * Kept, and it is worth saying why: §9.1 hides the author's REPUTATION and
+     * Kept, and it is worth saying why: §9.1 hides the author's ETHOS and
      * IDENTITY, and this is neither. It is an envelope-scoped pseudonym (§13.5's
      * "a pseudonymous principal wherever one suffices") that resolves to nothing
      * outside this one case, and which of the resources share an author is

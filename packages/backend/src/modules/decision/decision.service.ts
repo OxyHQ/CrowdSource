@@ -14,7 +14,7 @@ import { retentionDueAt } from '../../domain/retention';
 import { newPublicId } from '../../utils/identifiers';
 import { cases } from '../cases/case.collection';
 import { isControlTenant } from '../controls/controlTenant';
-import { isIdentitySource } from '../reputation/civic/source';
+import { isIdentitySource } from '../ethos/civic/source';
 import { appendOutboxEvent, OUTBOX_EVENT_TYPES } from '../outbox/outbox.collection';
 import { decisions, type DecisionDocument, type DecisionJurySummary } from './decision.collection';
 
@@ -189,7 +189,7 @@ export async function publishDecision(input: PublishDecisionInput): Promise<Publ
         availableAt: retentionDueAt(input.now),
       });
 
-      // A civic case (the identity source's) also moves reputation, as separate work.
+      // A civic case (the identity source's) also moves Ethos, as separate work.
       if (civic) {
         await appendOutboxEvent(input.context, session, {
           type: OUTBOX_EVENT_TYPES.civicDecided,

@@ -35,8 +35,8 @@ const { nextSettlement, setControlCaseRateForTests, settledReliability } = await
   '../modules/controls/controlCases'
 );
 const { rewardAccurateControl } = await import('../modules/controls/controlReward');
-const { applySettings, clearSettings } = await import('./support/reputation');
-const { ledgerLinesOf } = await import('../db/postgres/repositories/reputation');
+const { applySettings, clearSettings } = await import('./support/ethos');
+const { ledgerLinesOf } = await import('../db/postgres/repositories/ethos');
 const { listControlItems } = await import('../db/postgres/repositories/controls');
 const { getPostgresDatabase } = await import('../db/postgres/database');
 const { sql } = await import('drizzle-orm');

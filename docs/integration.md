@@ -299,7 +299,7 @@ enforcement idempotent** — a redelivery landing on a second instance is not
 deduplicated by the default in-process store.
 
 CrowdSource never writes Oxy Trust and your application can never move a
-reputation figure directly. You emit a report; CrowdSource emits a decision.
+Ethos figure directly. You emit a report; CrowdSource emits a decision.
 
 ---
 

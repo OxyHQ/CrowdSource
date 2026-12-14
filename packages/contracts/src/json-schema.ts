@@ -42,7 +42,7 @@ import {
 } from './case-envelope.js';
 import { DecisionSchema } from './decisions.js';
 import { PolicySetVersionSchema } from './policies.js';
-import { ReputationEventSchema } from './reputation-events.js';
+import { EthosEventSchema } from './ethos-events.js';
 import { RelationSchema, ResourceSchema, ResourceSchemaRegistrationSchema } from './resources.js';
 import { RecusalSubmissionSchema, ReviewSubmissionSchema } from './reviews.js';
 import { KnownWebhookEventSchema, WebhookEventEnvelopeSchema } from './webhooks.js';
@@ -69,6 +69,8 @@ export const CONTRACT_JSON_SCHEMA_NAMES = [
   'community-note',
   'webhook-event-envelope',
   'known-webhook-event',
+  'ethos-event',
+  /** @deprecated The name `ethos-event` had before the rename; the same schema. */
   'reputation-event',
 ] as const;
 
@@ -100,7 +102,8 @@ export const CONTRACT_SCHEMAS: Record<ContractJsonSchemaName, z.ZodType> = {
   'community-note': CommunityNoteSchema,
   'webhook-event-envelope': WebhookEventEnvelopeSchema,
   'known-webhook-event': KnownWebhookEventSchema,
-  'reputation-event': ReputationEventSchema,
+  'ethos-event': EthosEventSchema,
+  'reputation-event': EthosEventSchema,
 };
 
 /** JSON Schema draft 2020-12, so `$defs` and `unevaluatedProperties` mean what integrators expect. */

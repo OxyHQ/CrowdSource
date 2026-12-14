@@ -6,7 +6,7 @@
  * layer only — "what does the material contain or represent?" — and it belongs
  * to CrowdSource. Whether that content violates anything is the second layer
  * (`policies.ts`, per tenant) and whether it should move global trust is the
- * third (`reputation-events.ts`). Nothing here may encode a single tenant's
+ * third (`ethos-events.ts`). Nothing here may encode a single tenant's
  * vocabulary.
  *
  * The code list is CLOSED. `other.policy_specific` and `other.unclassifiable`
@@ -186,12 +186,12 @@ export type FindingScope = z.infer<typeof FindingScopeSchema>;
 /**
  * Scopes that §11.7.5 allows to reach Oxy Trust.
  *
- * Exported as its own schema so `reputation-events.ts` states the rule in the
+ * Exported as its own schema so `ethos-events.ts` states the rule in the
  * type rather than re-checking it at runtime.
  */
-export const REPUTATION_ELIGIBLE_FINDING_SCOPES = ['oxy_network', 'identity_integrity'] as const;
-export const ReputationEligibleFindingScopeSchema = z.enum(REPUTATION_ELIGIBLE_FINDING_SCOPES);
-export type ReputationEligibleFindingScope = z.infer<typeof ReputationEligibleFindingScopeSchema>;
+export const ETHOS_ELIGIBLE_FINDING_SCOPES = ['oxy_network', 'identity_integrity'] as const;
+export const EthosEligibleFindingScopeSchema = z.enum(ETHOS_ELIGIBLE_FINDING_SCOPES);
+export type EthosEligibleFindingScope = z.infer<typeof EthosEligibleFindingScopeSchema>;
 
 /**
  * Who a finding attributes conduct to.

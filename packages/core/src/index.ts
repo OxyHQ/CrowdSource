@@ -109,6 +109,8 @@ export type { AidReviewRequestOptions } from './aidReviews.js';
 export { CommunityNotes } from './communityNotes.js';
 export type { CommunityNoteReadOptions, CommunityNoteRequestOptions } from './communityNotes.js';
 
+export { CrowdSourceEthosInputError, Ethos } from './ethos.js';
+export type { EthosRequestOptions } from './ethos.js';
 export { CrowdSourceReputationInputError, Reputation } from './reputation.js';
 export type { ReputationRequestOptions } from './reputation.js';
 

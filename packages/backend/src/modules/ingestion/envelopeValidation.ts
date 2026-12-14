@@ -32,7 +32,7 @@ import { ApiError } from '../../http/apiError';
  *   6. Principal references and binding proofs — the envelope schema resolves
  *      every reference inside the envelope and requires a `bindingProofId` on an
  *      `oxy_user` binding. VERIFYING that proof is §11.14 and belongs to the
- *      reputation bridge; until it exists, a binding proves nothing beyond its
+ *      Ethos bridge; until it exists, a binding proves nothing beyond its
  *      own presence, and no Oxy Trust effect can be emitted from one (§15.8).
  *   7. Internal URLs, dangerous schemes, executable resources — the scheme is
  *      the contract's (`http`/`https` only); the host is `assertNoUnsafeUrls`

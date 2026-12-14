@@ -42,9 +42,9 @@ import { appendOutboxEvent, OUTBOX_EVENT_TYPES } from '../outbox/outbox.collecti
  * calling service is acting for (`aidAuthority.ts`) — never a field of a body.
  * Somebody else's review is indistinguishable from one that does not exist.
  *
- * Nothing here, or anywhere under `modules/aid/`, reads reputation or writes to
- * the ledger, and no outcome gains or costs the applicant anything. Reputation
- * must never influence aid; `aidReputationBoundary.test.ts` holds the line.
+ * Nothing here, or anywhere under `modules/aid/`, reads Ethos or writes to
+ * the ledger, and no outcome gains or costs the applicant anything. Ethos
+ * must never influence aid; `aidEthosBoundary.test.ts` holds the line.
  */
 
 export interface Applicant {

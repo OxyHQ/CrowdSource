@@ -6,7 +6,7 @@
  * personhood decides it, and a draw refuses anybody Oxy does not hold to be real
  * (`eligibility.ts`). This number adds training and calibration to that, and
  * enters selection only through `selectionWeight`'s 0.05 coefficient (§8.4). It
- * is never a reputation and never touches the weight of a vote.
+ * is never an Ethos and never touches the weight of a vote.
  */
 
 /**

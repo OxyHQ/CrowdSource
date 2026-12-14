@@ -58,7 +58,7 @@
     "server.ts",
     "scripts/**/*.ts",
     "src/**/*.ts",
-    "src/modules/reputation/catalog/*.json",
+    "src/modules/ethos/catalog/*.json",
     "package.json"
   ],
   "exclude": ["dist", "src/__tests__", "**/*.test.ts", "**/*.spec.ts"],

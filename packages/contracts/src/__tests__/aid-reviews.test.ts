@@ -24,7 +24,7 @@ const request = {
   activity: [{ activityId: 'a1', description: 'Lost the job in March.', occurredOn: '2026-03-02' }],
 };
 
-/** Every profile, identity and reputation field the contract must have no room for. */
+/** Every profile, identity and Ethos field the contract must have no room for. */
 const FORBIDDEN = [
   'name',
   'displayName',
@@ -43,6 +43,9 @@ const FORBIDDEN = [
   'phone',
   'address',
   'dateOfBirth',
+  'ethos',
+  'ethosScore',
+  // Its name before the rename: still a figure, still refused.
   'reputation',
   'reputationScore',
   'trustTier',
@@ -69,7 +72,7 @@ describe('the aid review request', () => {
     expect(AidReviewRequestSchema.safeParse({ ...request, activity: [] }).success).toBe(true);
   });
 
-  it.each(places)('refuses any profile or reputation field on %s', (_where, withExtra) => {
+  it.each(places)('refuses any profile or Ethos field on %s', (_where, withExtra) => {
     for (const field of FORBIDDEN) {
       expect(AidReviewRequestSchema.safeParse(withExtra({ [field]: 'x' })).success, field).toBe(
         false,

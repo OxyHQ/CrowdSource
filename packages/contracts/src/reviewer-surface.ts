@@ -33,13 +33,13 @@
  *  - The **schema** is what the app parses the response WITH, and it is
  *    `.strict()` at every level. §9.1's hidden column has no field on any shape
  *    here, so a server that starts sending a report count or an author's
- *    reputation is REFUSED rather than having it quietly reach a screen. A type
+ *    Ethos is REFUSED rather than having it quietly reach a screen. A type
  *    cannot do that: types are gone at runtime, and the wire is where an
  *    unexpected field actually arrives.
  *
  * Strict is the right direction for this surface specifically. A reviewer seeing
  * a blank screen is a bug somebody fixes today; a reviewer seeing an author's
- * reputation is a bug nobody notices.
+ * Ethos is a bug nobody notices.
  *
  * ## What is deliberately NOT here
  *
@@ -47,7 +47,7 @@
  * a case id is not needed to judge material; more to the point, a case id on the
  * wire is a case id in a URL, and "nobody chooses the case they review" holds
  * because the assignment is the only handle. No reporter, no report count, no
- * reputation, no juror identity, no partial tally.
+ * Ethos, no juror identity, no partial tally.
  */
 
 import { z } from 'zod';
@@ -232,7 +232,7 @@ export type ReviewerAssetView = z.infer<typeof ReviewerAssetSchema>;
  *
  * `sha256` is absent, as above. `authorPrincipalRef` is PRESENT, and that is a
  * decision rather than an oversight: §9.1 hides the author's IDENTITY and
- * REPUTATION, and an envelope-scoped pseudonym (§13.5's "a pseudonymous
+ * ETHOS, and an envelope-scoped pseudonym (§13.5's "a pseudonymous
  * principal wherever one suffices") is neither. It resolves to nothing outside
  * this one case, and which resources share an author is exactly the context a
  * harassment allegation cannot be judged without.
@@ -467,7 +467,7 @@ export type ReviewerEligibilityRequirement = z.infer<typeof ReviewerEligibilityR
  * for both axes and this is the honest half of it.
  *
  * It is never anybody else's figure. §9.1 forbids a reviewer seeing another
- * person's reputation, and no shape on this surface could carry one.
+ * person's Ethos, and no shape on this surface could carry one.
  */
 export const ReviewerCategoryStandingSchema = z.strictObject({
   category: TaxonomyFamilySchema,

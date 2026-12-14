@@ -151,7 +151,7 @@ case never got a panel.
 - **No `Incident` table.** `cases.incident_id` is currently `null` on rows created
   by `modules/cases/case.service.ts`, so cross-tenant
   correlation of one piece of material across applications **does not exist**.
-  The reputation-effect index that would be built on it has nothing to be built
+  The ethos-effect index that would be built on it has nothing to be built
   on.
 
 ## Machine-checked claims

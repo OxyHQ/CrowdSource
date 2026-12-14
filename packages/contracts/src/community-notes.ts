@@ -5,7 +5,7 @@
  * post, a listing — shown to everyone once raters of DIFFERENT viewpoints agree
  * it is helpful. A separate mechanism from moderation: a note removes nothing,
  * restricts nothing and penalises nobody, never opens a case and never feeds a
- * decision or a reputation effect.
+ * decision or an Ethos effect.
  *
  * Strictness follows the package rule. Everything a tenant sends is strict:
  * a note is attacker-controlled text shown to every reader of the subject, and a

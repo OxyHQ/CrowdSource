@@ -23,7 +23,7 @@
 import { AidReviews } from './aidReviews.js';
 import { Cases, Decisions } from './cases.js';
 import { CommunityNotes } from './communityNotes.js';
-import { Reputation } from './reputation.js';
+import { Ethos } from './ethos.js';
 import { parseServiceKey, type ServiceCredential } from './credential.js';
 import { DEFAULT_BASE_URL } from './defaults.js';
 import { CrowdSourceConfigurationError } from './errors.js';
@@ -109,7 +109,12 @@ export class CrowdSource {
   /** Open, read and appeal an applicant's aid review (an `actingFor` client only). */
   readonly aidReviews: AidReviews;
   /** Report actions with their evidence, read a summary, bind a person's identity. */
-  readonly reputation: Reputation;
+  readonly ethos: Ethos;
+  /**
+   * @deprecated Renamed to {@link ethos}. The same instance, kept so code written
+   * before Reputation became Ethos keeps working.
+   */
+  readonly reputation: Ethos;
 
   constructor(options: CrowdSourceOptions = {}) {
     /**
@@ -167,7 +172,7 @@ export class CrowdSource {
     // Never the Oxy service transport here: it would present this service's own
     // identity on a route that must see only the person's.
     const personFetch = options.fetch ?? globalThis.fetch;
-    this.reputation = new Reputation({
+    this.ethos = new Ethos({
       transport,
       applicationId: this.applicationId,
       asPerson: (userAccessToken) =>
@@ -179,6 +184,7 @@ export class CrowdSource {
           fetch: personFetch,
         }),
     });
+    this.reputation = this.ethos;
   }
 }
 

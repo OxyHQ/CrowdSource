@@ -41,7 +41,7 @@ function trustRow(
   return {
     organizationId: ORGANIZATION_ID,
     standing: 'sandbox',
-    globalReputationEffectsAllowed: false,
+    globalEthosEffectsAllowed: false,
     evidenceIntegrity: null,
     identityBindingReliability: null,
     policyQuality: null,
@@ -140,7 +140,7 @@ describe('moving a standing', () => {
 
     const updated = await appTrust.updateStanding(database.db, 'app_move', {
       standing: 'trusted',
-      globalReputationEffectsAllowed: true,
+      globalEthosEffectsAllowed: true,
       lastStandingReason: 'promotion_review_passed',
       standingChangedAt: now,
       standingChangedByOxyUserId: 'oxy_staff_1',
@@ -148,7 +148,7 @@ describe('moving a standing', () => {
 
     /** The post-image, not the pre-image — the caller returns this to the operator. */
     expect(updated?.standing).toBe('trusted');
-    expect(updated?.globalReputationEffectsAllowed).toBe(true);
+    expect(updated?.globalEthosEffectsAllowed).toBe(true);
     expect(updated?.lastStandingReason).toBe('promotion_review_passed');
     expect(updated?.standingChangedAt?.getTime()).toBe(now.getTime());
     expect(updated?.standingChangedByOxyUserId).toBe('oxy_staff_1');
@@ -157,7 +157,7 @@ describe('moving a standing', () => {
   it('answers null for an application that has no trust row', async () => {
     const updated = await appTrust.updateStanding(database.db, 'app_absent', {
       standing: 'trusted',
-      globalReputationEffectsAllowed: true,
+      globalEthosEffectsAllowed: true,
       lastStandingReason: 'promotion_review_passed',
       standingChangedAt: new Date(),
       standingChangedByOxyUserId: null,

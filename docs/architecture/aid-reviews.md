@@ -3,14 +3,14 @@
 A person who was refused aid can ask a jury to look again. Code:
 `packages/backend/src/modules/aid/`; routes: [`../api/aid.md`](../api/aid.md).
 
-## The legal limit: reputation never influences aid
+## The legal limit: Ethos never influences aid
 
-Nothing an aid review runs reads reputation, and nothing about it is written to
+Nothing an aid review runs reads Ethos, and nothing about it is written to
 the ledger: no gain and no loss to anybody, whatever the outcome. Its jurors are
 not rewarded, no control case is attached to its panel, and its decisions live in
-their own tables, where no reputation rule that needs a decision can find them.
-`aidReputationBoundary.test.ts` fails the build if anything reachable from the
-module imports reputation code, or if the ledger imports aid, and the
+their own tables, where no Ethos rule that needs a decision can find them.
+`aidEthosBoundary.test.ts` fails the build if anything reachable from the
+module imports Ethos code, or if the ledger imports aid, and the
 integration test counts the ledger before and after with scoring on.
 
 ## Lifecycle

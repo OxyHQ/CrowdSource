@@ -4,7 +4,7 @@ import {
   APPLICATION_STANDINGS,
   type ApplicationTrustDocument,
 } from '../modules/trust/applicationTrust.collection';
-import { mayProduceGlobalReputationEffects } from '../modules/trust/applicationTrust.service';
+import { mayProduceGlobalEthosEffects } from '../modules/trust/applicationTrust.service';
 import { QUOTAS_BY_STANDING, quotaFor, wouldExceedDailyReports } from '../modules/trust/quota';
 import { isCreationContention } from '../modules/ingestion/report.service';
 
@@ -23,7 +23,7 @@ function trustRow(overrides: Partial<ApplicationTrustDocument>): ApplicationTrus
     organizationId: 'org_00000000000000000000000000000000',
     applicationId: 'app_00000000000000000000000000000000',
     standing: 'sandbox',
-    globalReputationEffectsAllowed: false,
+    globalEthosEffectsAllowed: false,
     evidenceIntegrity: null,
     identityBindingReliability: null,
     policyQuality: null,
@@ -46,9 +46,9 @@ describe('the quota table', () => {
     }
   });
 
-  it('permits global reputation effects at exactly one standing (§16.2)', () => {
+  it('permits global Ethos effects at exactly one standing (§16.2)', () => {
     const permitted = APPLICATION_STANDINGS.filter(
-      (standing) => QUOTAS_BY_STANDING[standing].globalReputationEffects,
+      (standing) => QUOTAS_BY_STANDING[standing].globalEthosEffects,
     );
     expect(permitted).toEqual(['trusted']);
   });
@@ -83,11 +83,11 @@ describe('the daily report boundary', () => {
   });
 });
 
-describe('the global reputation effects gate', () => {
+describe('the global Ethos effects gate', () => {
   it('needs both the standing and the flag', () => {
     expect(
-      mayProduceGlobalReputationEffects(
-        trustRow({ standing: 'trusted', globalReputationEffectsAllowed: true }),
+      mayProduceGlobalEthosEffects(
+        trustRow({ standing: 'trusted', globalEthosEffectsAllowed: true }),
       ),
     ).toBe(true);
 
@@ -95,8 +95,8 @@ describe('the global reputation effects gate', () => {
     // the flag separately, and promoting for throughput while identity binding is under
     // review is a real situation.
     expect(
-      mayProduceGlobalReputationEffects(
-        trustRow({ standing: 'trusted', globalReputationEffectsAllowed: false }),
+      mayProduceGlobalEthosEffects(
+        trustRow({ standing: 'trusted', globalEthosEffectsAllowed: false }),
       ),
     ).toBe(false);
   });
@@ -109,9 +109,7 @@ describe('the global reputation effects gate', () => {
      */
     for (const standing of ['sandbox', 'restricted'] as const) {
       expect(
-        mayProduceGlobalReputationEffects(
-          trustRow({ standing, globalReputationEffectsAllowed: true }),
-        ),
+        mayProduceGlobalEthosEffects(trustRow({ standing, globalEthosEffectsAllowed: true })),
         standing,
       ).toBe(false);
     }

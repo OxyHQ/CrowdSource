@@ -110,7 +110,11 @@ with `crowdSourceForOxyService(oxy, { actingFor: { accountId: applicantUserId } 
 The result arrives as the `aid_review.decided` webhook and from `get`. See
 [the API](https://github.com/OxyHQ/CrowdSource/blob/main/docs/api/aid.md).
 
-## Reputation
+## Ethos
+
+Ethos by Oxy, the one record a person has across every Oxy app and service. It was called
+Reputation before `@crowdsource.you/core` 5.5: `client.reputation`, `Reputation` and the
+other old names remain as deprecated aliases of the same objects.
 
 Your application says **what happened** and shows its evidence. It never says what that is
 worth: there is no field for points, and an event carrying one is refused before it is sent.
@@ -118,12 +122,12 @@ worth: there is no field for points, and an event carrying one is refused before
 ```ts
 // When the person signs in, with THEIR access token. No deduction can follow from an
 // action older than this proof.
-await crowdsource.reputation.bindIdentity(userAccessToken);
+await crowdsource.ethos.bindIdentity(userAccessToken);
 
 // From your outbox, when the thing happened.
-await crowdsource.reputation.report({
+await crowdsource.ethos.report({
   userId: post.authorOxyUserId,
-  ruleId: 'content_published',        // a key from crowdsource.reputation.rules()
+  ruleId: 'content_published',        // a key from crowdsource.ethos.rules()
   sourceEventId: `post.${post.id}`,   // your id for the event: a retry never pays twice
   evidence: { kind: 'signed_event', reference: post.id },
   actorId: voterOxyUserId,            // when somebody else caused it
@@ -137,19 +141,19 @@ await crowdsource.reputation.report({
   `restore()` gives one back.
 - `balanceOf(userId)` returns `total`, `trustTier` and `reviewableByJury`. A third party
   names a `purpose` and needs the person's consent, and may never name `housing`: only
-  Oxy's own services may use reputation for access to housing.
+  Oxy's own services may use Ethos for access to housing.
 - Oxy's identity service alone also has `reportVouch()` and `reportIdentitySignals()`.
 - The service limits the rate per application; a `429` is retried after the time it names.
-- **A person's region can refuse an event for good.** While Oxy has reputation off for the
+- **A person's region can refuse an event for good.** While Oxy has Ethos off for the
   EU/EEA, anybody there, or not yet resolved, answers `403` and
   `error.isRegionNotEligible` is `true`. Nothing was recorded and `retryable` is `false`:
   **drop the event**. `bindIdentity` gets the same answer; ignore it at sign-in.
-- **Reputation is switched off for now** and answers `503`, which is `retryable`: keep the
+- **Ethos is switched off for now** and answers `503`, which is `retryable`: keep the
   event queued.
 
 The rules, limits and legal conditions are in
-[`docs/reputation/`](https://github.com/OxyHQ/CrowdSource/tree/main/docs/reputation) and
-<https://oxy.so/developers/docs/crowdsource/reputation/>.
+[`docs/ethos/`](https://github.com/OxyHQ/CrowdSource/tree/main/docs/ethos) and
+<https://oxy.so/developers/docs/crowdsource/ethos/>.
 
 ## Environment
 

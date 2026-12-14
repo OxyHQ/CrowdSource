@@ -22,13 +22,13 @@ The four integration packages target **near-zero configuration**, which is a pro
 A **modular monolith**, deliberately — not microservices. Module boundaries are explicit so a module can be extracted later (evidence processing, webhook delivery and sortition first), but nothing is deployed separately.
 
 - `src/app.ts` builds the HTTP application and opens no connections, starts no timers and registers no process handlers. `server.ts` owns all of that. Keep that split: it is what lets the application be tested without a runtime around it.
-- Modules mount in `src/app.ts` as they are built: tenancy, ingestion, evidence, cases, policy registry, triage, sortition, review, consensus, decision, webhook delivery, reputation bridge, operations.
+- Modules mount in `src/app.ts` as they are built: tenancy, ingestion, evidence, cases, policy registry, triage, sortition, review, consensus, decision, webhook delivery, Ethos bridge, operations.
 - Cross-module communication goes through the **outbox** (see the invariant below). Never call another module's service directly across that boundary.
 - Every consumer is at-least-once. Record the processed event id or rely on an equivalent unique index; the domain must tolerate replay.
 
 ### BullMQ is dispatch. It is NEVER the durable record.
 
-The plan specified SQS: replicated, durable, with DLQs. What CrowdSource actually runs is a single-node `cache.t4g.micro` Valkey — **no replica, no failover, no snapshots** — shared with six live backends and running `maxmemory-policy=noeviction`. A node replacement (routine AWS maintenance counts) or an out-of-memory condition loses or refuses queued jobs: case ingestion, webhook delivery, consensus recalculation, retention, reputation effects.
+The plan specified SQS: replicated, durable, with DLQs. What CrowdSource actually runs is a single-node `cache.t4g.micro` Valkey — **no replica, no failover, no snapshots** — shared with six live backends and running `maxmemory-policy=noeviction`. A node replacement (routine AWS maintenance counts) or an out-of-memory condition loses or refuses queued jobs: case ingestion, webhook delivery, consensus recalculation, retention, Ethos effects.
 
 That is survivable ONLY because of the outbox, so with this queue the outbox is load-bearing rather than good practice:
 
@@ -86,7 +86,7 @@ These PostgreSQL unique indexes/constraints are **required** — every one of th
 - `applicationId + noteId + raterPrincipalId` on ratings and assignments — one rating, and one live assignment, per rater per note.
 - `applicationId + noteId + revision` — one community note status revision per number.
 - `webhookEndpointId + eventId` — one logical delivery, many attempts.
-- `incidentId + principalId + effectType + decisionRevision` — one reputation effect per incident and revision.
+- `incidentId + principalId + effectType + decisionRevision` — one Ethos effect per incident and revision.
 - Plus operational indexes: case `status + priority + createdAt`, and the reviewer eligibility dimensions (category, language, state, sensitivity).
 
 ### Reviewer test isolation is a registry, not a convention

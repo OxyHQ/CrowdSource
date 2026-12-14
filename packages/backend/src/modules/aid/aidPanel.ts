@@ -82,7 +82,7 @@ export function servingAidSeats(seats: readonly AidAssignmentRow[]): AidAssignme
 /**
  * A juror's measured judgement across the families they are measured in. An aid
  * review has no family of its own, and this is the juror's reliability, never
- * anybody's reputation.
+ * anybody's Ethos.
  */
 function generalReliability(profile: ReviewerProfileDocument): number {
   const values = Object.values(profile.reliabilityByCategory);

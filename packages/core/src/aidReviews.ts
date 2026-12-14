@@ -24,7 +24,7 @@ import type { Transport } from './transport.js';
  *
  * The material is the denial reason, the need criteria applied and the activity
  * the applicant chose to submit. There is no field for a name, a handle, a
- * profile, a photo or any reputation figure, and the texts must not carry one
+ * profile, a photo or any Ethos figure, and the texts must not carry one
  * either.
  */
 

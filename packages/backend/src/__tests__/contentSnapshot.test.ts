@@ -13,7 +13,7 @@ import {
  * reports about different material do not.**
  *
  * Get the first wrong and §15.3's acceptance case becomes two cases, two juries
- * and — through the reputation bridge — two consequences for one incident. Get
+ * and — through the Ethos bridge — two consequences for one incident. Get
  * the second wrong and an edited post is judged on the version it used to be.
  * Neither failure is visible from the outside until a case has already been
  * decided, which is why the exclusions are asserted here field by field rather

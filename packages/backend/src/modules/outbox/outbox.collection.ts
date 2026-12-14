@@ -58,8 +58,8 @@ export const OUTBOX_EVENT_TYPES = {
   /** A decision was published for a case revision (§10.6's `case.decided`). */
   caseDecided: 'case.decided',
   /**
-   * A case the identity source filed was decided: it has reputation consequences of
-   * its own (`modules/reputation/civic`). Written in the decision's transaction.
+   * A case the identity source filed was decided: it has Ethos consequences of
+   * its own (`modules/ethos/civic`). Written in the decision's transaction.
    */
   civicDecided: 'civic.decided',
   /**
@@ -105,7 +105,7 @@ export const OUTBOX_EVENT_TYPES = {
   communityNoteStatusChanged: 'community_note.status_changed',
   /** A graded control vote, due at the next weekly settlement. */
   controlSettlementDue: 'control.settlement_due',
-  /** A settled right answer, owed to the reputation ledger. */
+  /** A settled right answer, owed to the Ethos ledger. */
   controlJurorAccurate: 'control.juror_accurate',
   /** An aid review has seats to draw. */
   aidPanelNeeded: 'aid_review.panel_needed',

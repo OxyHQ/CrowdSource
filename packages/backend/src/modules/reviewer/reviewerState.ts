@@ -14,7 +14,7 @@ import { REVIEWER_STATES, type ReviewerState } from '@crowdsource.you/contracts'
  * ## Why the vocabulary could not be borrowed from Oxy
  *
  * Oxy's civic validator selects on
- * `ReputationBalance.trustTier` and nothing else, and a production check of that
+ * `EthosBalance.trustTier` and nothing else, and a production check of that
  * pool found: zero accounts at `trusted`, zero at `high_trust`, an eligible
  * population of five internal accounts qualifying only through `User.verified`,
  * and twenty of twenty-one civic validation requests expired having never

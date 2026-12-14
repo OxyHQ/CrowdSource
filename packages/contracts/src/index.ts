@@ -22,9 +22,9 @@
  *   * **Outbound to a tenant — loose.** Decisions, webhook envelopes and event
  *     payloads pass unknown fields through, so a newer CrowdSource never breaks
  *     an older client and a receiver that persists `event.data` keeps all of it.
- *   * **Internal, to Oxy Trust — strict.** The reputation event carries no
+ *   * **Internal, to Oxy Trust — strict.** The Ethos event carries no
  *     resource ids and no free text on purpose; an unrecognised field is how
- *     content reaches a reputation ledger. The `.v1` in the event type is what
+ *     content reaches an Ethos ledger. The `.v1` in the event type is what
  *     handles evolution there.
  *
  * Open bags (`metadata`, custom payloads, registered JSON Schemas) are the
@@ -46,6 +46,7 @@ export * from './appeals.js';
 export * from './community-notes.js';
 export * from './aid-reviews.js';
 export * from './webhooks.js';
-export * from './reputation-events.js';
+export * from './ethos-events.js';
+export * from './ethos.js';
 export * from './reputation.js';
 export * from './json-schema.js';

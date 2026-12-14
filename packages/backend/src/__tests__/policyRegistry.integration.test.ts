@@ -180,7 +180,7 @@ describe('registering and publishing a tenant policy version', () => {
             id: 'tenant.executable.rule',
             title: 'Evaluate this',
             taxonomyCodes: ['integrity.spam'],
-            expression: 'context.reporterReputation > 0.8',
+            expression: 'context.reporterEthos > 0.8',
           },
         ],
       }),

@@ -33,14 +33,14 @@ were given their rows by migration `0035`.
 | The hold on evidence files (`removal_pending`, released at Oxy by the [reference worker](evidence-files.md)) | The file ids |
 | An aid review's denial, criteria, activity, appeal statement, votes and draws | Its outcome and statement of reasons, and the consent record |
 
-Reputation ledger entries never held case content and are not touched. Erasing a
+Ethos ledger entries never held case content and are not touched. Erasing a
 person's account is a separate path ([account erasure](account-erasure.md)).
 
 ## Afterwards
 
 - An appeal is refused (`409`): there is nothing left for a jury to read.
 - A later report of the same material opens a new case.
-- A reputation event citing the decision is refused, because the case no longer
+- An Ethos event citing the decision is refused, because the case no longer
   names anybody. Nothing is deducted on evidence that cannot be checked.
 
 ## Watching it

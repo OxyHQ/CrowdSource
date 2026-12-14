@@ -29,7 +29,7 @@ import { reportsReceivedOn } from './usageCounter.collection';
  * it could be in that still lets it work, which is exactly `sandbox`. Throwing
  * would take ingestion down for every application provisioned before this module
  * existed; assuming `trusted` would hand an unreviewed application the power to
- * move a reputation figure.
+ * move an Ethos figure.
  */
 function sandboxDefault(
   organizationId: string,
@@ -40,7 +40,7 @@ function sandboxDefault(
     organizationId,
     applicationId,
     standing: 'sandbox',
-    globalReputationEffectsAllowed: false,
+    globalEthosEffectsAllowed: false,
     evidenceIntegrity: null,
     identityBindingReliability: null,
     policyQuality: null,
@@ -101,16 +101,16 @@ export async function quotaForApplication(context: TenantContext): Promise<Appli
  *
  * Two conditions, and the standing one is not redundant: it makes §16.2's "una
  * aplicación sandbox no puede producir efectos globales" true even if a stored flag
- * is ever wrong — a row that somehow carries `globalReputationEffectsAllowed` while
+ * is ever wrong — a row that somehow carries `globalEthosEffectsAllowed` while
  * sitting in `sandbox` still answers false.
  *
- * Nothing calls this yet. The reputation bridge is not built, and the point of
+ * Nothing calls this yet. The Ethos bridge is not built, and the point of
  * defining it now is that when it is, the answer is already one function with a
  * test on it rather than a judgement made at the moment the first effect is about
  * to be written.
  */
-export function mayProduceGlobalReputationEffects(trust: ApplicationTrustDocument): boolean {
-  return trust.standing === 'trusted' && trust.globalReputationEffectsAllowed;
+export function mayProduceGlobalEthosEffects(trust: ApplicationTrustDocument): boolean {
+  return trust.standing === 'trusted' && trust.globalEthosEffectsAllowed;
 }
 
 /**
@@ -159,7 +159,7 @@ export interface StandingChange {
   /** The staff member making the change, for the §13.2 audit question. */
   readonly byOxyUserId: string;
   /**
-   * Whether global reputation effects are permitted at the new standing.
+   * Whether global Ethos effects are permitted at the new standing.
    *
    * Defaults to what the standing's quota allows. An operator may WITHHOLD the
    * power at a standing that permits it — §11.13 lists the flag separately from
@@ -167,7 +167,7 @@ export interface StandingChange {
    * still under review is a real situation — but never grant it beyond the table,
    * which is enforced below rather than trusted.
    */
-  readonly globalReputationEffectsAllowed?: boolean;
+  readonly globalEthosEffectsAllowed?: boolean;
 }
 
 /**
@@ -183,8 +183,8 @@ export async function setApplicationStanding(
     throw new ApiError('not_found', 'No such application.');
   }
 
-  const permitted = quotaFor(change.standing).globalReputationEffects;
-  const requested = change.globalReputationEffectsAllowed ?? permitted;
+  const permitted = quotaFor(change.standing).globalEthosEffects;
+  const requested = change.globalEthosEffectsAllowed ?? permitted;
   const now = new Date();
 
   await applicationTrust.updateOne(
@@ -193,7 +193,7 @@ export async function setApplicationStanding(
       standing: change.standing,
       // `&&` and not the requested value: a standing whose table forbids global
       // effects can never be talked into permitting them, whatever was asked for.
-      globalReputationEffectsAllowed: requested && permitted,
+      globalEthosEffectsAllowed: requested && permitted,
       lastStandingReason: change.reason,
       standingChangedAt: now,
       standingChangedByOxyUserId: change.byOxyUserId,

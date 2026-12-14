@@ -65,7 +65,7 @@ export const PolicyVersionSchema = z
  * The version of the Oxy Conduct Policy every decision is stamped with (§6.4).
  *
  * §6.1 assigns the third layer — "should this conduct affect global Oxy trust?"
- * — to the Oxy Conduct Policy, evaluated by the Reputation Bridge. That bridge
+ * — to the Oxy Conduct Policy, evaluated by the Ethos Bridge. That bridge
  * does not exist yet, and this constant is deliberately NOT a promise that it
  * does. What it is: the label a decision published today records, so that when
  * the bridge arrives it can tell which conduct policy a historical decision was
@@ -74,7 +74,7 @@ export const PolicyVersionSchema = z
  * without a version on every decision from the first one.
  *
  * The value is Appendix B's. It is pinned here, in the package both the
- * decision DTO and the reputation event import, so the two cannot drift into
+ * decision DTO and the Ethos event import, so the two cannot drift into
  * describing the same decision under two different conduct policies.
  */
 export const OXY_CONDUCT_POLICY_VERSION = 'oxy.2026.1';
@@ -98,7 +98,7 @@ export type CasePolicyRef = z.infer<typeof CasePolicyRefSchema>;
  *
  * Field names follow Appendix B (`taxonomy`), which is the reference Decision.
  * §6.4's prose calls the same field `universalTaxonomyVersion` and §11.6's
- * internal event calls it `universal`; see `ReputationPolicyVersionsSchema` for
+ * internal event calls it `universal`; see `EthosPolicyVersionsSchema` for
  * why both spellings survive.
  */
 export const DecisionPolicyVersionsSchema = z.looseObject({
@@ -109,7 +109,7 @@ export const DecisionPolicyVersionsSchema = z.looseObject({
 export type DecisionPolicyVersions = Closed<z.infer<typeof DecisionPolicyVersionsSchema>>;
 
 /**
- * The same three versions as carried by the internal reputation event (§11.6).
+ * The same three versions as carried by the internal Ethos event (§11.6).
  *
  * §11.6 spells the first key `universal` where Appendix B spells it `taxonomy`.
  * Both are reference payloads in the approved plan and both are load-bearing
@@ -119,12 +119,12 @@ export type DecisionPolicyVersions = Closed<z.infer<typeof DecisionPolicyVersion
  * event contract is agreed with OxyHQServices — it is called out in the package
  * README as the single naming inconsistency the contract preserves on purpose.
  */
-export const ReputationPolicyVersionsSchema = z.strictObject({
+export const EthosPolicyVersionsSchema = z.strictObject({
   universal: PolicyVersionSchema,
   application: PolicyVersionSchema,
   oxyConduct: PolicyVersionSchema,
 });
-export type ReputationPolicyVersions = z.infer<typeof ReputationPolicyVersionsSchema>;
+export type EthosPolicyVersions = z.infer<typeof EthosPolicyVersionsSchema>;
 
 /** §6.4: a draft may be edited, a published version may not. */
 export const POLICY_SET_STATUSES = ['draft', 'published'] as const;

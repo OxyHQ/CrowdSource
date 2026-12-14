@@ -126,7 +126,7 @@ export async function listRecentReports(db: TenantScopedHandle, limit = 50) {
   return await db.select().from(reports).orderBy(desc(reports.receivedAt)).limit(limit);
 }
 
-/** The delivered envelopes of every report on one case. The reputation ledger reads whom they bind. */
+/** The delivered envelopes of every report on one case. The Ethos ledger reads whom they bind. */
 export async function listEnvelopesForCase(
   db: TenantScopedHandle,
   caseId: string,

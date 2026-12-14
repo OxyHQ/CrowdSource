@@ -112,7 +112,7 @@ export interface ModerationSubjectProvider {
    * legitimate subject type, and an application whose own surfaces are what a
    * jury would judge may well register one. What it is not is a way to have
    * somebody's Oxy account sanctioned — an application can never move a
-   * reputation figure directly, and cross-application hand-off is a design
+   * Ethos figure directly, and cross-application hand-off is a design
    * question the contract does not answer yet. Registering no provider for a
    * reported account is a supported answer: the report is still stored, and
    * still counted, it simply never leaves.

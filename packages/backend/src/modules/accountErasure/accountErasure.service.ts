@@ -30,7 +30,7 @@ import type { AccountErasureSource } from '../../db/postgres/schema/accountErasu
 import { withTenant } from '../../db/postgres/withTenant';
 import { createTenantContext, type TenantContext } from '../../db/tenantScope';
 import { withTransaction } from '../../db/transaction';
-import { eraseReputation } from '../reputation/reputation.service';
+import { eraseEthos } from '../ethos/ethos.service';
 import { logger } from '../../utils/logger';
 import { principalReporterKey, reporterFingerprint } from '../cases/case.service';
 import { ERASED_ACCOUNT, ERASED_PREFIX, erasedRowIdentity } from './erasedIdentity';
@@ -206,19 +206,19 @@ export async function eraseAccount(
   });
 
   await withTransaction(async (tx) => {
-    const reputation = await eraseReputation(tx, oxyUserId, ERASED_ACCOUNT);
-    add(counts, 'reputation.transactionsDeleted', reputation.transactionsDeleted);
-    add(counts, 'reputation.actorsDetached', reputation.actorsDetached);
-    add(counts, 'reputation.balancesDeleted', reputation.balancesDeleted);
-    add(counts, 'reputation.subjectsDeleted', reputation.subjectsDeleted);
-    add(counts, 'reputation.consentsDeleted', reputation.consentsDeleted);
-    add(counts, 'reputation.flagsDeleted', reputation.flagsDeleted);
-    add(counts, 'reputation.recordersReplaced', reputation.recordersReplaced);
-    add(counts, 'reputation.linksDeleted', reputation.linksDeleted);
-    add(counts, 'reputation.effectsDeleted', reputation.effectsDeleted);
-    add(counts, 'reputation.bindingsDeleted', reputation.bindingsDeleted);
-    add(counts, 'reputation.vouchesDeleted', reputation.vouchesDeleted);
-    add(counts, 'reputation.civicHistoryDeleted', reputation.civicHistoryDeleted);
+    const ethos = await eraseEthos(tx, oxyUserId, ERASED_ACCOUNT);
+    add(counts, 'ethos.transactionsDeleted', ethos.transactionsDeleted);
+    add(counts, 'ethos.actorsDetached', ethos.actorsDetached);
+    add(counts, 'ethos.balancesDeleted', ethos.balancesDeleted);
+    add(counts, 'ethos.subjectsDeleted', ethos.subjectsDeleted);
+    add(counts, 'ethos.consentsDeleted', ethos.consentsDeleted);
+    add(counts, 'ethos.flagsDeleted', ethos.flagsDeleted);
+    add(counts, 'ethos.recordersReplaced', ethos.recordersReplaced);
+    add(counts, 'ethos.linksDeleted', ethos.linksDeleted);
+    add(counts, 'ethos.effectsDeleted', ethos.effectsDeleted);
+    add(counts, 'ethos.bindingsDeleted', ethos.bindingsDeleted);
+    add(counts, 'ethos.vouchesDeleted', ethos.vouchesDeleted);
+    add(counts, 'ethos.civicHistoryDeleted', ethos.civicHistoryDeleted);
   });
 
   const reviewerId = await findReviewerIdByOxyUserId(db, oxyUserId);

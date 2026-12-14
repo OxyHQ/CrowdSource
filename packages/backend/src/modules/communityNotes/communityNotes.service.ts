@@ -50,7 +50,7 @@ import { SCORING_ALGORITHM_VERSION, scoreNotes, type ScoringRating } from './sco
  * Community notes (the community notes ADR): writing, withdrawing, drawing notes to rate, rating,
  * the reads an application needs, and the rescore a rating triggers.
  *
- * Nothing here opens a case, feeds a decision or produces a reputation effect —
+ * Nothing here opens a case, feeds a decision or produces an Ethos effect —
  * notes are a separate mechanism from moderation, and the only modules this one
  * touches are the outbox and the audit trail.
  */

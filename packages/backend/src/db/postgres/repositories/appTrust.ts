@@ -100,7 +100,7 @@ export async function insertSandboxDefaultIfAbsent(
 /** Everything a standing change writes. */
 export interface StandingPatch {
   readonly standing: string;
-  readonly globalReputationEffectsAllowed: boolean;
+  readonly globalEthosEffectsAllowed: boolean;
   readonly lastStandingReason: string;
   readonly standingChangedAt: Date;
   readonly standingChangedByOxyUserId: string | null;

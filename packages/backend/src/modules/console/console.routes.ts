@@ -11,7 +11,7 @@ import { createTenantContext } from '../../db/tenantScope';
 import { ApiError } from '../../http/apiError';
 import { isPublicId } from '../../utils/identifiers';
 import { appendAuditEvent } from '../audit/audit.collection';
-import { APPLICATION_SCOPES } from '../tenancy/scopes';
+import { APPLICATION_SCOPES, canonicalScope } from '../tenancy/scopes';
 import {
   createApplication,
   issueApplicationCredential,
@@ -20,6 +20,7 @@ import {
 } from '../tenancy/provisioning.service';
 import { applications } from '../tenancy/tenancy.collections';
 import { applicationTrustFor, quotaForApplication } from '../trust/applicationTrust.service';
+import { quotaView } from '../trust/quota';
 import {
   findTenantDelivery,
   listTenantDeliveries,
@@ -100,8 +101,13 @@ const GrantMemberSchema = z.strictObject({
   role: z.enum(CONSOLE_ROLES),
 });
 
+function canonicalScopeOf(value: unknown): unknown {
+  return typeof value === 'string' ? canonicalScope(value) : value;
+}
+
 const IssueCredentialSchema = z.strictObject({
-  scopes: z.array(z.enum(APPLICATION_SCOPES)).min(1),
+  // A retired spelling is accepted and read as its successor.
+  scopes: z.array(z.preprocess(canonicalScopeOf, z.enum(APPLICATION_SCOPES))).min(1),
   expiresInDays: z.number().int().min(1).max(3650).optional(),
 });
 
@@ -358,7 +364,9 @@ consoleRouter.get(
         name: application.name,
         status: application.status,
         standing: trust.standing,
-        globalReputationEffectsAllowed: trust.globalReputationEffectsAllowed,
+        globalEthosEffectsAllowed: trust.globalEthosEffectsAllowed,
+        /** @deprecated The name of `globalEthosEffectsAllowed` before the rename. */
+        globalReputationEffectsAllowed: trust.globalEthosEffectsAllowed,
         createdAt: application.createdAt.toISOString(),
       });
     }
@@ -432,7 +440,9 @@ consoleRouter.get(
       role,
       trust: {
         standing: trust.standing,
-        globalReputationEffectsAllowed: trust.globalReputationEffectsAllowed,
+        globalEthosEffectsAllowed: trust.globalEthosEffectsAllowed,
+        /** @deprecated The name of `globalEthosEffectsAllowed` before the rename. */
+        globalReputationEffectsAllowed: trust.globalEthosEffectsAllowed,
         /**
          * `null` where nothing measures the signal yet — see the collection for why
          * these are not zeros. The console renders an absent value as absent rather
@@ -445,7 +455,7 @@ consoleRouter.get(
         standingChangedAt: trust.standingChangedAt?.toISOString() ?? null,
         updatedAt: trust.updatedAt.toISOString(),
       },
-      quota,
+      quota: quotaView(quota),
     });
   },
 );
@@ -497,7 +507,7 @@ consoleRouter.post(
 
     /**
      * Privileged scopes cannot be requested here at all — the schema's enum is
-     * `APPLICATION_SCOPES`, so `reputation:moderation:apply` fails validation before
+     * `APPLICATION_SCOPES`, so `ethos:moderation:apply` fails validation before
      * `issueApplicationCredential` even sees it. That function refuses them too,
      * which is the point: §13.2's "los scopes privilegiados no son self grantable"
      * holds at the transport AND in the domain, so neither one being wrong is enough.

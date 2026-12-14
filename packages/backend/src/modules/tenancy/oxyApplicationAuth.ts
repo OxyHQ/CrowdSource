@@ -5,6 +5,7 @@ import { createTenantContext } from '../../db/tenantScope';
 import { ApiError } from '../../http/apiError';
 import { oxyMiddleware } from '../identity/oxyService';
 import type { ServiceCredentialCaller } from './credential.service';
+import { holdsScope } from './scopes';
 import { applications, organizations } from './tenancy.collections';
 
 /** Token shape only selects a verifier; each verifier authenticates independently. */
@@ -40,7 +41,8 @@ export async function authenticateOxyServiceToken(
     verified.authority === 'first_party'
       ? undefined
       : verified.scopes.filter(
-          (scope) => !request.serviceActingAs || request.serviceActingAs.scopes?.includes(scope),
+          (scope) =>
+            !request.serviceActingAs || holdsScope(request.serviceActingAs.scopes ?? [], scope),
         );
 
   const application = await applications.findOne({ oxyApplicationId: verified.appId });

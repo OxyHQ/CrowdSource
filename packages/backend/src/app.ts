@@ -8,6 +8,7 @@ import compression from 'compression';
 import express, { type Express, Router } from 'express';
 
 import { errorHandler, notFoundHandler } from './http/errorHandler';
+import { renamedPaths } from './http/renamedPaths';
 import { aidRouter } from './modules/aid/aid.routes';
 import { aidJuryRouter } from './modules/aid/aidJury.routes';
 import { createAccountEventsRouter } from './modules/accountErasure/accountEvents.routes';
@@ -21,8 +22,8 @@ import { decisionsRouter } from './modules/decision/decisions.routes';
 import { identityRouter } from './modules/tenancy/identity.routes';
 import { reportsRouter } from './modules/ingestion/reports.routes';
 import { reviewsRouter } from './modules/review/reviews.routes';
-import { reputationRouter } from './modules/reputation/reputation.routes';
-import { reputationStaffRouter } from './modules/reputation/reputationStaff.routes';
+import { ethosRouter } from './modules/ethos/ethos.routes';
+import { ethosStaffRouter } from './modules/ethos/ethosStaff.routes';
 import { reviewerRouter } from './modules/reviewer/reviewer.routes';
 import { assignmentsRouter } from './modules/sortition/assignments.routes';
 import { webhookEndpointsRouter } from './modules/webhooks/webhookEndpoints.routes';
@@ -44,7 +45,7 @@ import { healthRouter } from './routes/health.routes';
  * CONSENSUS and webhook DELIVERY have no HTTP surface of their own — the first is
  * reached through ingestion and the rest through the outbox and their workers,
  * which is what keeps "nobody chooses the case they review" and "no reviewer sees
- * a partial result" true by there being nothing to ask. The reputation bridge is
+ * a partial result" true by there being nothing to ask. The Ethos bridge is
  * not written.
  */
 /**
@@ -111,6 +112,8 @@ export function createApp({ traffic }: { traffic?: EcosystemTraffic } = {}): Exp
    * their own paths; neither may ever satisfy the other's middleware.
    */
   const v1: Router = Router();
+  // Before anything routes: an old spelling becomes the current one.
+  v1.use(renamedPaths);
   // Identity first: it is the one route that answers before a caller knows
   // which application it is.
   v1.use(identityRouter);
@@ -132,12 +135,12 @@ export function createApp({ traffic }: { traffic?: EcosystemTraffic } = {}): Exp
   v1.use(['/reviewer', '/console', '/trust-safety', '/me'], verifyOxySession(), limitOxySessions());
 
   /**
-   * The reputation ledger, after the session limiter so `/me` is limited per
-   * person. Its `/reputation/*` routes are service-credential routes and are not
+   * The Ethos ledger, after the session limiter so `/me` is limited per
+   * person. Its `/ethos/*` routes are service-credential routes and are not
    * under that limiter (an application is held to its own limit). Each `/me` route also carries `requirePersonSession()`, so a person's
    * own standing needs a session and never a tenant.
    */
-  v1.use(reputationRouter);
+  v1.use(ethosRouter);
 
   /**
    * The reviewer API (§10.3). A different caller class entirely: an Oxy session,
@@ -170,8 +173,8 @@ export function createApp({ traffic }: { traffic?: EcosystemTraffic } = {}): Exp
    */
   v1.use(consoleRouter);
   v1.use(trustSafetyRouter);
-  // Trust & Safety's reputation controls: the same session and staff roles.
-  v1.use(reputationStaffRouter);
+  // Trust & Safety's Ethos controls: the same session and staff roles.
+  v1.use(ethosStaffRouter);
 
   app.use('/v1', v1);
 

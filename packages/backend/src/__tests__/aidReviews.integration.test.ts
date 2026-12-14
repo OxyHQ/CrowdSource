@@ -10,7 +10,7 @@ import { stubOxySession } from './support/reviewers';
 /**
  * Aid reviews end to end (`modules/aid/`): opened for the applicant after their
  * consent, judged by five who see only the material, decided by three, appealed
- * to five others, and never touching reputation.
+ * to five others, and never touching Ethos.
  *
  * Oxy's check that a service may act for somebody is stubbed here from headers;
  * `oxyApplicationAuth.integration.test.ts` runs the real middleware.
@@ -46,7 +46,7 @@ const { drainOutbox } = await import('../modules/outbox/outbox.dispatcher');
 const { getPostgresDatabase } = await import('../db/postgres/database');
 const { listAidAssignments } = await import('../db/postgres/repositories/aidJury');
 const { createReviewerPool, createReviewer } = await import('./support/reviewers');
-const { applySettings, clearSettings } = await import('./support/reputation');
+const { applySettings, clearSettings } = await import('./support/ethos');
 const { webhookDeliveries } = await import('../modules/webhooks/webhook.collections');
 const { countAidBallots } = await import('../modules/aid/aidDecision.service');
 const { expireDueAidAssignments } = await import('../modules/aid/aidJury.service');
@@ -103,13 +103,13 @@ function body(consentId: string, externalReviewId = `aid_${randomUUID()}`) {
   };
 }
 
-async function reputationRows(): Promise<number> {
+async function ethosRows(): Promise<number> {
   let total = 0;
   for (const table of [
-    'reputation_transactions',
-    'reputation_balances',
-    'reputation_subjects',
-    'reputation_conduct_effects',
+    'ethos_transactions',
+    'ethos_balances',
+    'ethos_subjects',
+    'ethos_conduct_effects',
   ]) {
     const rows = (await getPostgresDatabase().execute(
       sql.raw(`select count(*)::integer as count from ${table}`),
@@ -172,7 +172,7 @@ beforeAll(async () => {
   pool = await createReviewerPool(axis.family, 14, [axis.language]);
   // Scoring on: if anything connected aid to the ledger, it would write.
   await applySettings({ nextCatalogEffectiveFrom: new Date('2026-01-01T00:00:00.000Z') });
-  rowsBefore = await reputationRows();
+  rowsBefore = await ethosRows();
 }, 120_000);
 
 afterAll(async () => {
@@ -217,7 +217,7 @@ describe('who may open an aid review', () => {
 
   it('refuses a name or a figure anywhere in the material', async () => {
     const consentId = await consent();
-    for (const extra of [{ name: 'A' }, { trustTier: 'trusted' }, { reputation: 4 }]) {
+    for (const extra of [{ name: 'A' }, { trustTier: 'trusted' }, { ethos: 4 }]) {
       const response = await request(app)
         .post('/v1/aid-reviews')
         .set(asService())
@@ -382,9 +382,9 @@ describe('an aid review', () => {
     expect(kept.body.decision).toMatchObject({ revision: 2, outcome: 'inconclusive' });
   });
 
-  it('never touched reputation, with scoring on', async () => {
+  it('never touched Ethos, with scoring on', async () => {
     await drain();
-    expect(await reputationRows()).toBe(rowsBefore);
+    expect(await ethosRows()).toBe(rowsBefore);
   });
 });
 

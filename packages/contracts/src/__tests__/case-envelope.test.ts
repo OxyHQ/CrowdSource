@@ -32,9 +32,9 @@ describe('the envelope root', () => {
   it('rejects an unknown root key', () => {
     const issues = rejectionIssues(CaseEnvelopeSchema, {
       ...caseEnvelopeExample(),
-      reporterReputation: 0.9,
+      reporterEthos: 0.9,
     });
-    expect(issues).toEqual([{ path: '', message: 'Unrecognized key: "reporterReputation"' }]);
+    expect(issues).toEqual([{ path: '', message: 'Unrecognized key: "reporterEthos"' }]);
   });
 
   it('rejects an envelope with nothing to review and one with nothing alleged', () => {

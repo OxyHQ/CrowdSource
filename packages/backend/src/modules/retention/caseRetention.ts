@@ -20,7 +20,7 @@ import { currentDecision, forgetAgreeingJurors } from '../decision/decision.serv
  * What goes: the reported material, the report envelopes, the appeal's words,
  * every vote, seat and draw, who agreed with the decision, and the hold on
  * evidence files. What stays: the ids, the decision's outcome and findings, and
- * the reputation ledger, which never held case content.
+ * the Ethos ledger, which never held case content.
  */
 
 export type RetentionResult = 'deleted' | 'not_yet' | 'nothing_to_delete';

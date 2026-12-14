@@ -11,7 +11,7 @@ import {
 } from '../modules/sortition/selectionWeight';
 
 /**
- * "Reputation affects eligibility and selection probability, NEVER the weight of
+ * "Ethos affects eligibility and selection probability, NEVER the weight of
  * a vote" (§8.4, Appendix F) — as a checked property rather than a comment.
  *
  * This is the invariant the system CrowdSource replaces gets wrong, and it is
@@ -111,12 +111,12 @@ describe('the selection weight reaches the draw and nothing else', () => {
 /**
  * Field names that would let a vote be weighted.
  *
- * Deliberately broad: `weight`, `stake`, `multiplier`, `tier`, `reputation`,
+ * Deliberately broad: `weight`, `stake`, `multiplier`, `tier`, `ethos`,
  * `karma`. A consensus engine cannot weight a vote by a number that is not on
  * the row it reads.
  */
 const VOTE_WEIGHT_FIELD =
-  /\b(selectionWeight|voteWeight|weight|stake|multiplier|trustTier|reputation|karma)\b/i;
+  /\b(selectionWeight|voteWeight|weight|stake|multiplier|trustTier|ethos|reputation|karma)\b/i;
 
 function declaredFields(source: string): string[] {
   /**
@@ -229,7 +229,7 @@ describe('§8.4’s formula', () => {
    * §8.4's stated upper clamp is 1.25 and its coefficients cannot reach it:
    * 0.70 + 0.15 + 0.05 + 0.05 + 0.05 = 1.00. Asserted rather than corrected —
    * rescaling to reach 1.25 would invent a coefficient the plan does not give,
-   * and it would WIDEN reputation's influence on selection, which is the
+   * and it would WIDEN Ethos's influence on selection, which is the
    * opposite of what §8.4 asks for.
    */
   it('documents that the plan’s upper clamp is unreachable by construction', () => {
@@ -244,7 +244,7 @@ describe('§8.4’s formula', () => {
   });
 
   /**
-   * The "limited" in "reputation must affect selection probability in a limited
+   * The "limited" in "Ethos must affect selection probability in a limited
    * way", as a number an argument can be had about.
    */
   it('makes the best-placed reviewer under 1.4× as likely as the worst', () => {

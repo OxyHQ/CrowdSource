@@ -6,7 +6,7 @@ import { REVIEWER_STATE_RANK } from '../reviewer/reviewerState';
 /**
  * Panel composition (§8.3) and the escalation ladder (§8.6), as data.
  *
- * §8.3 is emphatic that a panel is not "the highest-reputation people
+ * §8.3 is emphatic that a panel is not "the highest-ethos people
  * available": it is built from SLOTS, so that capacity, diversity and renewal
  * survive contact with a reliability score. A system that always draws its best
  * reviewers has no second generation of reviewers, and the day its best ones

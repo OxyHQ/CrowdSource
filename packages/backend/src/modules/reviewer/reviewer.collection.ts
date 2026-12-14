@@ -37,7 +37,7 @@ import type { SensitivityClass } from '../triage/triage';
  *
  * ## What is deliberately absent
  *
- * There is no reputation figure, no karma, no Oxy `trustTier`. A reviewer's
+ * There is no Ethos figure, no karma, no Oxy `trustTier`. A reviewer's
  * standing in this service is their state, their calibration and their per-
  * category reliability — all of which CrowdSource observes itself and can move a
  * person through. Oxy contributes an authenticated account, whether it belongs

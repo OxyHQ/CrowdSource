@@ -131,7 +131,7 @@ const AXES_BY_TEST_FILE: Readonly<Record<string, ReviewerAxisSlots>> = {
    * The juror rewarded by a civic decision (seeded unavailable, so never drawn), and
    * the language of the audit whose draw is meant to find nobody.
    */
-  'reputationCivic.integration.test.ts': {
+  'ethosCivic.integration.test.ts': {
     juror: { family: 'integrity', language: 'fo' },
     unserved: { family: 'integrity', language: 'mi' },
   },

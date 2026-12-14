@@ -187,7 +187,7 @@ Standing is `sandbox` (every new application), `trusted`, or `restricted`. It is
 the tenant's to change — the point of standing is to be a judgement made about an
 application by somebody other than its owner.
 
-`globalReputationEffectsAllowed` may be **withheld** at a standing that permits it,
+`globalEthosEffectsAllowed` may be **withheld** at a standing that permits it,
 but never granted beyond what the standing's quota allows: the server intersects the
 request with the table, so §16.2's "a sandbox application cannot produce global
 effects" holds regardless of what was asked for.
@@ -256,18 +256,18 @@ advertised:
 - `webhookEndpoints` — checked when an endpoint is created. A guardrail against
   fan-out amplification, not a rationing device; re-registering a URL the
   application already has is exempt.
-- `globalReputationEffects` — the gate the reputation bridge will read. Nothing
+- `globalEthosEffects` — the gate the Ethos bridge will read. Nothing
   calls it yet, because the bridge is not built.
 
-## Reputation (Trust & Safety)
+## Ethos (Trust & Safety)
 
 Switches, legal-gate records, a third party's signed terms and fraud findings
-([reputation](../reputation/gates.md)). Every change is audited. None of them moves one
+([Ethos](../ethos/gates.md)). Every change is audited. None of them moves one
 person's points: no route does.
 
 | Method | Path | Role |
 | --- | --- | --- |
-| GET | `/v1/trust-safety/reputation/settings` | `security`, `policy` |
-| POST | `/v1/trust-safety/reputation/settings` | `security` |
-| POST | `/v1/trust-safety/applications/{applicationId}/reputation-terms` | `security` |
-| POST | `/v1/trust-safety/applications/{applicationId}/reputation-fraud` | `security` |
+| GET | `/v1/trust-safety/ethos/settings` | `security`, `policy` |
+| POST | `/v1/trust-safety/ethos/settings` | `security` |
+| POST | `/v1/trust-safety/applications/{applicationId}/ethos-terms` | `security` |
+| POST | `/v1/trust-safety/applications/{applicationId}/ethos-fraud` | `security` |

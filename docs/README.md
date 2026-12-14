@@ -12,13 +12,13 @@ first decision, in five steps.
 | --- | --- |
 | [`integration.md`](./integration.md) | Send a report, receive a decision. One environment variable and the object being reported. |
 | [`dependencies.md`](./dependencies.md) | Reviewable Oxy updates and the read-only Doctor gate. |
-| [`reputation/`](./reputation/README.md) | The one reputation system: catalog, formula, source weights, juries, red-team defences, purposes, gates and the integration API. |
+| [`ethos/`](./ethos/README.md) | The one Ethos system: catalog, formula, source weights, juries, red-team defences, purposes, gates and the integration API. |
 | [`api/`](./api/README.md) | The HTTP contracts, organised by the four caller classes: application service credentials, reviewer sessions, developer-console sessions, Trust & Safety staff sessions. |
 | [`policies/`](./policies/README.md) | The universal taxonomy, the baseline policy set, and what a jury is actually asked. For the people who judge cases. |
 | [`runbooks/`](./runbooks/README.md) | Dead letters, outbox backlogs, cases that cannot empanel, and the two audit trails. |
 | [`agent-rules.md`](./agent-rules.md) | The reasoning behind the rules in the root `AGENTS.md`: tenancy, outbox, idempotency, Oxy integration, deployment. |
-| [`architecture/`](./architecture/README.md) | Decision records and the threat model: why CrowdSource diverges from the plan's infrastructure, the universal case envelope, the reputation axes, and appeals. |
-| [`reputation.md`](./reputation.md) | The approved unified reputation system: action catalog, fixed tiers, formula, source weighting, juries and appeals, and the integration contract. **Approved, built in part, not activated.** |
+| [`architecture/`](./architecture/README.md) | Decision records and the threat model: why CrowdSource diverges from the plan's infrastructure, the universal case envelope, the Ethos axes, and appeals. |
+| [`ethos.md`](./ethos.md) | The approved unified Ethos system: action catalog, fixed tiers, formula, source weighting, juries and appeals, and the integration contract. **Approved, built in part, not activated.** |
 | [`legal/`](./legal/README.md) | The v1.0 legal texts, published verbatim: Terms of Use, Privacy Notice, API Terms and DPA (template), Points Catalog legal rules, rules for integrators, council agreement (template). |
 
 [Canonical organization identity and cutover](architecture/central-organizations.md)

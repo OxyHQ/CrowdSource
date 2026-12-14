@@ -85,6 +85,11 @@ export const STAFF_AUDIT_ACTIONS = [
   'staff.metrics.read',
   'staff.deadletter.read',
   'staff.standing.changed',
+  'staff.ethos.settings.changed',
+  'staff.ethos.terms.recorded',
+  'staff.ethos.fraud.recorded',
+  // Written before Reputation was renamed Ethos. An audit record is history and is
+  // never rewritten, so its action stays a valid value.
   'staff.reputation.settings.changed',
   'staff.reputation.terms.recorded',
   'staff.reputation.fraud.recorded',
