@@ -186,6 +186,15 @@ jobs:
       # rules.
       - name: Check formatting and lint (Biome)
         run: bunx biome ci .
+      # No issued credential material (provider keys, Atlas URIs with a password,
+      # `whsec_` secrets, private keys) and no tracked `.env` in the tree:
+      # scripts/check-secret-scan.mjs, a copy of OxyHQ/oxy's. The fixture tests run
+      # first, so a green scan means it can still fail. The pre-push hook runs the
+      # same scan; GitHub push protection is the server-side half.
+      - name: Secret scan
+        run: |
+          bun scripts/test-check-secret-scan.mjs
+          bun scripts/check-secret-scan.mjs
       - name: Verify workspace, build, lint and typecheck
         run: bun run check
       # The dist-orphan check is inside `bun run check` above, as `check:dist`, and

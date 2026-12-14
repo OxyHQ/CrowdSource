@@ -12,12 +12,10 @@ build/
 .next/
 out/
 
-# Environment variables
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+# Every dotenv file: secrets live in SSM / GitHub secrets, never in git.
+# Only the `.example` form (keys, no values) is tracked.
+.env*
+!.env.example
 
 # IDE and editor files
 .vscode/
