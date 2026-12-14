@@ -540,7 +540,7 @@ export function useTrustSafetyApplications(filters: {
 /**
  * Moves an application's standing.
  *
- * The returned row is the ANSWER, including whether global reputation effects were
+ * The returned row is the ANSWER, including whether global Ethos effects were
  * actually granted — the server decides that, and a request for them at a standing
  * that forbids them is accepted and simply not honoured. So the row is what the
  * screen reports back, never the values that were sent.

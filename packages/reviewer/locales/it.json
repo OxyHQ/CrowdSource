@@ -333,7 +333,7 @@
       "title": "Contesto"
     },
     "hidden": {
-      "body": "Quante segnalazioni ha, chi l'ha segnalato, chi l'ha creato, la reputazione di chiunque, chi altro è in questa giuria e come ha votato. Niente di tutto questo arriva a questa schermata, e niente di tutto questo dovrebbe cambiare ciò che vedi nel materiale.",
+      "body": "Quante segnalazioni ha, chi l'ha segnalato, chi l'ha creato, l'Ethos di chiunque, chi altro è in questa giuria e come ha votato. Niente di tutto questo arriva a questa schermata, e niente di tutto questo dovrebbe cambiare ciò che vedi nel materiale.",
       "title": "Ciò che non ti viene mostrato"
     },
     "material": {
@@ -468,12 +468,12 @@
       "title": "Come funziona la revisione"
     },
     "privacy": "Privacy",
-    "reputation": {
-      "help": "La reputazione influisce sulla frequenza con cui vieni scelto per un caso. Non fa mai valere il tuo voto più di uno.",
-      "none": "Non è ancora stato registrato nulla. La reputazione si guadagna revisionando ed è visibile solo a te.",
+    "ethos": {
+      "help": "Ethos influisce sulla frequenza con cui vieni scelto per un caso. Non fa mai valere il tuo voto più di uno.",
+      "none": "Non è ancora stato registrato nulla. Ethos si guadagna revisionando ed è visibile solo a te.",
       "points": "punti",
       "tier": "Livello di fiducia: {{tier}}",
-      "title": "La tua reputazione"
+      "title": "Ethos"
     },
     "support": {
       "action": "Vai a benessere",

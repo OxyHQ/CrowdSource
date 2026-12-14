@@ -210,8 +210,8 @@ function OrganizationPanel({ organization }: { organization: OrganizationSummary
       header: t('applications.column.globalEffects'),
       width: 130,
       render: (row) => (
-        <Cell muted={!row.globalReputationEffectsAllowed}>
-          {row.globalReputationEffectsAllowed ? t('common.yes') : t('common.no')}
+        <Cell muted={!row.globalEthosEffectsAllowed}>
+          {row.globalEthosEffectsAllowed ? t('common.yes') : t('common.no')}
         </Cell>
       ),
     },

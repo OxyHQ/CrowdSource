@@ -15,7 +15,7 @@
  * to a log. There is no "reveal" control and there cannot be one.
  *
  * The eight grantable scopes are the whole list the API accepts. Privileged scopes
- * (`crowdsource:decisions:emit`, `reputation:moderation:apply`,
+ * (`crowdsource:decisions:emit`, `ethos:moderation:apply`,
  * `crowdsource:trust-safety:operate`) are not among them and are not self-grantable
  * at any role — the enum in the request schema rejects them before the domain does.
  */

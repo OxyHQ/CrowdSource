@@ -4,7 +4,7 @@
  * Every figure on this screen belongs to the person reading it. There is no
  * leaderboard, no comparison and no way to see anyone else's: §8.4 lets
  * reliability affect eligibility and selection probability, and §9.1 keeps
- * everybody else's reputation out of the review entirely. One qualified person,
+ * everybody else's Ethos out of the review entirely. One qualified person,
  * one vote — a high figure here buys more invitations, never a louder one.
  */
 

@@ -108,7 +108,7 @@ export const FORBIDDEN_FIELD_PATTERNS: readonly RegExp[] = [
   /^assignments?$/i,
   // A reporter's identity or their salted fingerprint.
   /^reporters?$/i,
-  /^reporter_?(id|ids|fingerprint|fingerprints|handle|username|name|reputation)$/i,
+  /^reporter_?(id|ids|fingerprint|fingerprints|handle|username|name|ethos|reputation)$/i,
   // Reported content. Metadata and digests are what a developer needs; the
   // payload would make the console a second, longer-lived copy of the most
   // sensitive data in the system.
@@ -348,7 +348,7 @@ export function projectApplications(payload: unknown): ApplicationSummary[] {
     name: readString(item, 'name', itemPath),
     status: readEnum(item, 'status', itemPath, APPLICATION_STATUSES),
     standing: readEnum(item, 'standing', itemPath, APPLICATION_STANDINGS),
-    globalReputationEffectsAllowed: readBoolean(item, 'globalReputationEffectsAllowed'),
+    globalEthosEffectsAllowed: readBoolean(item, 'globalEthosEffectsAllowed'),
     createdAt: readString(item, 'createdAt', itemPath),
   }));
 }
@@ -367,7 +367,7 @@ export function projectCreatedApplication(payload: unknown): CreatedApplication 
 function projectTrust(source: Record<string, unknown>, path: string): ApplicationTrust {
   return {
     standing: readEnum(source, 'standing', path, APPLICATION_STANDINGS),
-    globalReputationEffectsAllowed: readBoolean(source, 'globalReputationEffectsAllowed'),
+    globalEthosEffectsAllowed: readBoolean(source, 'globalEthosEffectsAllowed'),
     evidenceIntegrity: readNullableNumber(source, 'evidenceIntegrity'),
     identityBindingReliability: readNullableNumber(source, 'identityBindingReliability'),
     policyQuality: readNullableNumber(source, 'policyQuality'),
@@ -381,7 +381,7 @@ function projectQuota(source: Record<string, unknown>, path: string): Applicatio
   return {
     reportsPerDay: readNumber(source, 'reportsPerDay', path),
     webhookEndpoints: readNumber(source, 'webhookEndpoints', path),
-    globalReputationEffects: readBoolean(source, 'globalReputationEffects'),
+    globalEthosEffects: readBoolean(source, 'globalEthosEffects'),
   };
 }
 
@@ -739,7 +739,7 @@ function projectTrustSafetyRow(
     organizationName: readNullableString(source, 'organizationName'),
     applicationName: readNullableString(source, 'applicationName'),
     standing: readEnum(source, 'standing', path, APPLICATION_STANDINGS),
-    globalReputationEffectsAllowed: readBoolean(source, 'globalReputationEffectsAllowed'),
+    globalEthosEffectsAllowed: readBoolean(source, 'globalEthosEffectsAllowed'),
     evidenceIntegrity: readNullableNumber(source, 'evidenceIntegrity'),
     identityBindingReliability: readNullableNumber(source, 'identityBindingReliability'),
     policyQuality: readNullableNumber(source, 'policyQuality'),

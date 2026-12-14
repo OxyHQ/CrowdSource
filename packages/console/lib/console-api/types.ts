@@ -77,8 +77,8 @@ export const APPLICATION_SCOPES = [
   'crowdsource:schemas:manage',
   'crowdsource:community-notes:write',
   'crowdsource:community-notes:read',
-  'crowdsource:reputation:write',
-  'crowdsource:reputation:read',
+  'crowdsource:ethos:write',
+  'crowdsource:ethos:read',
 ] as const;
 export type ApplicationScope = (typeof APPLICATION_SCOPES)[number];
 
@@ -185,7 +185,7 @@ export interface ApplicationSummary {
   name: string;
   status: ApplicationStatus;
   standing: ApplicationStanding;
-  globalReputationEffectsAllowed: boolean;
+  globalEthosEffectsAllowed: boolean;
   createdAt: string;
 }
 
@@ -205,7 +205,7 @@ export interface CreatedApplication {
  */
 export interface ApplicationTrust {
   standing: ApplicationStanding;
-  globalReputationEffectsAllowed: boolean;
+  globalEthosEffectsAllowed: boolean;
   evidenceIntegrity: number | null;
   identityBindingReliability: number | null;
   policyQuality: number | null;
@@ -217,7 +217,7 @@ export interface ApplicationTrust {
 export interface ApplicationQuota {
   reportsPerDay: number;
   webhookEndpoints: number;
-  globalReputationEffects: boolean;
+  globalEthosEffects: boolean;
 }
 
 export interface ApplicationDetail {
@@ -464,7 +464,7 @@ export interface TrustSafetyApplication {
   organizationName: string | null;
   applicationName: string | null;
   standing: ApplicationStanding;
-  globalReputationEffectsAllowed: boolean;
+  globalEthosEffectsAllowed: boolean;
   evidenceIntegrity: number | null;
   identityBindingReliability: number | null;
   policyQuality: number | null;
@@ -533,7 +533,7 @@ export interface SetStandingInput {
    * is accepted and simply not granted — the server decides, and the row it
    * returns is the answer.
    */
-  globalReputationEffectsAllowed?: boolean;
+  globalEthosEffectsAllowed?: boolean;
 }
 
 /**

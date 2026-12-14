@@ -12,7 +12,7 @@ viewer, recusal, history, reliability, wellbeing) are built on top of it.
 - Nobody chooses the case they review. The server issues an assignment; there is
   no case search, no shareable case link, no public queue.
 - A reviewer never sees partial votes, other jurors' identities, the reporter's
-  identity or anyone's reputation.
+  identity or anyone's Ethos.
 - Case material never reaches device storage, logs or analytics.
 
 ## Structure

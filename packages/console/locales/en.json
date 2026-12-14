@@ -343,7 +343,7 @@
     },
     "privileged": {
       "title": "Scopes you cannot grant here",
-      "body": "Emitting decisions, applying moderation reputation and operating Trust & Safety are privileged scopes. They are not self-grantable at any role — the request schema rejects them before the domain does — and the surfaces that need them are not part of this console."
+      "body": "Emitting decisions, applying moderation Ethos effects and operating Trust & Safety are privileged scopes. They are not self-grantable at any role — the request schema rejects them before the domain does — and the surfaces that need them are not part of this console."
     }
   },
   "webhooks": {

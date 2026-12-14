@@ -12,10 +12,10 @@
  *
  *  1. The PARSE is the enforcement. `AssignmentPackageSchema` and its siblings
  *     live in `@crowdsource.you/contracts` and describe exactly what §9.1
- *     permits; a payload carrying `reportCount` or `authorReputation` is REFUSED
+ *     permits; a payload carrying `reportCount` or `authorEthos` is REFUSED
  *     rather than trimmed, so there is no path by which one reaches a screen.
  *     Refusing rather than trimming is the deliberate choice: a blank screen is a
- *     bug somebody fixes today, and an author's reputation on screen is a bug
+ *     bug somebody fixes today, and an author's Ethos on screen is a bug
  *     nobody notices.
  *  2. `scanForForbiddenFields` walks the RAW payload and reports the PATHS of any
  *     field the reviewer must not see. This is the alarm, and it runs BEFORE the
@@ -60,7 +60,7 @@ import { MalformedPayloadError } from './errors';
  * `authorPrincipalRef` deliberately matches none of these. It is an
  * envelope-scoped pseudonym that resolves to nothing outside one case, and which
  * resources share an author is the context a harassment allegation cannot be
- * judged without — §9.1 hides the author's IDENTITY and REPUTATION, and a
+ * judged without — §9.1 hides the author's IDENTITY and ETHOS, and a
  * per-envelope ref is neither.
  */
 export const FORBIDDEN_FIELD_PATTERNS: readonly RegExp[] = [
@@ -68,12 +68,12 @@ export const FORBIDDEN_FIELD_PATTERNS: readonly RegExp[] = [
   /^(report|reports|report_?count|reports_?count|total_?reports|num_?reports|duplicate_?reports)$/i,
   /^reporters?$/i,
   // §9.1 "Reputación del denunciante"
-  /^reporter_?(id|ids|name|handle|username|reputation|trust|score|standing|karma)$/i,
+  /^reporter_?(id|ids|name|handle|username|ethos|reputation|trust|score|standing|karma)$/i,
   // §9.1 "Reputación del autor"
   /^authors?$/i,
-  /^author_?(id|ids|name|handle|username|reputation|trust|score|standing|karma)$/i,
-  /^subject_?(reputation|trust|score|standing|karma)$/i,
-  /^(reputation|karma|trust_?score|standing)$/i,
+  /^author_?(id|ids|name|handle|username|ethos|reputation|trust|score|standing|karma)$/i,
+  /^subject_?(ethos|reputation|trust|score|standing|karma)$/i,
+  /^(ethos|reputation|karma|trust_?score|standing)$/i,
   // §9.1 "Votos anteriores o resultado parcial"
   /^(vote|votes|vote_?count|votes_?cast|tally|partial_?result|partial_?outcome|provisional_?outcome|current_?outcome|running_?outcome|agreement|consensus|confidence_?so_?far)$/i,
   // §9.1 "Identidad de otros jurados"

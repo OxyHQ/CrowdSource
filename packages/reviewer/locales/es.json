@@ -333,7 +333,7 @@
       "title": "Contexto"
     },
     "hidden": {
-      "body": "Cuántas denuncias tiene, quién la denunció, quién lo creó, la reputación de nadie, quién más está en este jurado y cómo ha votado. Nada de eso llega a esta pantalla, y nada de eso debería cambiar lo que ves en el material.",
+      "body": "Cuántas denuncias tiene, quién la denunció, quién lo creó, el Ethos de nadie, quién más está en este jurado y cómo ha votado. Nada de eso llega a esta pantalla, y nada de eso debería cambiar lo que ves en el material.",
       "title": "Lo que no se te muestra"
     },
     "material": {
@@ -468,12 +468,12 @@
       "title": "Cómo funciona la revisión"
     },
     "privacy": "Privacidad",
-    "reputation": {
-      "help": "La reputación afecta a la frecuencia con la que te eligen para un caso. Nunca hace que tu voto valga más de uno.",
-      "none": "Aún no hay nada registrado. La reputación se gana revisando y solo tú puedes verla.",
+    "ethos": {
+      "help": "Ethos afecta a la frecuencia con la que te eligen para un caso. Nunca hace que tu voto valga más de uno.",
+      "none": "Aún no hay nada registrado. Ethos se gana revisando y solo tú puedes verlo.",
       "points": "puntos",
       "tier": "Nivel de confianza: {{tier}}",
-      "title": "Tu reputación"
+      "title": "Ethos"
     },
     "support": {
       "action": "Ir a bienestar",

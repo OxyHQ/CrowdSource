@@ -106,7 +106,7 @@ export default function ApplicationOverviewScreen() {
                 },
                 {
                   label: t('overview.trust.globalEffects'),
-                  value: application.data.trust.globalReputationEffectsAllowed
+                  value: application.data.trust.globalEthosEffectsAllowed
                     ? t('common.yes')
                     : t('common.no'),
                   hint: t('overview.trust.globalEffectsHint'),
@@ -160,7 +160,7 @@ export default function ApplicationOverviewScreen() {
                 },
                 {
                   label: t('overview.quota.globalEffects'),
-                  value: application.data.quota.globalReputationEffects
+                  value: application.data.quota.globalEthosEffects
                     ? t('common.yes')
                     : t('common.no'),
                 },
