@@ -121,6 +121,21 @@ CREATE VIEW "reputation_subjects" WITH (security_invoker = true) AS SELECT * FRO
 CREATE VIEW "reputation_tenant_terms" WITH (security_invoker = true) AS SELECT * FROM "ethos_tenant_terms";--> statement-breakpoint
 CREATE VIEW "reputation_transactions" WITH (security_invoker = true) AS SELECT * FROM "ethos_transactions";--> statement-breakpoint
 CREATE VIEW "reputation_vouches" WITH (security_invoker = true) AS SELECT * FROM "ethos_vouches";--> statement-breakpoint
+-- A view does not inherit its table's grants, so each takes exactly those of the
+-- table it stands in for, however the database was provisioned.
+DO $$
+DECLARE g record;
+BEGIN
+ FOR g IN
+   SELECT c.relname, a.privilege_type,
+          CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE quote_ident(pg_get_userbyid(a.grantee)) END AS grantee
+   FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
+   WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname LIKE 'ethos\_%'
+     AND a.grantee <> c.relowner AND a.privilege_type IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
+ LOOP
+   EXECUTE format('GRANT %s ON public.%I TO %s', g.privilege_type, 'reputation_' || substr(g.relname, 7), g.grantee);
+ END LOOP;
+END $$;--> statement-breakpoint
 ALTER TABLE "app_trust_snapshots" ADD COLUMN "global_ethos_effects_allowed" boolean;--> statement-breakpoint
 UPDATE "app_trust_snapshots" SET "global_ethos_effects_allowed" = "global_reputation_effects_allowed";--> statement-breakpoint
 CREATE FUNCTION crowdsource_sync_global_ethos_effects() RETURNS trigger LANGUAGE plpgsql AS $$
