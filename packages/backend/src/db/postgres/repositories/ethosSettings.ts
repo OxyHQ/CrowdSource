@@ -1,3 +1,5 @@
+import { eq } from 'drizzle-orm';
+
 import { staffAuditEvents } from '../schema/console';
 import { ethosSettings } from '../schema/ethos';
 import type { PgHandle, PgTransactionHandle } from '../withTenant';
@@ -35,16 +37,10 @@ export const SETTINGS_OFF: EthosSettings = Object.freeze({
   identitySourceApplicationId: null,
 });
 
-/**
- * The singleton's key is still the value it was written with: it is renamed by the
- * release after this one, once no image that reads it by that value is serving.
- * Reads and updates here name no key, so both spellings work.
- */
-const ID = 'reputation';
+const ID = 'ethos';
 
 export async function readEthosSettings(db: PgHandle): Promise<EthosSettings> {
-  // One row, whatever its key: `ethos_settings_singleton_check` allows no other.
-  const [row] = await db.select().from(ethosSettings).limit(1);
+  const [row] = await db.select().from(ethosSettings).where(eq(ethosSettings.id, ID)).limit(1);
   if (!row) return SETTINGS_OFF;
   return {
     ledgerEnabled: row.ledgerEnabled,
@@ -63,13 +59,13 @@ export async function writeEthosSettings(
   db: PgHandle,
   settings: EthosSettings & { readonly updatedBy: string },
 ): Promise<void> {
-  const set = { ...settings, updatedAt: new Date() };
-  const updated = await db.update(ethosSettings).set(set).returning({ id: ethosSettings.id });
-  if (updated.length > 0) return;
   await db
     .insert(ethosSettings)
     .values({ id: ID, ...settings })
-    .onConflictDoUpdate({ target: ethosSettings.id, set });
+    .onConflictDoUpdate({
+      target: ethosSettings.id,
+      set: { ...settings, updatedAt: new Date() },
+    });
 }
 
 /** The audit row of a privileged Ethos change, in the SAME transaction as the change. */

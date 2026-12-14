@@ -463,23 +463,6 @@ async function raiseAlerts(
 }
 
 /**
- * The two unique indexes whose violation is an answer. Each is named both ways: the
- * database still carries the name from before the Ethos rename, and the release that
- * renames them runs while this code is serving.
- */
-const INCIDENT_KEY = [
-  'reputation_conduct_effects_incident_key',
-  'ethos_conduct_effects_incident_key',
-] as const;
-const DECISION_RULE_KEY = [
-  'reputation_transactions_decision_user_rule_key',
-  'ethos_transactions_decision_user_rule_key',
-] as const;
-
-const violates = (error: unknown, names: readonly string[]): boolean =>
-  names.some((name) => isUniqueViolation(error, name));
-
-/**
  * `withTransaction`, with the one unique violation that is an answer rather than a
  * failure: one decision may justify at most one change to one person under one
  * rule, so a second use of it is a 409, not a 500.
@@ -488,13 +471,13 @@ async function writeAward<T>(operation: (tx: PgTransactionHandle) => Promise<T>)
   try {
     return await withTransaction(operation);
   } catch (error: unknown) {
-    if (violates(error, INCIDENT_KEY)) {
+    if (isUniqueViolation(error, 'ethos_conduct_effects_incident_key')) {
       throw new ApiError(
         'conflict',
         'This incident has already had its consequence for this person.',
       );
     }
-    if (violates(error, DECISION_RULE_KEY)) {
+    if (isUniqueViolation(error, 'ethos_transactions_decision_user_rule_key')) {
       throw new ApiError(
         'conflict',
         'This decision has already changed this person\u2019s points under this rule.',

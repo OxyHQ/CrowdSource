@@ -506,7 +506,7 @@ beforeAll(async () => {
   // The person as the STAFF MEMBER who recorded a switch and a tenant's terms.
   await db
     .insert(schema.ethosSettings)
-    .values({ id: 'reputation', updatedBy: PERSON })
+    .values({ id: 'ethos', updatedBy: PERSON })
     .onConflictDoUpdate({ target: schema.ethosSettings.id, set: { updatedBy: PERSON } });
   await db.insert(schema.ethosTenantTerms).values({
     applicationId: `app_${randomUUID().replace(/-/g, '')}`,
