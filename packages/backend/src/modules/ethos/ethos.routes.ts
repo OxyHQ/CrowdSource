@@ -14,6 +14,7 @@ import {
   EthosVouchSchema,
   EthosInfluenceResultSchema,
   EthosRulesResponseSchema,
+  EthosStatusSchema,
   EthosTransactionPageSchema,
   EthosTransactionSchema,
   type EthosInfluenceContext,
@@ -23,7 +24,10 @@ import { Router, type Request, type RequestHandler } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
 import { getPostgresDatabase } from '../../db/postgres/database';
-import { readEthosSettings } from '../../db/postgres/repositories/ethosSettings';
+import {
+  readEthosSettings,
+  readEthosSettingsStamped,
+} from '../../db/postgres/repositories/ethosSettings';
 import type { EthosTransactionRow } from '../../db/postgres/schema/ethos';
 import { ApiError } from '../../http/apiError';
 import { parseOrThrow } from '../../http/parseBody';
@@ -36,6 +40,7 @@ import {
 } from '../tenancy/serviceCredentialAuth';
 import { readPurpose, requireSummaryReadAuthority } from './access';
 import { toWireRule } from './catalog';
+import { effectiveSwitches } from './gates';
 import { consentsOf, grantConsent, withdrawConsent } from './consent.service';
 import { ingestIdentitySignals } from './identitySignals.service';
 import {
@@ -181,6 +186,26 @@ ethosRouter.get('/ethos/rules', requireAnyServiceCredential(), async (_request, 
       EthosRulesResponseSchema.parse({
         version: catalog.version,
         rules: catalog.rules.map(toWireRule),
+      }),
+    );
+});
+
+/**
+ * The switches as they are in effect: one place for a service (Oxy's own gates) to ask
+ * whether scoring is on. Read-only, no scope, nothing about a person, the same answer
+ * for every caller, so it may be cached for a minute; it never writes the settings
+ * row. A credential is still required, like every `/v1` route.
+ */
+ethosRouter.get('/ethos/status', requireAnyServiceCredential(), async (_request, response) => {
+  const { settings, updatedAt } = await readEthosSettingsStamped(getPostgresDatabase());
+  response
+    .status(200)
+    .set('cache-control', 'public, max-age=60')
+    .json(
+      EthosStatusSchema.parse({
+        ...effectiveSwitches(settings),
+        catalogVersionInForce: catalogInForce(settings).version,
+        updatedAt: updatedAt?.toISOString() ?? null,
       }),
     );
 });

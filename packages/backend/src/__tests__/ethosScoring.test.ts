@@ -20,7 +20,12 @@ import { catalogJson, catalogMarkdown } from '../modules/ethos/catalog/exportCat
 import { legalProblems } from '../modules/ethos/catalog/legalValidator';
 import { pairWindowStart } from '../modules/ethos/catalog/pairWindow';
 import { priceAward } from '../modules/ethos/formula';
-import { euEeaOpen, regionAllows, settingsProblem } from '../modules/ethos/gates';
+import {
+  effectiveSwitches,
+  euEeaOpen,
+  regionAllows,
+  settingsProblem,
+} from '../modules/ethos/gates';
 import { detectRings, type Edge } from '../modules/ethos/reciprocity';
 import { computeSourceWeight, smoothSourceWeight } from '../modules/ethos/sourceWeight';
 
@@ -468,5 +473,53 @@ describe('what a catalog file may not do', () => {
         nextCatalogEffectiveFrom: new Date('2027-02-01T00:00:00.000Z'),
       }),
     ).toContain('legal review');
+  });
+});
+
+describe('the switches as the public status reports them', () => {
+  const gates = {
+    catalogReviewedVersion: 6,
+    legalDocsPublishedVersion: '1.0',
+    art27RepresentativeAppointedAt: new Date('2026-12-01T00:00:00.000Z'),
+    dpiaClosedAt: new Date('2026-12-02T00:00:00.000Z'),
+  };
+
+  it('is all off with no settings record', () => {
+    expect(effectiveSwitches(SETTINGS_OFF)).toEqual({
+      active: false,
+      ledgerEnabled: false,
+      euEeaEnabled: false,
+    });
+  });
+
+  it('reports scoring only with the ledger answering too, whatever a row says', () => {
+    // The database refuses this row; the report must still not trust it.
+    const odd = { ...SETTINGS_OFF, ...gates, active: true, ledgerEnabled: false };
+    expect(effectiveSwitches(odd).active).toBe(false);
+    expect(effectiveSwitches({ ...odd, ledgerEnabled: true })).toMatchObject({
+      active: true,
+      ledgerEnabled: true,
+    });
+  });
+
+  it('agrees with settingsProblem about when scoring can be on', () => {
+    const on = { ...SETTINGS_OFF, ...gates, active: true, ledgerEnabled: true };
+    expect(settingsProblem(on)).toBeNull();
+    expect(effectiveSwitches(on).active).toBe(true);
+    // Missing a legal gate: refused to activate, and a row that got there anyway is not ledger-gated here.
+    expect(settingsProblem({ ...on, legalDocsPublishedVersion: null })).not.toBeNull();
+  });
+
+  it('reports the EU/EEA open only with its switch and both gates', () => {
+    const base = { ...SETTINGS_OFF, ...gates };
+    expect(effectiveSwitches({ ...base, euEeaEnabled: true }).euEeaEnabled).toBe(true);
+    expect(effectiveSwitches({ ...base, euEeaEnabled: false }).euEeaEnabled).toBe(false);
+    expect(
+      effectiveSwitches({ ...base, euEeaEnabled: true, dpiaClosedAt: null }).euEeaEnabled,
+    ).toBe(false);
+    expect(
+      effectiveSwitches({ ...base, euEeaEnabled: true, art27RepresentativeAppointedAt: null })
+        .euEeaEnabled,
+    ).toBe(false);
   });
 });

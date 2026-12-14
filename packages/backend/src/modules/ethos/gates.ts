@@ -63,6 +63,28 @@ export function euEeaOpen(settings: EthosSettings): boolean {
   );
 }
 
+/**
+ * The switches as the public status reports them: each true only when it is truly in
+ * effect, so a caller who reads `active` can rely on it without knowing the gates.
+ *
+ *  - `active` is scoring shown AND the ledger answering, the same pair every route
+ *    that shows a score requires (`requireScoringActive`) and the pair
+ *    `settingsProblem` requires of `active`; a row that says `active` over a closed
+ *    ledger is not scoring.
+ *  - `euEeaEnabled` is `euEeaOpen`: the switch and both of its gates.
+ */
+export function effectiveSwitches(settings: EthosSettings): {
+  readonly active: boolean;
+  readonly ledgerEnabled: boolean;
+  readonly euEeaEnabled: boolean;
+} {
+  return {
+    active: settings.active && settings.ledgerEnabled,
+    ledgerEnabled: settings.ledgerEnabled,
+    euEeaEnabled: euEeaOpen(settings),
+  };
+}
+
 /** Whether one person may be processed. No knowledge of them is the EEA. */
 export function regionAllows(
   settings: EthosSettings,

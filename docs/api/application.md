@@ -93,6 +93,7 @@ holding `crowdsource:enforcement:write` can do nothing with it today.
 | GET | `/v1/community-notes/principals/{principalId}/notes` | `crowdsource:community-notes:read` |
 | GET | `/v1/community-notes/principals/{principalId}/ratings` | `crowdsource:community-notes:read` |
 | GET | `/v1/ethos/rules` | — |
+| GET | `/v1/ethos/status` | — |
 | POST | `/v1/ethos/awards` | `crowdsource:ethos:write` |
 | GET | `/v1/ethos/subjects/{userId}/balance` | `crowdsource:ethos:read` |
 | POST | `/v1/ethos/restorations` | `crowdsource:ethos:write` |
