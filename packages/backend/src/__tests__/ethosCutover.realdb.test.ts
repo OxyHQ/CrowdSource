@@ -50,7 +50,7 @@ let boundApplicationId = '';
 
 const SOURCE_DDL = `
   create table users (id text primary key, verified boolean not null default false);
-  create table reputation_transactions (
+  create table ethos_transactions (
     id text primary key, user_id text not null, points integer not null, action_type text not null,
     category text not null, application_id text, credential_id text, source_action_id text,
     source_action_type text, target_entity_id text, target_entity_type text,
@@ -59,7 +59,7 @@ const SOURCE_DDL = `
     depth smallint, created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()
   );
-  create table reputation_balances (
+  create table ethos_balances (
     user_id text primary key, total integer not null, positive integer not null,
     negative integer not null, breakdown_content integer not null, breakdown_social integer not null,
     breakdown_trust integer not null, breakdown_moderation integer not null,
@@ -125,17 +125,17 @@ const SOURCE_DDL = `
   create table validator_affinities (
     validator_a text not null, validator_b text not null, co_vote_count integer not null
   );
-  create table reporter_reputation_profiles (id text primary key);
-  create table reviewer_reputation_profiles (id text primary key);
+  create table reporter_ethos_profiles (id text primary key);
+  create table reviewer_ethos_profiles (id text primary key);
   create table application_moderation_trust (
-    application_id text primary key, global_reputation_effects_allowed boolean not null
+    application_id text primary key, global_ethos_effects_allowed boolean not null
   );`;
 
 /** Rows as Oxy would hold them: one verified person, one with a reversed deduction, one reporter. */
 async function seedSource(): Promise<void> {
   await source.unsafe(`
     insert into users (id, verified) values ('${id('alice')}', true), ('${id('bob')}', false), ('${id('carol')}', false);
-    insert into reputation_transactions
+    insert into ethos_transactions
       (id, user_id, points, action_type, category, application_id, credential_id, source_action_id,
        source_action_type, status, reversed_transaction_id, reason, metadata, created_by_user_id,
        reviewed_by_user_id, reviewed_at, created_at, updated_at)
@@ -158,7 +158,7 @@ async function seedSource(): Promise<void> {
       ('${id('t6')}', '${id('carol')}', 3, 'validation_correct', 'trust', null, null, null,
        'report_rejected', 'active', null, 'Voted with the majority', null, null, null, null,
        '2026-08-02 00:00:00+00', '2026-08-02 00:00:00+00');
-    insert into reputation_balances values
+    insert into ethos_balances values
       ('${id('alice')}', 12, 12, 0, 0, 2, 10, 0, 0, 0, 'verified', 0),
       ('${id('bob')}', 0, 12, -12, 0, 0, 0, 0, 0, 12, 'new', 0),
       ('${id('carol')}', 6, 6, 0, 0, 0, 6, 0, 0, 0, 'new', 3);
@@ -308,7 +308,7 @@ describe('the export', () => {
   it('only reads: the source is untouched', async () => {
     const [row] = await source<
       { n: number }[]
-    >`select count(*)::int as n from reputation_transactions`;
+    >`select count(*)::int as n from ethos_transactions`;
     expect(row?.n).toBe(6);
   });
 });
