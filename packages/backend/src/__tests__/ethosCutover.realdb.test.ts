@@ -306,9 +306,7 @@ describe('the export', () => {
   });
 
   it('only reads: the source is untouched', async () => {
-    const [row] = await source<
-      { n: number }[]
-    >`select count(*)::int as n from ethos_transactions`;
+    const [row] = await source<{ n: number }[]>`select count(*)::int as n from ethos_transactions`;
     expect(row?.n).toBe(6);
   });
 });
