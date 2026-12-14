@@ -39,9 +39,9 @@ export const SETTINGS_OFF: EthosSettings = Object.freeze({
 
 const ID = 'ethos';
 
-export async function readEthosSettings(db: PgHandle): Promise<EthosSettings> {
-  const [row] = await db.select().from(ethosSettings).where(eq(ethosSettings.id, ID)).limit(1);
-  if (!row) return SETTINGS_OFF;
+type SettingsRow = typeof ethosSettings.$inferSelect;
+
+function settingsOf(row: SettingsRow): EthosSettings {
   return {
     ledgerEnabled: row.ledgerEnabled,
     active: row.active,
@@ -53,6 +53,24 @@ export async function readEthosSettings(db: PgHandle): Promise<EthosSettings> {
     dpiaClosedAt: row.dpiaClosedAt,
     identitySourceApplicationId: row.identitySourceApplicationId,
   };
+}
+
+export async function readEthosSettings(db: PgHandle): Promise<EthosSettings> {
+  const [row] = await db.select().from(ethosSettings).where(eq(ethosSettings.id, ID)).limit(1);
+  return row ? settingsOf(row) : SETTINGS_OFF;
+}
+
+/**
+ * The settings with the moment the row last changed, in ONE read. `updatedAt` is null
+ * when there is no row: nothing has ever been recorded, and every switch is off.
+ */
+export async function readEthosSettingsStamped(
+  db: PgHandle,
+): Promise<{ readonly settings: EthosSettings; readonly updatedAt: Date | null }> {
+  const [row] = await db.select().from(ethosSettings).where(eq(ethosSettings.id, ID)).limit(1);
+  return row
+    ? { settings: settingsOf(row), updatedAt: row.updatedAt }
+    : { settings: SETTINGS_OFF, updatedAt: null };
 }
 
 export async function writeEthosSettings(

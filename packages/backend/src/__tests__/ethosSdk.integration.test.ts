@@ -71,6 +71,10 @@ describe('the SDK against the service', () => {
     expect((await crowdsource.ethos.rules()).rules.map((rule) => rule.ruleId)).toContain(
       'content_published',
     );
+    const status = await crowdsource.ethos.status();
+    expect(status).toMatchObject({ active: true, ledgerEnabled: true });
+    // The same catalog version the rules endpoint reports.
+    expect(status.catalogVersionInForce).toBe((await crowdsource.ethos.rules()).version);
     await crowdsource.ethos.bindIdentity(userId);
 
     const event = {

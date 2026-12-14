@@ -142,6 +142,10 @@ await crowdsource.ethos.report({
 - `balanceOf(userId)` returns `total`, `trustTier` and `reviewableByJury`. A third party
   names a `purpose` and needs the person's consent, and may never name `housing`: only
   Oxy's own services may use Ethos for access to housing.
+- `status()` says whether Ethos scoring is on: `{ active, ledgerEnabled, euEeaEnabled,
+  catalogVersionInForce, updatedAt }`. Any credential may ask, nothing about a person is in
+  it, and it may be cached for a minute. `active` is true only with the ledger answering
+  too; treat an unreachable answer as off.
 - Oxy's identity service alone also has `reportVouch()` and `reportIdentitySignals()`.
 - The service limits the rate per application; a `429` is retried after the time it names.
 - **A person's region can refuse an event for good.** While Oxy has Ethos off for the

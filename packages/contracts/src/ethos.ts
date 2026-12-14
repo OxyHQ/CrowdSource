@@ -307,6 +307,24 @@ export const EthosRulesResponseSchema = z.looseObject({
 });
 export type EthosRulesResponse = z.infer<typeof EthosRulesResponseSchema>;
 
+/**
+ * `GET /v1/ethos/status`: the Ethos switches as they are in effect, for a service
+ * that needs to know whether scoring is on without holding the settings itself. No
+ * person, no figure, nothing that varies by caller.
+ */
+export const EthosStatusSchema = z.looseObject({
+  /** Scoring is shown: the `active` switch AND the ledger answering. Never true on a closed ledger. */
+  active: z.boolean(),
+  ledgerEnabled: z.boolean(),
+  /** The EU/EEA is open: its switch AND both of its legal gates. */
+  euEeaEnabled: z.boolean(),
+  /** The catalog version pricing actions right now. */
+  catalogVersionInForce: z.number().int().positive(),
+  /** When the settings last changed, or `null` when nothing has ever been recorded (all off). */
+  updatedAt: TimestampSchema.nullable(),
+});
+export type EthosStatus = z.infer<typeof EthosStatusSchema>;
+
 /* -------------------------------------------------------------------------- */
 /*  The ledger                                                                */
 /* -------------------------------------------------------------------------- */

@@ -185,6 +185,29 @@ describe('the rest of the surface', () => {
     ]);
   });
 
+  it('reads the status, and refuses an answer that is not one', async () => {
+    const status = {
+      active: false,
+      ledgerEnabled: false,
+      euEeaEnabled: false,
+      catalogVersionInForce: 4,
+      updatedAt: null,
+    };
+    const { crowdsource, calls } = client(
+      json(200, status),
+      json(200, { ...status, updatedAt: '2026-12-15T10:00:00.000Z' }),
+      json(200, { active: 'yes' }),
+    );
+    expect(await crowdsource.ethos.status()).toEqual(status);
+    expect((await crowdsource.ethos.status()).updatedAt).toBe('2026-12-15T10:00:00.000Z');
+    await expect(crowdsource.ethos.status()).rejects.toThrow(/Ethos status/);
+    expect(calls.map((call) => [call.method, call.url])).toEqual([
+      ['GET', 'https://api.crowdsource.oxy.so/v1/ethos/status'],
+      ['GET', 'https://api.crowdsource.oxy.so/v1/ethos/status'],
+      ['GET', 'https://api.crowdsource.oxy.so/v1/ethos/status'],
+    ]);
+  });
+
   it('restores a deduction and reports identity signals', async () => {
     const { crowdsource, calls } = client(json(200, ROW), noContent());
     await crowdsource.ethos.restore({

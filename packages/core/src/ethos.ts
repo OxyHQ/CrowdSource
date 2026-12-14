@@ -4,6 +4,7 @@ import {
   EthosIdentitySignalsSchema,
   EthosRestorationSchema,
   EthosRulesResponseSchema,
+  EthosStatusSchema,
   EthosSubjectReadSchema,
   EthosTransactionSchema,
   EthosVouchSchema,
@@ -13,6 +14,7 @@ import {
   type EthosPurpose,
   type EthosRestoration,
   type EthosRulesResponse,
+  type EthosStatus,
   type EthosSubjectRead,
   type EthosTransaction,
   type EthosVouch,
@@ -77,6 +79,24 @@ export class Ethos {
         signal: options.signal,
       }),
       'the Ethos rules',
+    );
+  }
+
+  /**
+   * Whether Ethos scoring is on, as the service has it in effect: `active` is true only
+   * with the ledger answering too, and `euEeaEnabled` only with both of its legal gates.
+   * Any credential may ask; nothing about a person is in the answer. Cache it for up to a
+   * minute. `updatedAt` is `null` when nothing was ever recorded (everything off).
+   */
+  async status(options: EthosRequestOptions = {}): Promise<EthosStatus> {
+    return this.parse(
+      EthosStatusSchema,
+      await this.transport.request<unknown>({
+        method: 'GET',
+        path: '/v1/ethos/status',
+        signal: options.signal,
+      }),
+      'the Ethos status',
     );
   }
 

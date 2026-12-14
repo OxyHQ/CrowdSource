@@ -61,6 +61,7 @@ First-party Oxy services use their workload identity and get no advantage in wei
 ## Reading
 
 `GET /v1/ethos/rules` — the catalog in force.
+`GET /v1/ethos/status` — whether scoring is on; see [below](#status-is-scoring-on).
 `GET /v1/ethos/subjects/{userId}/balance?purpose=marketplace_trust` →
 `{userId, total, trustTier, reviewableByJury}`. A third party naming `housing` gets `403`;
 only Oxy's own services may use Ethos for it. See
@@ -118,3 +119,31 @@ active.
 
 In `@crowdsource.you/core` (5.3 and later) the second is `error.isRegionNotEligible`.
 `client.ethos.bindIdentity` gets it too: ignore it at sign-in.
+
+## Status: is scoring on?
+
+`GET /v1/ethos/status` (`client.ethos.status()` in `@crowdsource.you/core`) is the one
+place a service asks whether Ethos is switched on, so nobody keeps a copy of the switch.
+Any service credential may call it, with no scope; it carries nothing about a person and
+is the same for every caller, so it is served with `cache-control: public, max-age=60`.
+It only reads: it never writes the [settings record](gates.md).
+
+    {
+      "active": false,
+      "ledgerEnabled": false,
+      "euEeaEnabled": false,
+      "catalogVersionInForce": 4,
+      "updatedAt": null
+    }
+
+| Field | Meaning |
+| --- | --- |
+| `active` | Scoring is shown. True **only** when the `active` switch **and** `ledgerEnabled` are both set: the pair every route that shows a score requires, and the pair [gates.md](gates.md) requires of `active`. A row that says `active` over a closed ledger reports `false`. |
+| `ledgerEnabled` | The ledger answers: writes and the reads of what was written. |
+| `euEeaEnabled` | The EU/EEA is open: its switch **and** both of its legal gates (Art. 27 representative, DPIA), as `region.ts` applies it. |
+| `catalogVersionInForce` | The catalog version pricing actions right now (`GET /v1/ethos/rules` carries the same number). |
+| `updatedAt` | When the settings last changed (ISO 8601, UTC), or `null` when there is no record: nothing has ever been set and every switch is off. |
+
+A deployment with no settings record answers `active: false` for everything with
+`updatedAt: null`; it is not an error. A consumer that cannot reach the endpoint should
+treat Ethos as off, not on.

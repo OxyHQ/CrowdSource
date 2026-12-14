@@ -166,6 +166,99 @@ describe('the rules', () => {
   });
 });
 
+describe('the status', () => {
+  const status = (token?: string) => {
+    const call = request(app).get('/v1/ethos/status');
+    return token ? call.set(bearer(token)) : call;
+  };
+
+  it('is not served without a credential', async () => {
+    expect((await status()).status).toBe(401);
+  });
+
+  it('answers a credential with no scope, caches it for a minute and carries no person', async () => {
+    const tenant = await provisionTenant(['crowdsource:reports:read']);
+    const response = await status(tenant.token);
+
+    expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toBe('public, max-age=60');
+    expect(Object.keys(response.body).sort()).toEqual([
+      'active',
+      'catalogVersionInForce',
+      'euEeaEnabled',
+      'ledgerEnabled',
+      'updatedAt',
+    ]);
+    expect(response.body).toMatchObject({
+      active: true,
+      ledgerEnabled: true,
+      euEeaEnabled: true,
+      catalogVersionInForce: 4,
+    });
+    expect(new Date(response.body.updatedAt).toISOString()).toBe(response.body.updatedAt);
+  });
+
+  it('is all off, with a null updatedAt, when nothing was ever recorded', async () => {
+    const tenant = await provisionTenant(['crowdsource:reports:read']);
+    await clearSettings();
+    try {
+      const response = await status(tenant.token);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        active: false,
+        ledgerEnabled: false,
+        euEeaEnabled: false,
+        catalogVersionInForce: 4,
+        updatedAt: null,
+      });
+    } finally {
+      await applySettings();
+    }
+  });
+
+  it('reports each switch as it is, and active only with the ledger', async () => {
+    const tenant = await provisionTenant(['crowdsource:reports:read']);
+    try {
+      await applySettings({ active: false });
+      expect((await status(tenant.token)).body).toMatchObject({
+        active: false,
+        ledgerEnabled: true,
+        euEeaEnabled: true,
+      });
+      await applySettings({ active: false, ledgerEnabled: false });
+      expect((await status(tenant.token)).body).toMatchObject({
+        active: false,
+        ledgerEnabled: false,
+      });
+      await applySettings({
+        euEeaEnabled: false,
+        art27RepresentativeAppointedAt: null,
+        dpiaClosedAt: null,
+      });
+      expect((await status(tenant.token)).body).toMatchObject({
+        active: true,
+        euEeaEnabled: false,
+      });
+    } finally {
+      await applySettings();
+    }
+  });
+
+  it('only reads: the settings row is exactly as it was after any number of calls', async () => {
+    const tenant = await provisionTenant(['crowdsource:reports:read']);
+    const rowOf = async () =>
+      (
+        await getPostgresDatabase().execute(
+          sql`select to_jsonb(s) as row from ethos_settings s where id = 'ethos'`,
+        )
+      )[0]?.row;
+    const before = await rowOf();
+    for (let call = 0; call < 3; call += 1) await status(tenant.token);
+    expect(await rowOf()).toEqual(before);
+    expect(before).toBeDefined();
+  });
+});
+
 describe('an award over HTTP', () => {
   it('needs the write scope', async () => {
     const tenant = await provisionTenant(['crowdsource:reports:write']);
