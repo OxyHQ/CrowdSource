@@ -1,0 +1,33 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  // The shared Oxy base (oxy docs/engineering/lint-and-format.md); only this
+  // repository's exceptions below.
+  "extends": ["@oxy.so/doctor/biome"],
+  "files": {
+    // Appended to the base's list (Biome 2.6 merges an extended `files.includes`;
+    // restating its `**` is an error, lint/suspicious/noBiomeFirstException).
+    "includes": [
+      "!**/migrations/meta",
+      "!docs/audits",
+      "!packages/contracts/src/__tests__/fixtures",
+      "!.github/scripts/reviewed-images.json",
+      "!packages/*/public"
+    ]
+  },
+  // Biome 2.6 added Markdown and YAML formatters. Neither was ever formatted here:
+  // the YAML formatter re-quotes every workflow string (deployWiring.test.ts reads
+  // ci.yml as text) and the docs are read as text by docsClaims.test.ts and
+  // reference-documents.test.ts; turning them on is its own change.
+  "markdown": { "formatter": { "enabled": false } },
+  "yaml": { "formatter": { "enabled": false } },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": {
+    "rules": {
+      "correctness": {
+        "useHookAtTopLevel": "error",
+        // `Cell` renders its string children inside a <Text> (console DataTable).
+        "noReactNativeRawText": { "level": "error", "options": { "skip": ["Cell"] } }
+      }
+    }
+  }
+}

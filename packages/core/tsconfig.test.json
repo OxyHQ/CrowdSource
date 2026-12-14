@@ -6,7 +6,7 @@
   // Same split, and the same reason, as `packages/contracts/tsconfig.test.json`:
   // tests must not reach `dist/` (they would ship in the published tarball) but
   // must still be type-checked, because a test that does not compile is a test
-  // nobody is running. `bun run lint` runs this project after the emitting one.
+  // nobody is running. `bun run typecheck` runs this project after the emitting one.
   //
   // `drizzle.config.ts` is here because it was type-checked by NOTHING: a doc
   // comment in it once closed itself early (a recursive glob's separator is the

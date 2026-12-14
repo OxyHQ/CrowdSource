@@ -2,7 +2,7 @@
  * The config shapes a real consumer writes must compile without annotations
  * they cannot know they need.
  *
- * This file is mostly for `tsc`, which is the point: `bun run lint` type-checks
+ * This file is mostly for `tsc`, which is the point: `bun run typecheck` checks
  * it, so a regression is a build failure rather than an adopter's afternoon.
  *
  * The defect it pins was found the only way it could be — by `mention-finish`
@@ -171,7 +171,7 @@ describe('an inverted restoreAction is refused at construction', () => {
  *
  * A documented example is the one piece of a package nothing executes, so it
  * survives a signature change indefinitely — and this one changed twice in a
- * week. Written here, the example is compiled by `bun run lint` and constructed
+ * week. Written here, the example is compiled by `bun run typecheck` and constructed
  * by the run below, so a config field that moves breaks a build rather than an
  * adopter's afternoon.
  *

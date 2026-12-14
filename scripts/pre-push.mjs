@@ -7,6 +7,8 @@
  * It is the FIRST filter, not the gate: CI still runs everything, because a hook
  * can be skipped and differs per machine. It runs only what costs seconds and
  * needs no network or database.
+ * So it is a cheaper subset of `bun run check` on purpose: `check` builds, type-checks
+ * every package and runs the Postgres suites, minutes rather than seconds.
  *
  *   git push                         git runs it (core.hooksPath = .githooks)
  *   bun scripts/pre-push.mjs --all   by hand, against origin/<default branch>

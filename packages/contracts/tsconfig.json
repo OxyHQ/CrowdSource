@@ -40,7 +40,7 @@
   "include": ["src/**/*"],
   // Tests are excluded from the EMITTING project so they never reach `dist/`
   // and therefore never reach the published tarball. They are still fully
-  // type-checked — `tsconfig.test.json` covers them and `bun run lint` runs
+  // type-checked — `tsconfig.test.json` covers them and `bun run typecheck` runs
   // both projects, so excluding them here costs no coverage.
   "exclude": ["node_modules", "dist", "src/__tests__"]
 }

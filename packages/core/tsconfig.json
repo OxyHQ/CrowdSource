@@ -55,7 +55,7 @@
   "include": ["src/**/*"],
   // Tests stay out of the EMITTING project so they never reach `dist/` and
   // therefore never reach the published tarball. `tsconfig.test.json` covers
-  // them and `bun run lint` runs both projects, so excluding them here costs no
+  // them and `bun run typecheck` runs both projects, so excluding them here costs no
   // type coverage. The glob is `src/**/__tests__` rather than `src/__tests__`
   // because each subpath keeps its own tests beside its own sources.
   "exclude": ["node_modules", "dist", "src/**/__tests__"],

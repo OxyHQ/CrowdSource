@@ -9,7 +9,7 @@
     "start": "bun server.ts",
     "dev": "bun --watch server.ts",
     "build": "tsc",
-    "lint": "bun check && bun check -p tsconfig.test.json",
+    "typecheck": "bun check && bun check -p tsconfig.test.json",
     "test": "bun --no-env-file ./run-tests.ts ./src/__tests__",
     "test:watch": "bun --no-env-file ./run-tests.ts --watch ./src/__tests__",
     "test:coverage": "bun --no-env-file ./run-tests.ts --coverage ./src/__tests__",

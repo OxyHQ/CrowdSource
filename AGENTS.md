@@ -6,15 +6,23 @@ versioned decisions, and webhooks return them. A product of its own; no code rea
 
 ## Commands
 
+| Command | Does |
+|---|---|
+| `bun run lint` | Read-only style and lint checks. |
+| `bun run format` | Writes formatting. |
+| `bun run typecheck` | Type checks. |
+| `bun run test` | Tests. |
+| `bun run check` | What CI runs: lint, typecheck and test together, never modifying files. |
+
 ```bash
 bun install
 bun run dev                # or dev:backend / dev:reviewer / dev:console
 bun run build              # contracts, backend, core
-bun run test               # contracts + backend (bun test), core (vitest), apps (jest)
-bun run lint               # Biome + per-package lint; lint:fix and format write
-bun run check              # full CI gate: doctor, audit, build, typecheck, lint
+bun run check:quality      # check without the plain install and the Postgres suites
 bun run validate:agents-md # size budget for AGENTS.md
 ```
+
+`bun run test` (and so `check`) needs the Postgres of `docker-compose.postgres.yml`; its header names the URLs.
 
 Rebuild `contracts` (`bun run build:contracts`) before believing a red typecheck:
 other packages import its built `dist` (why: [agent-rules](docs/agent-rules.md)).
