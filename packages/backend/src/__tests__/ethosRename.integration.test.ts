@@ -82,7 +82,16 @@ describe('the old paths', () => {
     const answer = await request(echo()).get(`/v1${old}?purpose=x&limit=2`);
     expect(answer.body).toEqual({ path: successor, query: { purpose: 'x', limit: '2' } });
     expect(answer.headers.deprecation).toBe('@1797206400');
-    expect(answer.headers.link).toBe(`</v1${successor}>; rel="successor-version"`);
+    expect(answer.headers.link).toBe(
+      `</v1${successor}?purpose=x&limit=2>; rel="successor-version"`,
+    );
+  });
+
+  it('never lets the query break out of the link', async () => {
+    const answer = await request(echo()).get('/v1/reputation/rules?a=>;rel=%22x%22');
+    expect(answer.headers.link).toBe(
+      '</v1/ethos/rules?a=%3E;rel=%22x%22>; rel="successor-version"',
+    );
   });
 
   it.each([
