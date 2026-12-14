@@ -67,8 +67,7 @@ export const WEBHOOK_VERIFICATION_FAILURES = [
 export type WebhookVerificationFailure = (typeof WEBHOOK_VERIFICATION_FAILURES)[number];
 
 export type WebhookVerification =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly reason: WebhookVerificationFailure };
+  { readonly ok: true } | { readonly ok: false; readonly reason: WebhookVerificationFailure };
 
 export interface WebhookVerificationInput {
   readonly secret: string;

@@ -252,12 +252,7 @@ export const MetadataBagSchema = z
 
 /** A JSON value that a §5.7 custom payload may contain. */
 export type CustomPayloadValue =
-  | string
-  | number
-  | boolean
-  | null
-  | CustomPayloadValue[]
-  | { [key: string]: CustomPayloadValue };
+  string | number | boolean | null | CustomPayloadValue[] | { [key: string]: CustomPayloadValue };
 
 const customPayloadScalarSchema = z.union([
   z.string().max(CONTRACT_LIMITS.CUSTOM_PAYLOAD_STRING_MAX_LENGTH),

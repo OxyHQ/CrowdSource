@@ -482,11 +482,7 @@ export interface ModerationEnforcementConfig<TAction extends string> {
  *   gone and there is nothing to review.
  */
 export type ModerationLocalStatus =
-  | 'received'
-  | 'queued'
-  | 'submitted'
-  | 'delivery_failed'
-  | 'closed';
+  'received' | 'queued' | 'submitted' | 'delivery_failed' | 'closed';
 
 /**
  * The fields this package reads and writes on an application's report.
