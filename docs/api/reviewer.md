@@ -105,7 +105,7 @@ request.
 codes **as unverified allegations**; the applicable policy and its rules;
 language; warnings; sensitivity class.
 
-**Withheld:** the number of reports; any reputation, anyone's; prior votes or
+**Withheld:** the number of reports; any Ethos, anyone's; prior votes or
 partial results of any kind; the identity of other jurors; the reporter's
 identity; the reporter's free-text `details`; and the application's identity — a
 reviewer who knows which product a case came from is a reviewer who knows its

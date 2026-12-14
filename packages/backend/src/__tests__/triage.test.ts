@@ -98,11 +98,11 @@ describe('order of review', () => {
 });
 
 /**
- * §7.4: "the reporter's reputation may influence priority only in a limited way,
+ * §7.4: "the reporter's Ethos may influence priority only in a limited way,
  * is never shown to the jury and is never used as evidence that the allegation
  * is true".
  */
-describe('the reporter reputation boost', () => {
+describe('the reporter Ethos boost', () => {
   it('is clamped to its stated cap however large the caller says it is', () => {
     const absurd = triageCase(input({ reporterPriorityBoost: 10_000 }));
 

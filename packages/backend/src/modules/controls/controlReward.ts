@@ -1,13 +1,13 @@
 import { getPostgresDatabase } from '../../db/postgres/database';
 import { findReviewerProfilesByIds } from '../../db/postgres/repositories/reviewers';
-import { readReputationSettings } from '../../db/postgres/repositories/reputationSettings';
-import { findRule } from '../reputation/catalog';
-import { eligiblePeople } from '../reputation/region';
-import { awardReputation, catalogInForce } from '../reputation/reputation.service';
+import { readEthosSettings } from '../../db/postgres/repositories/ethosSettings';
+import { findRule } from '../ethos/catalog';
+import { eligiblePeople } from '../ethos/region';
+import { awardEthos, catalogInForce } from '../ethos/ethos.service';
 import { CONTROL_TENANT } from './controlTenant';
 
 /**
- * Good jury work raises reputation: a juror whose vote matched a control case is
+ * Good jury work raises Ethos: a juror whose vote matched a control case is
  * reported to the ledger as `juror_vote_accurate`, through the same catalog-priced
  * path as every other award.
  *
@@ -28,7 +28,7 @@ export async function rewardAccurateControl(
   now: Date = new Date(),
 ): Promise<void> {
   const db = getPostgresDatabase();
-  const settings = await readReputationSettings(db);
+  const settings = await readEthosSettings(db);
   if (!settings.ledgerEnabled || !settings.active) return;
   const rule = findRule(catalogInForce(settings, now), CONTROL_REWARD_RULE);
   if (!rule) return;
@@ -37,7 +37,7 @@ export async function rewardAccurateControl(
   if (!juror?.accountActive) return;
   if (!(await eligiblePeople(db, [juror.oxyUserId])).has(juror.oxyUserId)) return;
 
-  await awardReputation(
+  await awardEthos(
     { tenant: CONTROL_TENANT, credentialId: 'internal:controls', authority: 'first_party' },
     {
       userId: juror.oxyUserId,

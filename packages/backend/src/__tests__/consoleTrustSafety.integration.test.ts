@@ -331,7 +331,7 @@ describe('standing changes', () => {
 
     const before = await applicationTrustFor(tenant.tenant);
     expect(before.standing).toBe('sandbox');
-    expect(before.globalReputationEffectsAllowed).toBe(false);
+    expect(before.globalEthosEffectsAllowed).toBe(false);
 
     const promoted = await request(app)
       .post(`/v1/trust-safety/applications/${tenant.applicationId}/standing`)
@@ -340,7 +340,7 @@ describe('standing changes', () => {
 
     expect(promoted.status).toBe(200);
     expect(promoted.body.standing).toBe('trusted');
-    expect(promoted.body.globalReputationEffectsAllowed).toBe(true);
+    expect(promoted.body.globalEthosEffectsAllowed).toBe(true);
     // Who did it: the operator Oxy resolved from the session, never the body.
     expect(promoted.body.standingChangedByOxyUserId).toBe(security);
     expect(promoted.body.lastStandingReason).toBe('promotion_review_passed');
@@ -356,12 +356,12 @@ describe('standing changes', () => {
       .send({
         standing: 'trusted',
         reason: 'promotion_review_passed',
-        globalReputationEffectsAllowed: false,
+        globalEthosEffectsAllowed: false,
       });
 
     expect(promoted.status).toBe(200);
     expect(promoted.body.standing).toBe('trusted');
-    expect(promoted.body.globalReputationEffectsAllowed).toBe(false);
+    expect(promoted.body.globalEthosEffectsAllowed).toBe(false);
   });
 
   it('never grants global effects beyond what the standing allows (§16.2)', async () => {
@@ -377,12 +377,33 @@ describe('standing changes', () => {
       .send({
         standing: 'sandbox',
         reason: 'investigation_closed',
-        globalReputationEffectsAllowed: true,
+        globalEthosEffectsAllowed: true,
       });
 
     expect(attempted.status).toBe(200);
-    expect(attempted.body.globalReputationEffectsAllowed).toBe(false);
-    expect((await applicationTrustFor(tenant.tenant)).globalReputationEffectsAllowed).toBe(false);
+    expect(attempted.body.globalEthosEffectsAllowed).toBe(false);
+    expect((await applicationTrustFor(tenant.tenant)).globalEthosEffectsAllowed).toBe(false);
+  });
+
+  it('reads the flag under its pre-rename name, and refuses a body that says both ways', async () => {
+    const tenant = await provisionTenant();
+    const security = await staffWith('security');
+    const standing = (body: Record<string, unknown>) =>
+      request(app)
+        .post(`/v1/trust-safety/applications/${tenant.applicationId}/standing`)
+        .set(asUser(security))
+        .send({ standing: 'trusted', reason: 'promotion_review_passed', ...body });
+
+    const withheld = await standing({ globalReputationEffectsAllowed: false });
+    expect(withheld.status).toBe(200);
+    expect(withheld.body.globalEthosEffectsAllowed).toBe(false);
+    expect(withheld.body.globalReputationEffectsAllowed).toBe(false);
+
+    const contradictory = await standing({
+      globalEthosEffectsAllowed: true,
+      globalReputationEffectsAllowed: false,
+    });
+    expect(contradictory.status).toBe(400);
   });
 
   it('refuses a reason outside the closed vocabulary', async () => {

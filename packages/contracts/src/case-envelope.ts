@@ -129,7 +129,7 @@ export type PrincipalType = z.infer<typeof PrincipalTypeSchema>;
  * principal type. That is the "no binding proof, no Oxy Trust effect" invariant
  * made structural at the earliest possible point: an Oxy identity asserted
  * without a proof cannot be expressed. The other four types can never move Oxy
- * reputation anyway — they have no Oxy identity to move — and requiring a proof
+ * Ethos anyway — they have no Oxy identity to move — and requiring a proof
  * from them would lock out every tenant whose users are not Oxy users, which is
  * the multi-tenant case this whole product exists for.
  */

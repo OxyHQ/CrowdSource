@@ -26,8 +26,8 @@
  *     pseudonymous ref corresponds to a real identity before anything can touch
  *     Oxy Trust. Sign in with Oxy already produced exactly that: a subject
  *     issued for this `applicationId`. That names who the case is about. A
- *     reputation DEDUCTION additionally needs the person's own proof, made before
- *     the action: `client.reputation.bindIdentity` (`reputation.ts`).
+ *     Ethos DEDUCTION additionally needs the person's own proof, made before
+ *     the action: `client.ethos.bindIdentity` (`ethos.ts`).
  *   * **`applicationId` comes from the credential** (see `credential.ts`). No
  *     input on this page can carry one.
  */

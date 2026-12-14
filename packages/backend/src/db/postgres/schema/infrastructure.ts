@@ -137,7 +137,7 @@ export const appTrustSnapshots = pgTable(
      * may still withhold global effects while identity binding is under review.
      * Deriving it would silently grant the larger power with the smaller one.
      */
-    globalReputationEffectsAllowed: boolean('global_reputation_effects_allowed').notNull(),
+    globalEthosEffectsAllowed: boolean('global_ethos_effects_allowed').notNull(),
 
     /**
      * §11.13's quality signals — NULLABLE where nothing measures them yet, and

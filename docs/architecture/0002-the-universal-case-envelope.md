@@ -58,7 +58,7 @@ payloads are loose (`z.looseObject`). §10.11 makes exactly this exception —
 "except where the schema forbids them for safety".
 
 There is one outbound payload that is nonetheless strict, and it is the
-reputation event; see ADR 0003.
+Ethos event; see ADR 0003.
 
 ### 2. An application's own vocabulary is registered, bounded and unresolvable
 
@@ -120,7 +120,7 @@ policy set, and Oxy conduct — and never fewer
 (`DecisionPolicyVersionsSchema` in `packages/contracts/src/policies.ts`). §6.4's
 "a policy update never silently rewrites historical decisions" is unenforceable
 without a version on every decision from the first one. `OXY_CONDUCT_POLICY_VERSION`
-is pinned in the package that both the decision DTO and the reputation event
+is pinned in the package that both the decision DTO and the Ethos event
 import, so those two cannot drift into describing one decision under two conduct
 policies. It is a label, not a promise that the bridge which will evaluate it
 exists — it does not (ADR 0003).
@@ -179,7 +179,7 @@ tuples could flatten to one string and merge two unrelated cases.
 | --- | --- |
 | The reporter's identity | A reporter is a pseudonymous `principalRef` at most. §9.1 keeps the reporter unknown to the jury, and §13.5 requires a pseudonymous principal wherever one suffices. |
 | A verdict, or anything shaped like one | `sensitivityHint` and `urgency.hint` are inputs to triage (§7.4), never to a finding. `allegations` are what one reporter *claims*; §6.2 has the allegation and the finding diverging as the normal case. |
-| Any reputation figure | Not for the author, the reporter or anybody else. There is no field for one. |
+| Any Ethos figure | Not for the author, the reporter or anybody else. There is no field for one. |
 | The number of reports | A count is a popularity signal, and §9.1 forbids showing it to a jury. Merging is the case's business, not the envelope's. |
 | Application brand, name or icon | A reviewer who knows which product a case came from is a reviewer who knows its brand. |
 | Markup, templates, components or remote URLs to render | See §1 and §2 above: there is no field for any of them, which is what makes the absence of a lexical filter safe. |

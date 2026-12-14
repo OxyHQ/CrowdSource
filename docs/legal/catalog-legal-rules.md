@@ -18,13 +18,13 @@ Provider / Proveedor: **Oxy Platforms, Inc.**, 2810 N Church St, STE 91894, Wilm
 
 6. **Case data deleted at 30 days** after the final decision or later appeal. The ledger keeps no case content. Ledger entries are kept for the life of the account plus 12 months, then anonymised. Where the Catalog states a 12-month expiry ("caída"), the points from that event expire after 12 months.
 
-7. **Consent once per Connected Service.** No scoring from a third-party site without a signed-in Oxy account. No sharing or reading of reputation with a third party without the user's permission. No Oxy account means no Oxy reputation. No anonymous public look-up.
+7. **Consent once per Connected Service.** No scoring from a third-party site without a signed-in Oxy account. No sharing or reading of Ethos with a third party without the user's permission. No Oxy account means no Oxy Ethos. No anonymous public look-up.
 
-8. **Reputation is not a legal status.** Third parties must not use it for credit, employment, insurance, housing access, immigration or policing. Oxy's own services (for example Homiio rentals or FairCoin aid) may take it into account only with human or jury review available and a right to contest (GDPR art. 22). It never blocks an essential service. Paying, including Mention Plus, never changes points or source weight.
+8. **Ethos is not a legal status.** Third parties must not use it for credit, employment, insurance, housing access, immigration or policing. Oxy's own services (for example Homiio rentals or FairCoin aid) may take it into account only with human or jury review available and a right to contest (GDPR art. 22). It never blocks an essential service. Paying, including Mention Plus, never changes points or source weight.
 
 9. **Under-14s: no deductions.** Minors never sit as jurors.
 
-10. **Gold Mention badge.** Colour reflects reputation. Gold means an active Mention Plus subscription (a paid feature) and, where product rules so provide, a maximum reputation score. On tap it must say the holder is a Mention Plus subscriber, and separately the reputation level. It must never be presented as verified identity.
+10. **Gold Mention badge.** Colour reflects Ethos. Gold means an active Mention Plus subscription (a paid feature) and, where product rules so provide, a maximum Ethos score. On tap it must say the holder is a Mention Plus subscriber, and separately the Ethos level. It must never be presented as verified identity.
 
 ## 2. Anti-collusion / Anticoliusión
 
@@ -41,7 +41,7 @@ These limits apply on top of the table below. / Estos límites se aplican ademá
 - Any **protected ground** (Ley 15/2022 art. 2: birth, racial or ethnic origin, sex, religion, belief or opinion, age, disability, sexual orientation or gender identity or expression, illness or health, serological status, genetic predisposition, language, socio-economic status, or any other personal or social condition or circumstance), including proxies.
 - **Criminal records, convictions, charges, arrests or offences**, or any police or court data (GDPR art. 10). If conduct may be a crime, it is referred to the authorities; it is not imported as a record.
 - **Political, religious or philosophical opinions, trade-union membership, health or sex life** as such (GDPR art. 9). Lawful speech is never penalised for viewpoint. Spam and abuse rules must be content-neutral and viewpoint-neutral.
-- **Payment of money** (no buying points; no points for subscriptions, donations, purchases, FairCoin holdings; Mention Plus has zero effect on reputation or source weight).
+- **Payment of money** (no buying points; no points for subscriptions, donations, purchases, FairCoin holdings; Mention Plus has zero effect on Ethos or source weight).
 - **Wealth, income, credit scores**, or debts that are not a Catalog agreement event.
 - **Disputed, uncertain, not-yet-due or time-barred debts**; debts of minors; debts without prior notice to the debtor.
 - **Council or other public-authority debts or administrative sanctions** (LOPDGDD arts. 20 and 27); **using a public service or completing a public procedure**.
@@ -90,16 +90,16 @@ Everyday acts are worth 0.01, not 1. Publishing is not scored for "quality": onl
 ## 5. Context rules / Reglas por contexto
 
 ### A. Oxy apps (Mention, Homiio and others)
-The same Catalog and the same weight formula. Being an Oxy app confers no advantage. Mention content deductions (spam, harassment, fake reports) only after a jury. Homiio or other agreement non-payment (−10 base): only after (i) a debt that is certain, due, payable and not disputed; (ii) prior notice to the debtor; (iii) jury confirmation; (iv) no use of dismissed or still-disputed claims; (v) expiry after 12 months and reversal on payment. Conditions inspired by LOPDGDD art. 20; CrowdSource is not offered as a credit-information system. Mention badge: colour = reputation; gold = Plus subscriber (paid, disclosed on tap, never "verified identity").
+The same Catalog and the same weight formula. Being an Oxy app confers no advantage. Mention content deductions (spam, harassment, fake reports) only after a jury. Homiio or other agreement non-payment (−10 base): only after (i) a debt that is certain, due, payable and not disputed; (ii) prior notice to the debtor; (iii) jury confirmation; (iv) no use of dismissed or still-disputed claims; (v) expiry after 12 months and reversal on payment. Conditions inspired by LOPDGDD art. 20; CrowdSource is not offered as a credit-information system. Mention badge: colour = Ethos; gold = Plus subscriber (paid, disclosed on tap, never "verified identity").
 
 ### B. Third-party apps
-Only after signed API Terms plus a GDPR art. 28 DPA. Scoring only if the user signs in with an Oxy account (one-time consent). The third party sends only Catalog events, cannot set values, and may read reputation only with the user's permission. No third-party-specific definition of spam: the Catalog's neutral definition applies to everyone the same way. The third party must give a statement of reasons where the DSA applies and must implement appeal reversals. Fabrication: key revoked and tainted points voided. Prohibited uses in §1.8 apply.
+Only after signed API Terms plus a GDPR art. 28 DPA. Scoring only if the user signs in with an Oxy account (one-time consent). The third party sends only Catalog events, cannot set values, and may read Ethos only with the user's permission. No third-party-specific definition of spam: the Catalog's neutral definition applies to everyone the same way. The third party must give a statement of reasons where the DSA applies and must implement appeal reversals. Fabrication: key revoked and tainted points voided. Prohibited uses in §1.8 apply.
 
 ### C. Physical-world acts
 Only verified, objectively documented acts with signed evidence. Positives need the person's knowledge in advance (for example a poster or QR with a Catalog link) and, where the table says so, their consent. Negative physical-misconduct events always need a jury and are **never** based on criminal records or police or court data (art. 10). No tracking, location or biometric data to score. Photos and evidence are minimised and deleted at 30 days. Conduct that may be a crime goes to the authorities, not into points as a record.
 
 ### D. Councils and public services
-Only via a convenio or public contract, plus ENS (RD 311/2022) before live data. Jury decisions are never binding administrative acts; the council adopts its own reasoned act if it wants legal effects (and must respect art. 41 Ley 40/2015 on automated administrative action). Public aid, benefits and services remain exclusively with the council. Reputation is not an eligibility or priority criterion. There is always an equivalent route for people without a reputation account. Council debts and sanctions are not scored. Completing a public procedure or using a public service never adds points.
+Only via a convenio or public contract, plus ENS (RD 311/2022) before live data. Jury decisions are never binding administrative acts; the council adopts its own reasoned act if it wants legal effects (and must respect art. 41 Ley 40/2015 on automated administrative action). Public aid, benefits and services remain exclusively with the council. Ethos is not an eligibility or priority criterion. There is always an equivalent route for people without an Ethos account. Council debts and sanctions are not scored. Completing a public procedure or using a public service never adds points.
 
 ## 6. Governance
 Catalog or formula changes: legal and product review, DPIA update, public changelog, at least 30 days' notice, no retroactive effect except fraud voiding. Annual bias audit of outcomes (including language, region and age proxies, and minors).

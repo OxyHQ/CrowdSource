@@ -1,5 +1,5 @@
 import {
-  REPUTATION_ELIGIBLE_FINDING_SCOPES,
+  ETHOS_ELIGIBLE_FINDING_SCOPES,
   type Appeal,
   type AppealSubmission,
   type DecisionOutcome,
@@ -111,7 +111,7 @@ export const SEVERE_ACTIONS: ReadonlySet<RecommendedAction> = new Set<Recommende
  * consequences are not only what the application was asked to do: a finding at
  * `high` or `critical` severity is a serious statement about a person on its own,
  * and a finding whose SCOPE may reach Oxy Trust (§11.7.5's `oxy_network` and
- * `identity_integrity`) can move a reputation figure that follows them across
+ * `identity_integrity`) can move an Ethos figure that follows them across
  * every Oxy application. A decision that merely asked for a label while making a
  * finding of that reach has still done something severe, and §9.8's whole argument
  * for a higher appeal bar — a correction has to reverse the conduct effect and ask
@@ -135,7 +135,7 @@ export function severeConsequence(
     return true;
   }
   return decision.findings.some((finding) =>
-    REPUTATION_ELIGIBLE_FINDING_SCOPES.some((scope) => scope === finding.scope),
+    ETHOS_ELIGIBLE_FINDING_SCOPES.some((scope) => scope === finding.scope),
   );
 }
 

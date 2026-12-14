@@ -25,7 +25,7 @@ The schemas are `AidReviewRequestSchema` and `AidReviewSchema` in
 `@crowdsource.you/contracts`. The request is closed: `externalReviewId`,
 `consentId`, `language`, `denial.reason`, `criteria[]` (`ruleId`, `text`) and
 `activity[]` (`activityId`, `description`, `occurredOn?`). There is no field for
-a name, handle, bio, photo, profile or reputation figure, and the texts must not
+a name, handle, bio, photo, profile or Ethos figure, and the texts must not
 contain them.
 
 ## How a result is read

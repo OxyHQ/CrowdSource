@@ -7,10 +7,10 @@ backend's modular monolith.
 | --- | --- |
 | [ADR 0002](0002-the-universal-case-envelope.md) | One Case Envelope for every application, why resources and policies are versioned, and what the envelope refuses to carry. |
 | [ADR 0003](0003-reputation-axes.md) | Why contribution, conduct, reporting, reviewing and personhood are separate axes and never one number. |
-| [ADR 0004](0004-one-reputation-system.md) | One reputation system for every person and application, living here: the ledger, the catalog, the rule that no deduction happens without a jury decision, and who may read a person's standing. |
+| [ADR 0004](0004-one-reputation-system.md) | One Ethos system for every person and application, living here: the ledger, the catalog, the rule that no deduction happens without a jury decision, and who may read a person's standing. |
 | [Account erasure](account-erasure.md) | What happens to a person's reports, notes, reviewer profile and console access when their Oxy account is deleted: the signed event, what is deleted, what is kept anonymised and why. |
 | [Evidence files](evidence-files.md) | Oxy file ownership, references and lifecycle for a case's binary evidence (oxy ADR 0043): who may submit a file, the reference worker, the nightly reconciliation, and the file events that withhold evidence from a jury. |
-| [Aid reviews](aid-reviews.md) | A person's appeal against a refusal of aid: consent, minimum material, five jurors, three decide, and why reputation can never touch it. |
+| [Aid reviews](aid-reviews.md) | A person's appeal against a refusal of aid: consent, minimum material, five jurors, three decide, and why Ethos can never touch it. |
 | [Retention](retention.md) | Case content, evidence and votes deleted 30 days after the final decision or appeal: what goes, what stays, and how the deletion is owed. |
 | [Control cases](control-cases.md) | Known-answer cases in the live queue: how they reach a juror, what a control vote can and cannot do, and why the bank is never committed. |
 | [Community notes](community-notes.md) | Reader-written context: who writes and rates, why ratings need an assignment, the bridging scorer, and anonymity. |

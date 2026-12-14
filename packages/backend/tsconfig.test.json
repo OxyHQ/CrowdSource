@@ -49,7 +49,7 @@
   "include": [
     "server.ts",
     "src/**/*.ts",
-    "src/modules/reputation/catalog/*.json",
+    "src/modules/ethos/catalog/*.json",
     "test.setup.ts",
     "run-tests.ts"
   ],

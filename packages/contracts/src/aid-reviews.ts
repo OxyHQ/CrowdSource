@@ -13,8 +13,8 @@
  * the activity the applicant chose to submit. Nothing else. Every object here is
  * strict and none has an open bag, so there is no field a name, a handle, a bio,
  * a photo or any profile could travel in, and there is no number anywhere, so
- * there is nowhere to put a reputation figure. Nothing in aid reviews reads
- * reputation, and no outcome writes any.
+ * there is nowhere to put an Ethos figure. Nothing in aid reviews reads
+ * Ethos, and no outcome writes any.
  *
  * Free text is the one thing a schema cannot police: whoever composes a request
  * must not write a person's name into the denial reason or the activity.

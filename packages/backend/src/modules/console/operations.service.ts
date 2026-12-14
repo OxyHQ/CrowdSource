@@ -3,7 +3,7 @@ import { auditEvents, type AuditEventDocument } from '../audit/audit.collection'
 import { cases } from '../cases/case.collection';
 import { decisions } from '../decision/decision.collection';
 import { quotaForApplication } from '../trust/applicationTrust.service';
-import type { ApplicationQuota } from '../trust/quota';
+import { quotaView, type ApplicationQuotaView } from '../trust/quota';
 import { reportUsageWindow } from '../trust/usageCounter.collection';
 import { deliveryHealthFor, type DeliveryHealth } from '../webhooks/delivery.service';
 import { webhookEndpoints, type WebhookEndpointDocument } from '../webhooks/webhook.collections';
@@ -31,7 +31,7 @@ export interface UsageSummary {
   };
   /** Reports per UTC day, newest first, so the console can draw the shape. */
   readonly daily: readonly { readonly day: string; readonly reportsReceived: number }[];
-  readonly quota: ApplicationQuota;
+  readonly quota: ApplicationQuotaView;
   /**
    * Whether TODAY is already at the daily limit.
    *
@@ -64,7 +64,7 @@ export async function usageSummary(
     window: { from: from.toISOString(), to: now.toISOString(), days },
     counts: { reportsReceived, casesCreated, decisionsPublished },
     daily: daily.map((row) => ({ day: row.day, reportsReceived: row.reportsReceived })),
-    quota,
+    quota: quotaView(quota),
     atDailyLimit:
       today !== undefined && today.day === todayKey && today.reportsReceived >= quota.reportsPerDay,
   };

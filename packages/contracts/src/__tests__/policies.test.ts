@@ -6,7 +6,7 @@ import {
   OXY_CONDUCT_POLICY_VERSION,
   PolicySetIdSchema,
   PolicySetVersionSchema,
-  ReputationPolicyVersionsSchema,
+  EthosPolicyVersionsSchema,
 } from '../policies.js';
 import { accepted, rejectionIssues, rejectionPaths } from './support/assertions.js';
 import { policySetVersionExample } from './support/examples.js';
@@ -31,7 +31,7 @@ describe('policy identifiers', () => {
 });
 
 describe('the three policy versions (§6.4)', () => {
-  it("keeps Appendix B's spelling on a decision and §11.6's on a reputation event", () => {
+  it("keeps Appendix B's spelling on a decision and §11.6's on an Ethos event", () => {
     /**
      * The plan names the same field three ways: `universalTaxonomyVersion` in
      * §6.4's prose, `taxonomy` in Appendix B, `universal` in §11.6. Appendix B
@@ -45,11 +45,11 @@ describe('the three policy versions (§6.4)', () => {
       accepted(DecisionPolicyVersionsSchema, { ...versions, taxonomy: '2026.1' }).taxonomy,
     ).toBe('2026.1');
     expect(
-      accepted(ReputationPolicyVersionsSchema, { ...versions, universal: '2026.1' }).universal,
+      accepted(EthosPolicyVersionsSchema, { ...versions, universal: '2026.1' }).universal,
     ).toBe('2026.1');
 
     expect(
-      rejectionPaths(ReputationPolicyVersionsSchema, { ...versions, taxonomy: '2026.1' }),
+      rejectionPaths(EthosPolicyVersionsSchema, { ...versions, taxonomy: '2026.1' }),
     ).toContain('universal');
   });
 
@@ -66,7 +66,7 @@ describe('the three policy versions (§6.4)', () => {
    * The pinned Oxy Conduct version, and what it is NOT.
    *
    * §6.1 assigns the third layer to the Oxy Conduct Policy, evaluated by the
-   * Reputation Bridge, which does not exist. This constant is not a claim that
+   * Ethos Bridge, which does not exist. This constant is not a claim that
    * it does — it is the label a decision published today records so that when
    * the bridge arrives it can tell which conduct policy a historical decision
    * was decided under. §6.4's "a policy update never silently rewrites
@@ -83,10 +83,10 @@ describe('the three policy versions (§6.4)', () => {
       }).oxyConduct,
     ).toBe(OXY_CONDUCT_POLICY_VERSION);
 
-    // The reputation event of §11.6 stamps the same value, so a decision and the
+    // The Ethos event of §11.6 stamps the same value, so a decision and the
     // effect it produces cannot describe two different conduct policies.
     expect(
-      accepted(ReputationPolicyVersionsSchema, {
+      accepted(EthosPolicyVersionsSchema, {
         universal: '2026.1',
         application: 'mention.2026.07',
         oxyConduct: OXY_CONDUCT_POLICY_VERSION,

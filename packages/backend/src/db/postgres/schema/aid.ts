@@ -8,7 +8,7 @@ import { ASSIGNMENT_STATUSES, DRAW_KINDS, DRAW_STATUSES } from './sortition';
 
 /**
  * Aid reviews (`modules/aid/`): their own tables, apart from moderation cases and
- * from the reputation ledger. Nothing here references either, and nothing in
+ * from the Ethos ledger. Nothing here references either, and nothing in
  * either references these.
  */
 

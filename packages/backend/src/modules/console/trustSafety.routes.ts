@@ -74,12 +74,26 @@ import { appendStaffAuditEvent } from './staffAudit.collection';
 
 export const trustSafetyRouter: Router = Router();
 
-const SetStandingSchema = z.strictObject({
-  standing: z.enum(APPLICATION_STANDINGS),
-  reason: z.enum(STANDING_REASONS),
-  /** Optional, and only ever able to WITHHOLD — see `setApplicationStanding`. */
-  globalReputationEffectsAllowed: z.boolean().optional(),
-});
+const SetStandingSchema = z
+  .strictObject({
+    standing: z.enum(APPLICATION_STANDINGS),
+    reason: z.enum(STANDING_REASONS),
+    /** Optional, and only ever able to WITHHOLD — see `setApplicationStanding`. */
+    globalEthosEffectsAllowed: z.boolean().optional(),
+    /** @deprecated The name of `globalEthosEffectsAllowed` before the rename. */
+    globalReputationEffectsAllowed: z.boolean().optional(),
+  })
+  // Both names are one decision, so a body that disagrees with itself decides nothing.
+  .refine(
+    (body) =>
+      body.globalEthosEffectsAllowed === undefined ||
+      body.globalReputationEffectsAllowed === undefined ||
+      body.globalEthosEffectsAllowed === body.globalReputationEffectsAllowed,
+  )
+  .transform(({ globalReputationEffectsAllowed, ...body }) => ({
+    ...body,
+    globalEthosEffectsAllowed: body.globalEthosEffectsAllowed ?? globalReputationEffectsAllowed,
+  }));
 
 function trustView(
   trust: ApplicationTrustDocument,
@@ -91,7 +105,9 @@ function trustView(
     organizationName: names.organizationName,
     applicationName: names.applicationName,
     standing: trust.standing,
-    globalReputationEffectsAllowed: trust.globalReputationEffectsAllowed,
+    globalEthosEffectsAllowed: trust.globalEthosEffectsAllowed,
+    /** @deprecated The name of `globalEthosEffectsAllowed` before the rename. */
+    globalReputationEffectsAllowed: trust.globalEthosEffectsAllowed,
     evidenceIntegrity: trust.evidenceIntegrity,
     identityBindingReliability: trust.identityBindingReliability,
     policyQuality: trust.policyQuality,
@@ -216,9 +232,9 @@ trustSafetyRouter.post(
       // The operator Oxy resolved from the session, never from the body: "who
       // changed this" is worthless if the actor is a value the actor supplies.
       byOxyUserId: requestStaff(request).operatorId,
-      ...(parsed.data.globalReputationEffectsAllowed === undefined
+      ...(parsed.data.globalEthosEffectsAllowed === undefined
         ? {}
-        : { globalReputationEffectsAllowed: parsed.data.globalReputationEffectsAllowed }),
+        : { globalEthosEffectsAllowed: parsed.data.globalEthosEffectsAllowed }),
     });
 
     await appendStaffAuditEvent({

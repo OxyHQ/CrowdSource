@@ -1,6 +1,6 @@
 # Legal
 
-The v1.0 legal texts for CrowdSource and its reputation system, as finalised by
+The v1.0 legal texts for CrowdSource and its Ethos system, as finalised by
 Legalus and published here **verbatim**. Oxy Platforms, Inc. is the provider.
 
 Nothing in this folder was edited, rewritten, summarised or reformatted when it
@@ -9,9 +9,12 @@ request against these files. Placeholders in the texts (for example
 `[THIRD PARTY LEGAL NAME, COMPANY ID, ADDRESS]` and the bracketed fields of the
 council agreement) are left as written.
 
-**Reputation is approved and not activated.** These texts describe the system
+**Ethos was called reputation until 2026-12-14.** These texts were renamed with it and
+changed in no other way; the copies published on oxy.so follow this repository.
+
+**Ethos is approved and not activated.** These texts describe the system
 that will run once it is; they are not evidence that it runs. See
-[`../reputation.md`](../reputation.md) for the status and what the code does and
+[`../ethos.md`](../ethos.md) for the status and what the code does and
 does not do today.
 
 | Document | File | Kind | Published page |
@@ -20,12 +23,12 @@ does not do today.
 | CrowdSource Privacy Notice (EN/ES) | [`crowdsource-privacy.md`](./crowdsource-privacy.md) | Public notice | `https://oxy.so/transparency/legal/crowdsource-privacy/` |
 | API Terms and Data Processing Agreement | [`third-party-api-terms-and-dpa.md`](./third-party-api-terms-and-dpa.md) | **Template**, effective when signed | `https://oxy.so/transparency/legal/crowdsource-api/` |
 | Points Catalog legal rules (EN/ES) | [`catalog-legal-rules.md`](./catalog-legal-rules.md) | Public document | `https://oxy.so/transparency/legal/crowdsource-catalog/` |
-| Legal rules for integrators | [`docs-reputation-legal.md`](./docs-reputation-legal.md) | Summary of the binding rules | `https://oxy.so/transparency/legal/crowdsource-integrators/` |
+| Legal rules for integrators | [`docs-ethos-legal.md`](./docs-ethos-legal.md) | Summary of the binding rules | `https://oxy.so/transparency/legal/crowdsource-integrators/` |
 | Council collaboration agreement (ES, with an English summary) | [`council-agreement.md`](./council-agreement.md) | **Template**, not a signed agreement | `https://oxy.so/transparency/legal/crowdsource-council/` |
 
 The pages are published on oxy.so. The technical documentation is at
 <https://oxy.so/developers/docs/crowdsource/> and
-<https://oxy.so/developers/docs/crowdsource/reputation/>.
+<https://oxy.so/developers/docs/crowdsource/ethos/>.
 
 The API Terms and DPA and the council agreement are **templates**: neither is
 an agreement with anyone until it is completed and signed. No API key is issued

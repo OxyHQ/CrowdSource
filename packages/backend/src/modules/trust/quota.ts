@@ -15,8 +15,8 @@ import type { ApplicationStanding } from './applicationTrust.collection';
  *
  *  - `reportsPerDay` — checked at ingress against `usageCounter.collection.ts`.
  *  - `webhookEndpoints` — checked when an endpoint is registered.
- *  - `globalReputationEffects` — read through `mayProduceGlobalReputationEffects`.
- *    Nothing calls it yet, because the reputation bridge is not built; it exists so
+ *  - `globalEthosEffects` — read through `mayProduceGlobalEthosEffects`.
+ *    Nothing calls it yet, because the Ethos bridge is not built; it exists so
  *    that when the bridge lands there is one place to ask, already pinned by a
  *    test, rather than a fresh judgement call at the moment the first effect is
  *    about to be written.
@@ -48,7 +48,7 @@ export interface ApplicationQuota {
    */
   readonly webhookEndpoints: number;
   /** Whether a decision may reach Oxy Trust at all (§11.13, §16.2). */
-  readonly globalReputationEffects: boolean;
+  readonly globalEthosEffects: boolean;
 }
 
 /**
@@ -69,22 +69,32 @@ export const QUOTAS_BY_STANDING: Readonly<Record<ApplicationStanding, Applicatio
     sandbox: Object.freeze({
       reportsPerDay: 5_000,
       webhookEndpoints: 25,
-      globalReputationEffects: false,
+      globalEthosEffects: false,
     }),
     trusted: Object.freeze({
       reportsPerDay: 250_000,
       webhookEndpoints: 100,
-      globalReputationEffects: true,
+      globalEthosEffects: true,
     }),
     restricted: Object.freeze({
       reportsPerDay: 0,
       webhookEndpoints: 25,
-      globalReputationEffects: false,
+      globalEthosEffects: false,
     }),
   });
 
 export function quotaFor(standing: ApplicationStanding): ApplicationQuota {
   return QUOTAS_BY_STANDING[standing];
+}
+
+/** A quota as the console API answers it. */
+export interface ApplicationQuotaView extends ApplicationQuota {
+  /** @deprecated The name of `globalEthosEffects` before the rename. */
+  readonly globalReputationEffects: boolean;
+}
+
+export function quotaView(quota: ApplicationQuota): ApplicationQuotaView {
+  return { ...quota, globalReputationEffects: quota.globalEthosEffects };
 }
 
 /**

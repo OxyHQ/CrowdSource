@@ -162,7 +162,7 @@ export function appealExample(): Record<string, unknown> {
   };
 }
 
-export function reputationEventExample(): Record<string, unknown> {
+export function ethosEventExample(): Record<string, unknown> {
   return {
     eventId: 'evt_01HZ',
     type: 'moderation.decision.finalized.v1',

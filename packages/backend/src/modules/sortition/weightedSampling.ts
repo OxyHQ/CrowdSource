@@ -44,7 +44,7 @@ import {
  * reports progress.
  */
 
-/** A candidate as the draw sees them. No identity, no reputation figure. */
+/** A candidate as the draw sees them. No identity, no Ethos figure. */
 export interface WeightedCandidate {
   readonly reviewerId: string;
   /** §8.4's weight. Affects selection probability and nothing else. */

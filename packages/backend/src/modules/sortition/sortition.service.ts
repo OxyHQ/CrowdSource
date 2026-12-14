@@ -1,4 +1,4 @@
-import { minimumPanelRound } from '../reputation/civic/source';
+import { minimumPanelRound } from '../ethos/civic/source';
 import {
   taxonomyFamilyOf,
   type TaxonomyCode,

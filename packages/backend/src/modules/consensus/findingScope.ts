@@ -12,7 +12,7 @@ import type {
  * A `DecisionFinding` requires a `scope` and a review does not carry one, so
  * something has to decide it — and §6.1 is emphatic that "should this conduct
  * affect global Oxy trust?" is the THIRD layer, owned by the Oxy Conduct Policy
- * and evaluated by the Reputation Bridge. That bridge is phase 7. This table is
+ * and evaluated by the Ethos Bridge. That bridge is phase 7. This table is
  * therefore deliberately minimal and deliberately conservative, and it is not a
  * conduct policy:
  *

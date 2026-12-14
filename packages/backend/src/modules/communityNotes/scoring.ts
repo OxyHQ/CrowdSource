@@ -19,9 +19,9 @@ import type { CommunityNoteRatingValue, CommunityNoteStatus } from '@crowdsource
  * always yield the same statuses. That is what lets a revision record the
  * parameters it came from and still be recomputed and explained later.
  *
- * What it deliberately is NOT: a reputation weight. Every rating enters exactly
+ * What it deliberately is NOT: an Ethos weight. Every rating enters exactly
  * once and nothing about the rater other than the ratings they gave affects the
- * fit — the moderation invariant that reputation never weighs a vote is kept.
+ * fit — the moderation invariant that Ethos never weighs a vote is kept.
  */
 
 /** Bumped whenever a constant or the fit changes, and recorded on every revision. */

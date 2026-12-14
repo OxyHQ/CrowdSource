@@ -585,7 +585,7 @@ describe('the organization screens', () => {
       (candidate: { applicationId: string }) => candidate.applicationId === tenant.applicationId,
     );
     expect(row.standing).toBe('trusted');
-    expect(row.globalReputationEffectsAllowed).toBe(true);
+    expect(row.globalEthosEffectsAllowed).toBe(true);
   });
 
   it('refuses a create-organization body that is not one', async () => {

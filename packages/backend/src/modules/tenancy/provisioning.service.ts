@@ -6,9 +6,14 @@ import { ApiError } from '../../http/apiError';
 import { newPublicId } from '../../utils/identifiers';
 import { createApplicationTrust } from '../trust/applicationTrust.service';
 import { getPostgresDatabase } from '../../db/postgres/database';
-import { findTenantTerms } from '../../db/postgres/repositories/reputationTrust';
+import { findTenantTerms } from '../../db/postgres/repositories/ethosTrust';
 import { hashCredentialSecret } from './credential.service';
-import { type ApplicationScope, isPrivilegedScope, isApplicationScope } from './scopes';
+import {
+  type ApplicationScope,
+  canonicalScope,
+  isPrivilegedScope,
+  isApplicationScope,
+} from './scopes';
 import {
   applicationCredentials,
   applications,
@@ -142,8 +147,8 @@ export async function createApplication(input: {
  * Issues a service credential for one application.
  *
  * Privileged scopes (§13.3) are refused here rather than filtered out. A caller
- * asking for `reputation:moderation:apply` believes it is getting the ability to
- * move a reputation figure; silently granting a lesser credential would let that
+ * asking for `ethos:moderation:apply` believes it is getting the ability to
+ * move an Ethos figure; silently granting a lesser credential would let that
  * belief survive until something depends on it.
  */
 export async function issueApplicationCredential(input: {
@@ -160,7 +165,7 @@ export async function issueApplicationCredential(input: {
     throw new ApiError('forbidden', 'This application is suspended.');
   }
 
-  const scopes = [...new Set(input.scopes)];
+  const scopes = [...new Set(input.scopes.map(canonicalScope))];
   if (scopes.length === 0) {
     throw new ApiError('invalid_request', 'A credential requires at least one scope.');
   }
@@ -176,16 +181,16 @@ export async function issueApplicationCredential(input: {
     }
   }
   const grantedScopes: ApplicationScope[] = scopes.filter(isApplicationScope);
-  // Reputation credentials are for third parties bound by signed API terms and a
-  // DPA, recorded by an Oxy administrator (`docs/reputation/integration.md`).
+  // Ethos credentials are for third parties bound by signed API terms and a
+  // DPA, recorded by an Oxy administrator (`docs/ethos/integration.md`).
   // First-party services use their workload identity and hold no credential.
   if (
-    grantedScopes.some((scope) => scope.startsWith('crowdsource:reputation:')) &&
+    grantedScopes.some((scope) => scope.startsWith('crowdsource:ethos:')) &&
     !(await findTenantTerms(getPostgresDatabase(), input.applicationId))
   ) {
     throw new ApiError(
       'forbidden',
-      'A reputation credential needs the signed API terms and data processing agreement on record.',
+      'An Ethos credential needs the signed API terms and data processing agreement on record.',
       { reason: 'terms_required' },
     );
   }

@@ -29,7 +29,7 @@
  *
  * Implemented verbatim on purpose. Rescaling the terms to reach 1.25 would be
  * inventing a coefficient the plan does not give, and it would move the answer
- * in the WRONG direction: a wider spread means reputation influences selection
+ * in the WRONG direction: a wider spread means Ethos influences selection
  * more, and §8.4's whole instruction is that the influence stays limited. The
  * dead upper bound is documented here and asserted in
  * `weightSeparation.test.ts`, so it is a known property rather than a surprise.

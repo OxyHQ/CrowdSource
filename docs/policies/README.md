@@ -22,7 +22,7 @@ think the classification triggers. **Layer 3 is not a reviewer's business at
 all**, and nothing on a reviewer's screen mentions it.
 
 Layer 3 has no engine yet. `OXY_CONDUCT_POLICY_VERSION` (`oxy.2026.1`) is
-stamped on every decision so that when the reputation bridge exists it can tell
+stamped on every decision so that when the Ethos bridge exists it can tell
 which conduct policy a historical decision was made under and refuse to
 re-interpret it under a newer one. It is a label, not a promise that the bridge
 exists — it does not.
@@ -276,7 +276,7 @@ The engine never sees a reviewer's reliability, tier or selection weight, and
 has no parameter it could receive one through. Confidence is computed **after** a
 verdict, from the verdict. A high-quality panel and a low-quality one that cast
 identical ballots reach the identical outcome and differ only in the number
-attached to it. **One qualified person, one vote** — reputation affects who is
+attached to it. **One qualified person, one vote** — Ethos affects who is
 drawn, never how much a vote counts.
 
 ## Decision outcomes

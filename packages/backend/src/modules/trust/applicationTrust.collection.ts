@@ -45,7 +45,7 @@ export interface ApplicationTrustDocument extends TenantContext {
    * effects while identity binding is under review. Deriving it would silently
    * grant the larger power with the smaller one.
    */
-  globalReputationEffectsAllowed: boolean;
+  globalEthosEffectsAllowed: boolean;
 
   /**
    * §11.13's quality signals — `null` where nothing measures them YET.

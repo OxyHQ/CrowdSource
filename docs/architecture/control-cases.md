@@ -33,7 +33,7 @@ family.
 
 ## Why the settlement is weekly
 
-A reliability figure or a reputation row that changed the moment a vote landed
+A reliability figure or an Ethos row that changed the moment a vote landed
 would tell the juror which case had been the control and whether they matched.
 Graded answers therefore wait for the first Monday 00:00 UTC after the vote
 (an outbox row dated then). The juror's history shows a control as a case with no
@@ -42,7 +42,7 @@ result, exactly as an undecided case looks; no result is invented for it.
 ## Points for a right answer
 
 At the settlement, a right answer also reports `juror_vote_accurate` (+1, at
-most 10 a day) to the [reputation ledger](../reputation/README.md), as any
+most 10 a day) to the [Ethos ledger](../ethos/README.md), as any
 first-party action: the catalog prices it, the region gate applies, a retry
 never pays twice and the row can be reversed. Its evidence reference is random,
 so the ledger never says which case was the control. A wrong answer costs

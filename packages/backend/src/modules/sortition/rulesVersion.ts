@@ -7,6 +7,6 @@
  * that apart from a bug.
  *
  * Its own module so that anything drawing a panel can name it without importing
- * the moderation draw (`aidReputationBoundary.test.ts`).
+ * the moderation draw (`aidEthosBoundary.test.ts`).
  */
 export const SORTITION_RULES_VERSION = '2026.2';

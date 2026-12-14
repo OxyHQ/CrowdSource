@@ -240,7 +240,7 @@ describe('self-service tenant creation (§15.10)', () => {
     expect(detail.status).toBe(200);
     expect(detail.body.trust.standing).toBe('sandbox');
     // The quota an integrator will actually hit, visible before they hit it.
-    expect(detail.body.quota.globalReputationEffects).toBe(false);
+    expect(detail.body.quota.globalEthosEffects).toBe(false);
     expect(detail.body.quota.reportsPerDay).toBeGreaterThan(0);
   });
 });
@@ -596,6 +596,8 @@ describe('credentials through the console', () => {
     const admin = await memberOf(tenant, 'admin');
 
     for (const scope of [
+      'ethos:moderation:apply',
+      // Its pre-rename spelling is the same privilege, and is refused the same way.
       'reputation:moderation:apply',
       'crowdsource:decisions:emit',
       'crowdsource:trust-safety:operate',

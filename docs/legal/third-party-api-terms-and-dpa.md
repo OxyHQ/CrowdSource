@@ -6,15 +6,15 @@ Between **Oxy Platforms, Inc.**, a Delaware corporation, 2810 N Church St, STE 9
 
 ## PART 1 — API TERMS
 
-1. **Service.** Access to the CrowdSource SDK/API (`@crowdsource.you/core` or any successor Oxy publishes) to submit signed events and cases, with the evidence jurors will see, and to receive decisions via a signed webhook. **Reputation lives only in the CrowdSource backend.** Customer cannot add or subtract points and cannot set point values; Customer only submits the generic action type listed in the public Catalog and the supporting evidence. Self-declared events score 0.
+1. **Service.** Access to the CrowdSource SDK/API (`@crowdsource.you/core` or any successor Oxy publishes) to submit signed events and cases, with the evidence jurors will see, and to receive decisions via a signed webhook. **Ethos lives only in the CrowdSource backend.** Customer cannot add or subtract points and cannot set point values; Customer only submits the generic action type listed in the public Catalog and the supporting evidence. Self-declared events score 0.
 
 2. **Account and key.** The key is confidential, issued per environment, and revocable at any time. Customer is responsible for its use and must verify webhook signatures. Tenants of the same operator are treated as one source for weighting.
 
-3. **User relationship and consent.** Customer must integrate the Oxy/CrowdSource sign-in with the standard consent screen, unaltered. Without that sign-in, Customer may submit cases for its own moderation, but **no Oxy reputation is created or changed** for users who have not signed in, and Customer may only act within its own service. Customer receives a user's reputation only if that user has given permission to Customer, only for the stated purpose.
+3. **User relationship and consent.** Customer must integrate the Oxy/CrowdSource sign-in with the standard consent screen, unaltered. Without that sign-in, Customer may submit cases for its own moderation, but **no Oxy Ethos is created or changed** for users who have not signed in, and Customer may only act within its own service. Customer receives a user's Ethos only if that user has given permission to Customer, only for the stated purpose.
 
 4. **Case data (data minimisation).** Customer must send only the minimum needed for the Catalog action and the case type. Customer must not send names, photos, bios, special-category data (GDPR art. 9), data relating to criminal convictions, offences, arrests or police or court records (GDPR art. 10), location or biometric data used for scoring, or personal data of children under 14 without a lawful basis. For agreement events, Customer may send only third-party-signed proof that the deal occurred (for example a payment or delivery confirmation). **Amounts and other financial detail must not be sent** unless Oxy asks for them because they are strictly necessary for a jury or a reversal. Oxy may redact or reject data.
 
-5. **Prohibited use of reputation.** Customer shall **not** use Oxy reputation, in whole or in part, to make or inform decisions about **credit, employment, insurance, access to housing, immigration or policing**. Customer shall not resell reputation, build a shadow profile, or provide anonymous or unauthorised look-ups. Read access is only with the user's permission. These restrictions are material.
+5. **Prohibited use of Ethos.** Customer shall **not** use Oxy Ethos, in whole or in part, to make or inform decisions about **credit, employment, insurance, access to housing, immigration or policing**. Customer shall not resell Ethos, build a shadow profile, or provide anonymous or unauthorised look-ups. Read access is only with the user's permission. These restrictions are material.
 
 6. **Customer use of decisions.** Jury decisions are community findings, not legal determinations, court judgements or administrative acts. Customer remains responsible for its own moderation actions, for giving users a **statement of reasons** where the Digital Services Act applies (Regulation (EU) 2022/2065 art. 17), and for honouring appeal outcomes (reversal within 7 days of the webhook).
 
@@ -28,7 +28,7 @@ Between **Oxy Platforms, Inc.**, a Delaware corporation, 2810 N Church St, STE 9
 
 11. **Intellectual property.** Each party keeps its own intellectual property. Customer retains rights in its content and grants Oxy the licence needed to show it to jurors and to operate the service.
 
-12. **Warranties and liability.** The service is provided "as is". Oxy's aggregate liability under this agreement is capped at the fees paid by Customer in the 12 months before the claim, except for wilful misconduct, the data-protection indemnity in Part 2, and liability that cannot be excluded. Customer indemnifies Oxy against claims arising from unlawful, fabricated or non-minimised data or events Customer submits, and from Customer's use of reputation in breach of clause 5.
+12. **Warranties and liability.** The service is provided "as is". Oxy's aggregate liability under this agreement is capped at the fees paid by Customer in the 12 months before the claim, except for wilful misconduct, the data-protection indemnity in Part 2, and liability that cannot be excluded. Customer indemnifies Oxy against claims arising from unlawful, fabricated or non-minimised data or events Customer submits, and from Customer's use of Ethos in breach of clause 5.
 
 13. **Term and termination.** 12 months, auto-renewing, terminable on 30 days' notice, and immediately for material breach. On termination, keys are revoked; data is handled under DPA § deletion.
 
@@ -38,7 +38,7 @@ Between **Oxy Platforms, Inc.**, a Delaware corporation, 2810 N Church St, STE 9
 
 ## PART 2 — DATA PROCESSING AGREEMENT (GDPR art. 28)
 
-**Roles.** For Customer's own moderation use of case intake and decisions, **Customer = controller** and **Oxy = processor**. For reputation, the points ledger, juries, appeals and the user account and consent, **Oxy = independent controller** (see the CrowdSource Privacy Notice). The parties are not joint controllers except as separately agreed in writing.
+**Roles.** For Customer's own moderation use of case intake and decisions, **Customer = controller** and **Oxy = processor**. For Ethos, the points ledger, juries, appeals and the user account and consent, **Oxy = independent controller** (see the CrowdSource Privacy Notice). The parties are not joint controllers except as separately agreed in writing.
 
 **Annex I — Details of processing.** Subject-matter: handling of moderation cases submitted by Customer. Duration: the term of the API Terms plus 30 days, except where the law requires longer retention of a controller-side record Oxy keeps as independent controller. Nature and purpose: receive signed events and cases, show the minimum to jurors, return decisions, and — only where the user has signed in with an Oxy account and consented — apply Catalog scoring in Oxy's controller capacity. Data: pseudonymised content snippets, user identifiers, action types, minimised proof flags, decisions. Data subjects: Customer's users and other people whose content is submitted. Special categories and art. 10 data: none intended; Customer must not send them.
 
@@ -55,7 +55,7 @@ Between **Oxy Platforms, Inc.**, a Delaware corporation, 2810 N Church St, STE 9
 
 **Transfers.** Oxy is in the United States. Transfers rely on the **Standard Contractual Clauses, Commission Implementing Decision (EU) 2021/914, Module 2 (controller to processor)**, incorporated by reference, with the annexes completed by this DPA, unless and until Oxy is listed under the EU–US Data Privacy Framework (Decision (EU) 2023/1795). Where the Customer is in Spain, the competent supervisory authority is the AEPD; Spanish law governs the SCCs where they permit a choice of Member State law.
 
-**Customer obligations.** Customer warrants that it has a valid legal basis and has informed its users; that it sends only minimised, lawful data; that it accepts reputation read access only with the user's permission; and that it will not use reputation for the purposes forbidden in clause 5 of the API Terms.
+**Customer obligations.** Customer warrants that it has a valid legal basis and has informed its users; that it sends only minimised, lawful data; that it accepts Ethos read access only with the user's permission; and that it will not use Ethos for the purposes forbidden in clause 5 of the API Terms.
 
 **Annex II — Security.** Encryption in transit and at rest; role-based access and multi-factor authentication for privileged access; signed webhooks (HMAC or equivalent); append-only change ledger; secure deletion jobs; incident response; at least annual review.
 

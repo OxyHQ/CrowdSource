@@ -1,5 +1,9 @@
 # ADR 0003 — Five reputation axes, never one number
 
+> Reputation was renamed **Ethos** on 2026-12-14. This record keeps its file name; the
+> system it decides on is Ethos by Oxy. Names, routes and code paths below are those of the
+> day it was decided.
+
 - **Status**: accepted. The one-way direction below is amended by [ADR 0004](0004-one-reputation-system.md): the ledger now lives here. The five axes and the two separated weights stand.
 - **Date**: 2026-07-30
 - **Evidence**: production audit of Oxy Trust V1, recorded in `.plan/READINESS-OXYTRUST.md` (read-only audit of `OxyHQServices` at `origin/main` = `e2def02e`, plus a read-only sweep of the production database)

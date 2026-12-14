@@ -18,7 +18,7 @@ that built it would rebuild half of this service.
 
 It is a SEPARATE mechanism from moderation, and the separation is load-bearing.
 A note removes nothing, restricts nothing and penalises nobody: it adds context.
-It never opens a case, never feeds a decision, never produces a reputation
+It never opens a case, never feeds a decision, never produces an Ethos
 effect, and a case never produces a note.
 
 ## 1. Who writes and rates
@@ -50,9 +50,9 @@ and the one a coordinated group would use.
 
 ## 3. "One qualified person, one vote" and the bridging model
 
-That invariant is about juries: reputation must never weigh a vote. Notes are
+That invariant is about juries: Ethos must never weigh a vote. Notes are
 not juries, but the spirit applies and is kept: every rating enters the model
-exactly once, and no reputation, trust tier or account property scales it.
+exactly once, and no Ethos, trust tier or account property scales it.
 
 What the model does instead is estimate each rater's *viewpoint* from the ratings
 they have given, and show a note only when raters of DIFFERENT viewpoints agree

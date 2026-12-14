@@ -419,7 +419,7 @@ beforeAll(async () => {
   });
   await db.insert(schema.webhookDeliveries).values([delivery(PERSON), delivery(OTHER)]);
 
-  // The reputation ledger: the person's own rows, balance and verification, and a
+  // The Ethos ledger: the person's own rows, balance and verification, and a
   // stranger's row that the person caused (the erasure detaches it and keeps it).
   const ledgerRow = (id: string, userId: string, createdBy: string | null) => ({
     id,
@@ -435,13 +435,13 @@ beforeAll(async () => {
   });
   const personRow = `rpx_${randomUUID().replace(/-/g, '')}`;
   await db
-    .insert(schema.reputationTransactions)
+    .insert(schema.ethosTransactions)
     .values([
       ledgerRow(personRow, PERSON, null),
       ledgerRow(`rpx_${randomUUID().replace(/-/g, '')}`, OTHER, PERSON),
     ]);
   // A conduct consequence of that row, and an application's proof of the person.
-  await db.insert(schema.reputationConductEffects).values({
+  await db.insert(schema.ethosConductEffects).values({
     id: `rce_${randomUUID().replace(/-/g, '')}`,
     incidentId: 'cas_incident',
     caseId: 'cas_incident',
@@ -455,7 +455,7 @@ beforeAll(async () => {
     appliedAt: new Date(),
   });
   // A vouch either way round, and a moved civic request that names the person.
-  await db.insert(schema.reputationVouches).values(
+  await db.insert(schema.ethosVouches).values(
     [
       [PERSON, OTHER],
       [OTHER, PERSON],
@@ -468,36 +468,36 @@ beforeAll(async () => {
       vouchedAt: new Date(),
     })),
   );
-  await db.insert(schema.reputationCivicHistory).values({
+  await db.insert(schema.ethosCivicHistory).values({
     id: `civ_${randomUUID().replace(/-/g, '')}`,
     kind: 'validation_request',
     userIds: [PERSON, OTHER],
     doc: { subject: PERSON },
     importBatch: 'erasure-test',
   });
-  await db.insert(schema.reputationIdentityBindings).values({
+  await db.insert(schema.ethosIdentityBindings).values({
     id: `rib_${randomUUID().replace(/-/g, '')}`,
     applicationId: 'app_reader',
     userId: PERSON,
     bindingType: 'session_proof',
     verifiedAt: new Date(),
   });
-  await db.insert(schema.reputationBalances).values({ userId: PERSON, recalculatedAt: new Date() });
+  await db.insert(schema.ethosBalances).values({ userId: PERSON, recalculatedAt: new Date() });
   await db
-    .insert(schema.reputationSubjects)
+    .insert(schema.ethosSubjects)
     .values({ userId: PERSON, verified: true, verifiedSource: 'ledger' });
-  await db.insert(schema.reputationConsents).values({
+  await db.insert(schema.ethosConsents).values({
     userId: PERSON,
     applicationId: 'app_reader',
     purposes: ['housing'],
     grantedAt: new Date(),
   });
   // Linked accounts, stored both ways round.
-  await db.insert(schema.reputationAccountLinks).values([
+  await db.insert(schema.ethosAccountLinks).values([
     { userId: PERSON, linkedUserId: OTHER, source: 'identity_signal' },
     { userId: OTHER, linkedUserId: PERSON, source: 'identity_signal' },
   ]);
-  await db.insert(schema.reputationFlags).values({
+  await db.insert(schema.ethosFlags).values({
     id: `aud_${randomUUID().replace(/-/g, '')}`,
     kind: 'reciprocity',
     subjectUserId: PERSON,
@@ -505,10 +505,10 @@ beforeAll(async () => {
   });
   // The person as the STAFF MEMBER who recorded a switch and a tenant's terms.
   await db
-    .insert(schema.reputationSettings)
+    .insert(schema.ethosSettings)
     .values({ id: 'reputation', updatedBy: PERSON })
-    .onConflictDoUpdate({ target: schema.reputationSettings.id, set: { updatedBy: PERSON } });
-  await db.insert(schema.reputationTenantTerms).values({
+    .onConflictDoUpdate({ target: schema.ethosSettings.id, set: { updatedBy: PERSON } });
+  await db.insert(schema.ethosTenantTerms).values({
     applicationId: `app_${randomUUID().replace(/-/g, '')}`,
     apiTermsVersion: '1.0',
     dpaVersion: '1.0',
@@ -530,7 +530,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   // The settings row is one for the whole shared database: leave it dark.
-  await db.delete(schema.reputationSettings);
+  await db.delete(schema.ethosSettings);
   // Nothing may leave a due seat behind for another suite's expiry sweep.
   if (seeded.assignmentId) {
     await db
@@ -557,18 +557,18 @@ describe('before the erasure', () => {
         'organization_members',
         'organizations',
         'reports',
-        'reputation_account_links',
-        'reputation_balances',
-        'reputation_civic_history',
-        'reputation_conduct_effects',
-        'reputation_consents',
-        'reputation_flags',
-        'reputation_identity_bindings',
-        'reputation_settings',
-        'reputation_subjects',
-        'reputation_tenant_terms',
-        'reputation_transactions',
-        'reputation_vouches',
+        'ethos_account_links',
+        'ethos_balances',
+        'ethos_civic_history',
+        'ethos_conduct_effects',
+        'ethos_consents',
+        'ethos_flags',
+        'ethos_identity_bindings',
+        'ethos_settings',
+        'ethos_subjects',
+        'ethos_tenant_terms',
+        'ethos_transactions',
+        'ethos_vouches',
         'reviewer_principal_links',
         'reviewer_profiles',
         'reviewer_relations',
@@ -642,18 +642,18 @@ describe('the erasure', () => {
       'reviewer.affinitiesDeleted': 1,
       'reviewer.reviewNotesCleared': 1,
       'reviewer.profilesAnonymised': 1,
-      'reputation.transactionsDeleted': 1,
-      'reputation.actorsDetached': 1,
-      'reputation.balancesDeleted': 1,
-      'reputation.subjectsDeleted': 1,
-      'reputation.consentsDeleted': 1,
-      'reputation.flagsDeleted': 1,
-      'reputation.recordersReplaced': 2,
-      'reputation.linksDeleted': 2,
-      'reputation.effectsDeleted': 1,
-      'reputation.bindingsDeleted': 1,
-      'reputation.vouchesDeleted': 2,
-      'reputation.civicHistoryDeleted': 1,
+      'ethos.transactionsDeleted': 1,
+      'ethos.actorsDetached': 1,
+      'ethos.balancesDeleted': 1,
+      'ethos.subjectsDeleted': 1,
+      'ethos.consentsDeleted': 1,
+      'ethos.flagsDeleted': 1,
+      'ethos.recordersReplaced': 2,
+      'ethos.linksDeleted': 2,
+      'ethos.effectsDeleted': 1,
+      'ethos.bindingsDeleted': 1,
+      'ethos.vouchesDeleted': 2,
+      'ethos.civicHistoryDeleted': 1,
     });
     expect(JSON.stringify(counts)).not.toContain(PERSON);
   });
@@ -800,8 +800,8 @@ describe('the erasure', () => {
   it('deletes the person\u2019s ledger and keeps the stranger\u2019s row, detached from them', async () => {
     const [kept] = await db
       .select()
-      .from(schema.reputationTransactions)
-      .where(eq(schema.reputationTransactions.userId, OTHER));
+      .from(schema.ethosTransactions)
+      .where(eq(schema.ethosTransactions.userId, OTHER));
     expect(kept?.createdByUserId).toBeNull();
     expect(kept?.points).toBe(10);
   });

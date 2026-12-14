@@ -51,7 +51,7 @@ import { buildReviewPackage } from './reviewPackage';
  * §9.1's two lists, implemented as a projection. SHOWN: the resources and the
  * context needed to judge them, the allegation AS AN UNVERIFIED ALLEGATION, the
  * applicable policy and its rules, language, warnings and sensitivity. HIDDEN:
- * the number of reports, any reputation, prior votes or partial results, the
+ * the number of reports, any Ethos, prior votes or partial results, the
  * identity of other jurors, and the application's identity — a reviewer who
  * knows which product a case came from is a reviewer who knows its brand.
  */

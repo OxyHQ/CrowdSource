@@ -260,6 +260,13 @@
       "when": 1796349004791,
       "tag": "0036_rearm_refused_draws",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797240133531,
+      "tag": "0037_ethos_rename_expand",
+      "breakpoints": true
     }
   ]
 }

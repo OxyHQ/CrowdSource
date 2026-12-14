@@ -61,13 +61,13 @@ application lane in both cases. Grantable to an external application credential
 `crowdsource:enforcement:write` · `crowdsource:webhooks:manage` ·
 `crowdsource:policies:manage` · `crowdsource:schemas:manage` ·
 `crowdsource:community-notes:write` · `crowdsource:community-notes:read` ·
-`crowdsource:reputation:write` · `crowdsource:reputation:read`
+`crowdsource:ethos:write` · `crowdsource:ethos:read`
 
 Not grantable at any seat (`PRIVILEGED_SCOPES`): `crowdsource:decisions:emit`,
-`reputation:moderation:apply`, `crowdsource:trust-safety:operate`. Asking for
+`ethos:moderation:apply`, `crowdsource:trust-safety:operate`. Asking for
 one is refused rather than filtered out, at both the console's request schema
 and in `issueApplicationCredential` — a caller that believed it was getting the
-ability to move a reputation figure must not be handed a lesser credential
+ability to move an Ethos figure must not be handed a lesser credential
 quietly.
 
 The last three grantable scopes have **no route behind them yet**. A credential
@@ -92,14 +92,14 @@ holding `crowdsource:enforcement:write` can do nothing with it today.
 | GET | `/v1/community-notes/shown` | `crowdsource:community-notes:read` |
 | GET | `/v1/community-notes/principals/{principalId}/notes` | `crowdsource:community-notes:read` |
 | GET | `/v1/community-notes/principals/{principalId}/ratings` | `crowdsource:community-notes:read` |
-| GET | `/v1/reputation/rules` | — |
-| POST | `/v1/reputation/awards` | `crowdsource:reputation:write` |
-| GET | `/v1/reputation/subjects/{userId}/balance` | `crowdsource:reputation:read` |
-| POST | `/v1/reputation/restorations` | `crowdsource:reputation:write` |
-| PUT | `/v1/reputation/subjects/{userId}/identity-signals` | `crowdsource:reputation:write` |
-| PUT | `/v1/reputation/vouches/{vouchId}` | `crowdsource:reputation:write` |
+| GET | `/v1/ethos/rules` | — |
+| POST | `/v1/ethos/awards` | `crowdsource:ethos:write` |
+| GET | `/v1/ethos/subjects/{userId}/balance` | `crowdsource:ethos:read` |
+| POST | `/v1/ethos/restorations` | `crowdsource:ethos:write` |
+| PUT | `/v1/ethos/subjects/{userId}/identity-signals` | `crowdsource:ethos:write` |
+| PUT | `/v1/ethos/vouches/{vouchId}` | `crowdsource:ethos:write` |
 
-The reputation routes are described under [Reputation](#reputation).
+The Ethos routes are described under [Ethos](#ethos).
 
 `GET /v1/applications/me` answers with the application and organization the
 caller authenticated as. It is the only route with no scope: it returns the
@@ -276,7 +276,7 @@ decision, is refused with `409` ([retention](../architecture/retention.md)).
 
 Reader-written context under an application's subjects, shown once raters of
 different viewpoints agree it is helpful. A separate mechanism from moderation:
-it never opens a case, feeds a decision or produces a reputation effect. See
+it never opens a case, feeds a decision or produces an Ethos effect. See
 [the community notes ADR](../architecture/community-notes.md) for every choice
 and its reason. Every `POST` requires `Idempotency-Key`.
 
@@ -303,35 +303,35 @@ and its reason. Every `POST` requires `Idempotency-Key`.
 A note returned by any of these carries no principal, no rating count and no
 score.
 
-## Reputation
+## Ethos
 
-One reputation system serves every person and every application: a public catalog,
+One Ethos system serves every person and every application: a public catalog,
 an append-only ledger and a balance derived from it. The full description is in
-[`../reputation/`](../reputation/README.md); the request shapes are in
-[integration](../reputation/integration.md).
+[`../ethos/`](../ethos/README.md); the request shapes are in
+[integration](../ethos/integration.md).
 
-- A reputation credential is issued only once the application's signed API terms and
+- An Ethos credential is issued only once the application's signed API terms and
   DPA are on record.
-- `POST /v1/reputation/awards` names a rule and shows evidence. There is no `points`,
+- `POST /v1/ethos/awards` names a rule and shows evidence. There is no `points`,
   `reason` or `metadata` field. Deductions need `decisionId` and `caseId`, and the
-  ledger checks the case names the person ([juries](../reputation/jury-and-appeals.md)).
-  A deduction also needs the person's [identity binding](../reputation/conduct.md#identity-binding)
+  ledger checks the case names the person ([juries](../ethos/jury-and-appeals.md)).
+  A deduction also needs the person's [identity binding](../ethos/conduct.md#identity-binding)
   to your application (`422` without one), and an incident has one consequence (`409`).
-- `POST /v1/reputation/restorations` gives back a deduction the same application
+- `POST /v1/ethos/restorations` gives back a deduction the same application
   reported. No route takes points away without a decision.
-- `GET /v1/reputation/subjects/{userId}/balance` returns `total`, `trustTier` and
+- `GET /v1/ethos/subjects/{userId}/balance` returns `total`, `trustTier` and
   `reviewableByJury`. A third party needs a declared `purpose` and the person's consent
-  ([purposes](../reputation/purposes-and-consent.md)). `housing` is refused to every third
+  ([purposes](../ethos/purposes-and-consent.md)). `housing` is refused to every third
   party. There is no anonymous read.
-- `PUT /v1/reputation/vouches/{vouchId}` is Oxy's identity service only
-  ([civic](../reputation/civic.md)).
-- `PUT /v1/reputation/subjects/{userId}/identity-signals` is Oxy's identity service only
-  ([integration](../reputation/integration.md#identity-signals-oxy)).
+- `PUT /v1/ethos/vouches/{vouchId}` is Oxy's identity service only
+  ([civic](../ethos/civic.md)).
+- `PUT /v1/ethos/subjects/{userId}/identity-signals` is Oxy's identity service only
+  ([integration](../ethos/integration.md#identity-signals-oxy)).
 - Writes answer `503` while the ledger is off; reads while scoring is not active
-  ([gates](../reputation/gates.md)).
+  ([gates](../ethos/gates.md)).
 - `403` with `details.reason: "region_not_eligible"` means the person's region is not
   eligible: nothing was recorded and no retry changes it
-  ([region gate](../reputation/activation.md#the-region-gate)).
+  ([region gate](../ethos/activation.md#the-region-gate)).
 
 ## `POST /v1/webhook-endpoints`
 
@@ -436,8 +436,8 @@ checked too — every documented row must exist, every served route must be
 documented, and every one of them must be behind a service credential.
 
 ```docs-claims
-application-scopes: crowdsource:reports:write, crowdsource:reports:read, crowdsource:cases:read, crowdsource:appeals:write, crowdsource:enforcement:write, crowdsource:webhooks:manage, crowdsource:policies:manage, crowdsource:schemas:manage, crowdsource:community-notes:write, crowdsource:community-notes:read, crowdsource:reputation:write, crowdsource:reputation:read
-privileged-scopes: crowdsource:decisions:emit, reputation:moderation:apply, crowdsource:trust-safety:operate
+application-scopes: crowdsource:reports:write, crowdsource:reports:read, crowdsource:cases:read, crowdsource:appeals:write, crowdsource:enforcement:write, crowdsource:webhooks:manage, crowdsource:policies:manage, crowdsource:schemas:manage, crowdsource:community-notes:write, crowdsource:community-notes:read, crowdsource:ethos:write, crowdsource:ethos:read
+privileged-scopes: crowdsource:decisions:emit, ethos:moderation:apply, crowdsource:trust-safety:operate
 decision-outcomes: violation, no_violation, insufficient_context, inconclusive, content_unavailable, duplicate, escalated
 report-statuses: received, merged, invalid, withdrawn, closed
 appealable-outcomes: violation, inconclusive, insufficient_context

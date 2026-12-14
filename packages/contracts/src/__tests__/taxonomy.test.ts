@@ -4,7 +4,7 @@ import {
   FINDING_CONTEXTS,
   FINDING_SCOPES,
   FindingContextSchema,
-  REPUTATION_ELIGIBLE_FINDING_SCOPES,
+  ETHOS_ELIGIBLE_FINDING_SCOPES,
   RECOMMENDED_ACTIONS,
   SensitivityHintSchema,
   TAXONOMY_CODES_BY_FAMILY,
@@ -84,13 +84,13 @@ describe('finding scopes', () => {
      * The complement has to exist and has to be nameable, or §6.5's rule that a
      * local restriction is not a global sanction has nothing to attach to.
      */
-    const eligible: readonly string[] = REPUTATION_ELIGIBLE_FINDING_SCOPES;
+    const eligible: readonly string[] = ETHOS_ELIGIBLE_FINDING_SCOPES;
     const localOnly = FINDING_SCOPES.filter((scope) => !eligible.includes(scope));
     expect(localOnly).toEqual(['application_local']);
   });
 
-  it('lists only the two scopes §11.7.5 names as reputation-eligible', () => {
-    expect([...REPUTATION_ELIGIBLE_FINDING_SCOPES]).toEqual(['oxy_network', 'identity_integrity']);
+  it('lists only the two scopes §11.7.5 names as ethos-eligible', () => {
+    expect([...ETHOS_ELIGIBLE_FINDING_SCOPES]).toEqual(['oxy_network', 'identity_integrity']);
   });
 });
 

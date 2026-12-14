@@ -30,8 +30,8 @@ other packages import its built `dist` (why: [agent-rules](docs/agent-rules.md))
 
 - Nobody chooses the case they review: the server issues assignments; no case
   search, shareable case link or public queue.
-- A reviewer never sees partial votes, other jurors, the reporter or anyone's reputation.
-- One qualified person, one vote; reputation affects eligibility and selection, never vote weight.
+- A reviewer never sees partial votes, other jurors, the reporter or anyone's Ethos.
+- One qualified person, one vote; Ethos affects eligibility and selection, never vote weight.
 - A juror is a verified real adult as Oxy says (`jurorIdentity.ts`), re-read at the draw and at every case action;
   nothing about age or personhood is self-attested.
 - A published decision is never edited, only superseded by a new revision.
@@ -42,11 +42,11 @@ other packages import its built `dist` (why: [agent-rules](docs/agent-rules.md))
   ([retention](docs/architecture/retention.md)); every published decision owes its deletion in the same transaction.
 - `inconclusive` is its own outcome and never collapses into `no_violation`.
 - `applicationId` comes from the credential, never from a request body, option or parameter.
-- While `euEeaEnabled` is off, nobody not known to live outside the EEA is processed: every reputation path asks
-  `modules/reputation/region.ts`, and nothing caches the answer ([activation](docs/reputation/activation.md)).
-- Reputation lives only in this service's ledger ([ADR 0004](docs/architecture/0004-one-reputation-system.md)):
+- While `euEeaEnabled` is off, nobody not known to live outside the EEA is processed: every Ethos path asks
+  `modules/ethos/region.ts`, and nothing caches the answer ([activation](docs/ethos/activation.md)).
+- Ethos lives only in this service's ledger ([ADR 0004](docs/architecture/0004-one-reputation-system.md)):
   an application says what happened, never what it is worth; no deduction without a final 5-juror, 3-of-5
-  decision; no binding proof, no reputation effect.
+  decision; no binding proof, no Ethos effect.
 
 ## Conventions that differ from defaults
 

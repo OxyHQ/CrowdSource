@@ -25,7 +25,7 @@ affect:
   `packages/backend/src/db/collections.ts` is isolated by nothing, and the only
   thing that would notice is a source-scanning test at build time.
 - **Several surfaces named in the plan do not exist yet**: the appeal object, the
-  Trust & Safety console, the developer console, the reputation bridge, and
+  Trust & Safety console, the developer console, the Ethos bridge, and
   application trust standing. A threat against a
   surface that does not exist is not mitigated — it is unreached, and it becomes
   live the day the surface lands. Those rows are marked **unreached**.
@@ -334,7 +334,7 @@ audience than "one specific Oxy operator with a reason".
    (`packages/backend/src/modules/reviewer/reviewer.routes.ts`, `profileView`).
 5. **The reviewer app enforces §9.1 by projection, not by layout.**
    `packages/reviewer/lib/reviewer-api/redaction.ts` builds every object field by
-   field — an allowlist, so `reportCount`, `jurors` or `authorReputation` cannot
+   field — an allowlist, so `reportCount`, `jurors` or `authorEthos` cannot
    survive because nothing copies them — and a second pass
    (`scanForForbiddenFields`) walks the raw payload and reports the *paths* of
    forbidden fields as an alarm. It reports paths only, never values, because the
@@ -398,22 +398,22 @@ forbidden-field scan; `logger/__tests__/sanitize.test.ts` covers the sanitiser.
   not weakened by that (nothing gets through a throw either), but the guard is
   unexercised against the thing it guards.
 
-## 6. The reputation bridge driven directly by an application
+## 6. The Ethos bridge driven directly by an application
 
 **The attack.** An application moves an Oxy Trust figure itself — by calling a
-reputation route with its service credential, by minting itself the privileged
+Ethos route with its service credential, by minting itself the privileged
 scope, by asserting an arbitrary Oxy user id, or by emitting a decision event of
 its own.
 
 **What stops it today.**
 
-1. **`reputation:moderation:apply` and `crowdsource:decisions:emit` are
+1. **`ethos:moderation:apply` and `crowdsource:decisions:emit` are
    privileged scopes** and `issueApplicationCredential` **refuses** them rather
    than filtering them out — a filter would let a caller believe it had been
    granted something (`packages/backend/src/modules/tenancy/provisioning.service.ts`,
    `scopes.ts`). An unknown scope is refused too, rather than dropped.
 2. **The event is a statement, not an instruction.**
-   `packages/contracts/src/reputation-events.ts` names no points, tier, strike or
+   `packages/contracts/src/ethos-events.ts` names no points, tier, strike or
    standing; Oxy Trust's own consequence engine decides the effect. Three of
    §11.7's validations are structural: `bindingProofId` required, finding scope
    restricted to `oxy_network`/`identity_integrity` so `application_local` cannot
@@ -424,22 +424,22 @@ its own.
    asserted without proof cannot be expressed — while the four non-Oxy principal
    types, which have no Oxy identity to move, are not locked out.
 4. **A finding carries no `resourceIds` and no free text** in the event, so
-   nothing about the reviewed material can reach a reputation ledger or a signed
+   nothing about the reviewed material can reach an Ethos ledger or a signed
    attestation.
-5. **A service credential cannot reach a reputation route at Oxy's end either**:
-   every Oxy reputation route requires a `sessionId` and answers `401` to a
+5. **A service credential cannot reach an Ethos route at Oxy's end either**:
+   every Oxy Ethos route requires a `sessionId` and answers `401` to a
    service credential.
 
 **Tested.** Yes.
 `packages/backend/src/__tests__/serviceCredential.integration.test.ts` asserts the
 refusal of a privileged scope, the refusal of an unknown scope, and `401`/`403`
 behaviour for missing credential and missing scope.
-`packages/contracts/src/__tests__/reputation-events.test.ts` asserts that
+`packages/contracts/src/__tests__/ethos-events.test.ts` asserts that
 `points`, `standing`, `strike`, `activeRisk` and `tier` are all rejected by strict
 parsing.
 
 **Gap — the bridge does not exist.** `packages/backend/src/app.ts` states it:
-"The reputation bridge is not written." No module emits the event and no route
+"The Ethos bridge is not written." No module emits the event and no route
 accepts it, so this row is currently a set of preconditions rather than a
 mitigation. The five stateful validations of §11.7 — who signed it, whether the
 event id was seen, whether the incident already produced an equivalent effect,
@@ -463,7 +463,7 @@ right to, or by replaying one award until the person is rich.
    words the person reads are the catalog's, and the catalog is data with no endpoint
    that edits it.
 2. **Every current rule is first-party reportable only**, so an external application
-   holding `crowdsource:reputation:write` is refused (`403`). Only an application whose
+   holding `crowdsource:ethos:write` is refused (`403`). Only an application whose
    standing is `trusted` can move anyone's points at all.
 3. **No deduction without a jury.** A `CHECK` refuses a row that subtracts and names no
    decision; the service checks the decision is the caller's own, final, from a panel of
@@ -480,9 +480,9 @@ right to, or by replaying one award until the person is rich.
    and to a third party only with consent, which does not exist yet and so refuses; the
    fuller view is served to its subject only. There is no anonymous read.
 
-**Tested.** `reputationLedger.integration.test.ts` (each of the above against the service
-and the database, including the `CHECK`s on their own), `reputationRoutes.integration.test.ts`
-(the routing, the flag and what a third party is refused), `reputationCatalog.test.ts`.
+**Tested.** `ethosLedger.integration.test.ts` (each of the above against the service
+and the database, including the `CHECK`s on their own), `ethosRoutes.integration.test.ts`
+(the routing, the flag and what a third party is refused), `ethosCatalog.test.ts`.
 
 **Gap.** The jury decision proves a jury decided something of the caller's; it does not prove
 the decision is ABOUT this person, because the link from a case to an Oxy account is the
@@ -690,7 +690,7 @@ copy exists solely so a mismatch can be detected; strict inbound parsing so a
 field cannot be smuggled onto a reviewer's screen; bounded limits on every array
 and string (`CONTRACT_LIMITS`); a 1 MB JSON body cap
 (`packages/backend/src/app.ts`); no path from a tenant payload to the reviewer's
-runtime; no direct reputation access.
+runtime; no direct Ethos access.
 
 **Gaps.** Application trust standing (§11.13) does not exist — `ApplicationDocument`
 has `status: 'active' | 'suspended'` and nothing more — so `source.environment:
@@ -839,7 +839,7 @@ watermark value, so nothing populates it today.
 8. No application trust standing, so `source.environment: 'sandbox'` changes
    nothing.
 9. No §5.7 semantic validation against a registered schema; no schema registry.
-10. The reputation bridge does not exist, nor the
+10. The Ethos bridge does not exist, nor the
     `incidentId + principalId + effectType + decisionRevision` index behind "one
     penalty per incident".
 11. No RBAC, step-up authentication, dual review, export audit, or any

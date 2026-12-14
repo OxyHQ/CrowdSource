@@ -96,11 +96,11 @@ export const ID_PREFIX = {
   aidDecision: 'add',
   aidAssignment: 'ada',
   aidDraw: 'adw',
-  /** One row of the reputation ledger. Moved rows keep the id Oxy gave them. */
-  reputationTransaction: 'rpx',
+  /** One row of the Ethos ledger. Moved rows keep the id Oxy gave them. */
+  ethosTransaction: 'rpx',
   /** A conduct consequence and an application's proof of a person. Moved rows keep Oxy's ids. */
-  reputationConductEffect: 'rce',
-  reputationBinding: 'rib',
+  ethosConductEffect: 'rce',
+  ethosBinding: 'rib',
 } as const;
 
 export type PublicIdKind = keyof typeof ID_PREFIX;

@@ -1,675 +1,406 @@
 /**
- * The reputation ledger's wire shapes.
+ * The names these contracts carried before Reputation was renamed Ethos
+ * (2026-12-14), kept so a consumer of the earlier release still compiles and runs.
  *
- * One reputation system serves every person and every application: a catalog of
- * rules, an append-only ledger of every change, and a balance derived from it.
- * This module is the single definition of what crosses the wire. The backend
- * validates its OUTPUT against these schemas and its INPUT with the same award
- * schema the SDK's input type is derived from, so the two cannot disagree.
- *
- * Strictness follows the package rule (see `index.ts`):
- *
- *   * **`ReputationAwardSchema` is strict.** It arrives from an application, and
- *     the single thing an application may say is "this generic action occurred,
- *     and here is the evidence". There is deliberately NO `points`, `category`,
- *     `tier`, `weight`, `reason` or free-form `metadata` field: the figures and
- *     the user-visible reason come from the rule in the catalog, so an
- *     application cannot express "give this person N points" and nobody can
- *     re-price an action by hand, and case material has no field to travel in.
- *     A field this schema tolerated would be a field somebody could use to mint
- *     or to smuggle.
- *   * **Everything outbound is loose**, so a newer CrowdSource never breaks an
- *     older client.
- *
- * The closed value sets live here and not beside the database schema: the column
- * `CHECK`s, the route validation and the SDK's unions are all the same tuple, so
- * a seventh category cannot be added on one side only.
- *
- * Two views of a balance, and the split is the privacy model:
- *
- *   * {@link ReputationBalanceSummarySchema} — `total` and `trustTier`. All a
- *     consenting third party is ever given.
- *   * {@link ReputationBalanceSchema} — the subject's own view. It adds the
- *     platform's internal judgements about the person (`reliability`,
- *     `influence`, the positive / negative / per-category decomposition), which
- *     are a sanction history and a live readout of what an account is worth, and
- *     are therefore never shown to anyone else.
+ * Every one is the SAME object as its `Ethos*` successor, never a copy, so a value
+ * parsed, compared or `instanceof`-checked through either name behaves identically.
+ * New code uses the `Ethos*` names.
  */
-
-import { z } from 'zod';
 
 import {
-  ExternalIdSchema,
-  IdentifierSchema,
-  Sha256DigestSchema,
-  TimestampSchema,
-} from './primitives.js';
+  ETHOS_ATTESTATIONS,
+  ETHOS_CATEGORIES,
+  ETHOS_CONTEXTS,
+  ETHOS_EVIDENCE_KINDS,
+  ETHOS_INFLUENCE_CONTEXTS,
+  ETHOS_PAGE_LIMITS,
+  ETHOS_PROHIBITED_PURPOSES,
+  ETHOS_PURPOSES,
+  ETHOS_REGION_NOT_ELIGIBLE,
+  ETHOS_REPORTERS,
+  ETHOS_RESTORATION_REASONS,
+  ETHOS_SEVERITY_TIERS,
+  ETHOS_TARGET_ENTITY_TYPES,
+  ETHOS_TRANSACTION_STATUSES,
+  EthosAttestationSchema,
+  EthosAwardResultSchema,
+  EthosAwardSchema,
+  EthosBalanceSchema,
+  EthosBalanceSummarySchema,
+  EthosBreakdownSchema,
+  EthosCategorySchema,
+  EthosConductEffectSchema,
+  EthosConductSchema,
+  EthosConsentGrantSchema,
+  EthosConsentSchema,
+  EthosContextSchema,
+  EthosEvidenceKindSchema,
+  EthosEvidenceSchema,
+  EthosIdentitySignalsSchema,
+  EthosInfluenceContextSchema,
+  EthosInfluenceResultSchema,
+  EthosInfluenceSchema,
+  EthosPointsSchema,
+  EthosPurposeSchema,
+  EthosReliabilitySchema,
+  EthosReporterSchema,
+  EthosRestorationReasonSchema,
+  EthosRestorationSchema,
+  EthosRuleLimitsSchema,
+  EthosRuleSchema,
+  EthosRulesResponseSchema,
+  EthosSeverityTierSchema,
+  EthosSubjectReadSchema,
+  EthosTargetEntityTypeSchema,
+  EthosTermsSchema,
+  EthosTransactionPageSchema,
+  EthosTransactionSchema,
+  EthosTransactionStatusSchema,
+  EthosVouchSchema,
+  type EthosAttestation,
+  type EthosAward,
+  type EthosAwardResult,
+  type EthosBalance,
+  type EthosBalanceSummary,
+  type EthosBreakdown,
+  type EthosCategory,
+  type EthosConduct,
+  type EthosConductEffect,
+  type EthosConsent,
+  type EthosConsentGrant,
+  type EthosContext,
+  type EthosEvidence,
+  type EthosEvidenceKind,
+  type EthosIdentitySignals,
+  type EthosInfluence,
+  type EthosInfluenceContext,
+  type EthosInfluenceResult,
+  type EthosProhibitedPurpose,
+  type EthosPurpose,
+  type EthosReliability,
+  type EthosReporter,
+  type EthosRestoration,
+  type EthosRestorationReason,
+  type EthosRule,
+  type EthosRuleLimits,
+  type EthosRulesResponse,
+  type EthosSeverityTier,
+  type EthosSubjectRead,
+  type EthosTargetEntityType,
+  type EthosTerms,
+  type EthosTransaction,
+  type EthosTransactionPage,
+  type EthosTransactionStatus,
+  type EthosVouch,
+} from './ethos.js';
+import {
+  ETHOS_EVENT_DECISION_STATUSES,
+  EthosEventDecisionStatusSchema,
+  EthosEventFindingSchema,
+  EthosEventSchema,
+  EthosEventSubjectSchema,
+  type EthosEvent,
+  type EthosEventDecisionStatus,
+  type EthosEventFinding,
+  type EthosEventSubject,
+} from './ethos-events.js';
+import { EthosPolicyVersionsSchema, type EthosPolicyVersions } from './policies.js';
+import {
+  ETHOS_ELIGIBLE_FINDING_SCOPES,
+  EthosEligibleFindingScopeSchema,
+  type EthosEligibleFindingScope,
+} from './taxonomy.js';
 
-/**
- * Points carry at most two decimals. The next catalog prices a published post at
- * 0.01, so the ledger stores hundredths; the check is on the hundredths, never
- * `multipleOf(0.01)`, which fails on the floating-point representation of values
- * like 0.07.
- */
-export const ReputationPointsSchema = z
-  .number()
-  .refine(
-    (value) => Number.isFinite(value) && Math.abs(value * 100 - Math.round(value * 100)) < 1e-6,
-    {
-      message: 'must have at most two decimals',
-    },
-  );
+/** @deprecated Renamed to {@link ETHOS_ELIGIBLE_FINDING_SCOPES}. */
+export const REPUTATION_ELIGIBLE_FINDING_SCOPES = ETHOS_ELIGIBLE_FINDING_SCOPES;
 
-/* -------------------------------------------------------------------------- */
-/*  Closed value sets                                                         */
-/* -------------------------------------------------------------------------- */
+/** @deprecated Renamed to {@link EthosEligibleFindingScopeSchema}. */
+export const ReputationEligibleFindingScopeSchema = EthosEligibleFindingScopeSchema;
 
-/**
- * The bucket a rule and its transactions fall into. Drives the per-category
- * breakdown; every rule carries exactly one.
- *
- *  - `content`    — posts, comments, media a person authored.
- *  - `social`     — follows, endorsements, social interactions.
- *  - `trust`      — identity, verification and trust-graph signals.
- *  - `moderation` — reports filed, review outcomes.
- *  - `physical`   — real-world signals.
- *  - `penalty`    — negative adjustments for abuse and policy violations.
- *  - `other`      — anything that fits none of the above.
- */
-export const REPUTATION_CATEGORIES = [
-  'content',
-  'social',
-  'trust',
-  'moderation',
-  'physical',
-  'penalty',
-  'other',
-] as const;
-export const ReputationCategorySchema = z.enum(REPUTATION_CATEGORIES);
-export type ReputationCategory = z.infer<typeof ReputationCategorySchema>;
+/** @deprecated Renamed to {@link EthosEligibleFindingScope}. */
+export type ReputationEligibleFindingScope = EthosEligibleFindingScope;
 
-/**
- * `active` rows count toward the balance. `reversed` marks an original that a
- * compensating row superseded; the pair nets to zero and nothing is deleted.
- */
-export const REPUTATION_TRANSACTION_STATUSES = ['active', 'reversed'] as const;
-export const ReputationTransactionStatusSchema = z.enum(REPUTATION_TRANSACTION_STATUSES);
-export type ReputationTransactionStatus = z.infer<typeof ReputationTransactionStatusSchema>;
+/** @deprecated Renamed to {@link EthosPolicyVersionsSchema}. */
+export const ReputationPolicyVersionsSchema = EthosPolicyVersionsSchema;
 
-/**
- * Trust tiers, lowest to highest, plus the punitive `restricted`. Note it
- * doubles as the sanction marker: a restricted account is identifiable as such
- * from the tier alone, which is why a third party reads it only with consent.
- */
-export const TRUST_TIERS = ['restricted', 'new', 'trusted', 'high_trust', 'verified'] as const;
-export const TrustTierSchema = z.enum(TRUST_TIERS);
-export type TrustTier = z.infer<typeof TrustTierSchema>;
+/** @deprecated Renamed to {@link EthosPolicyVersions}. */
+export type ReputationPolicyVersions = EthosPolicyVersions;
 
-/** What kind of entity an action targeted. */
-export const REPUTATION_TARGET_ENTITY_TYPES = [
-  'post',
-  'comment',
-  'report',
-  'purchase',
-  'event',
-  'check_in',
-  'manual_review',
-  'user',
-  'other',
-] as const;
-export const ReputationTargetEntityTypeSchema = z.enum(REPUTATION_TARGET_ENTITY_TYPES);
-export type ReputationTargetEntityType = z.infer<typeof ReputationTargetEntityTypeSchema>;
+/** @deprecated Renamed to {@link ETHOS_EVENT_DECISION_STATUSES}. */
+export const REPUTATION_EVENT_DECISION_STATUSES = ETHOS_EVENT_DECISION_STATUSES;
 
-/** Which weight axis an influence read asks for. */
-export const REPUTATION_INFLUENCE_CONTEXTS = [
-  'default',
-  'report',
-  'moderation',
-  'ranking',
-] as const;
-export const ReputationInfluenceContextSchema = z.enum(REPUTATION_INFLUENCE_CONTEXTS);
-export type ReputationInfluenceContext = z.infer<typeof ReputationInfluenceContextSchema>;
+/** @deprecated Renamed to {@link EthosEventDecisionStatusSchema}. */
+export const ReputationEventDecisionStatusSchema = EthosEventDecisionStatusSchema;
 
-/**
- * The fixed severity tiers of the generic catalog: 0.01, 1, 10 and 50 points. The
- * only magnitudes a generic rule may carry, so no application can be priced
- * differently for the same action.
- */
-export const REPUTATION_SEVERITY_TIERS = ['minimal', 'minor', 'serious', 'very_serious'] as const;
-export const ReputationSeverityTierSchema = z.enum(REPUTATION_SEVERITY_TIERS);
-export type ReputationSeverityTier = z.infer<typeof ReputationSeverityTierSchema>;
+/** @deprecated Renamed to {@link EthosEventDecisionStatus}. */
+export type ReputationEventDecisionStatus = EthosEventDecisionStatus;
 
-/**
- * The generic categories of the catalog. A rule lives in exactly one, and a source
- * is weighted per category: a tenant trusted for content is not thereby trusted for
- * in-person attestations.
- */
-export const REPUTATION_CONTEXTS = [
-  'content',
-  'community',
-  'dealings',
-  'in_person',
-  'moderation',
-] as const;
-export const ReputationContextSchema = z.enum(REPUTATION_CONTEXTS);
-export type ReputationContext = z.infer<typeof ReputationContextSchema>;
+/** @deprecated Renamed to {@link EthosEventSubjectSchema}. */
+export const ReputationEventSubjectSchema = EthosEventSubjectSchema;
 
-/**
- * Facts a reporting application attests when a deduction rests on a legal
- * condition (an agreement default needs a certain, due, undisputed debt and prior
- * notice). They are claims the application is liable for, and the ledger records
- * that they were made; they carry no text.
- */
-export const REPUTATION_ATTESTATIONS = [
-  'debt_certain',
-  'debt_due',
-  'debt_undisputed',
-  'prior_notice_given',
-] as const;
-export const ReputationAttestationSchema = z.enum(REPUTATION_ATTESTATIONS);
-export type ReputationAttestation = z.infer<typeof ReputationAttestationSchema>;
+/** @deprecated Renamed to {@link EthosEventSubject}. */
+export type ReputationEventSubject = EthosEventSubject;
 
-/** Why points that were deducted come back. */
-export const REPUTATION_RESTORATION_REASONS = [
-  'obligation_settled',
-  'decision_overturned',
-  'appeal_upheld',
-  'reported_in_error',
-] as const;
-export const ReputationRestorationReasonSchema = z.enum(REPUTATION_RESTORATION_REASONS);
-export type ReputationRestorationReason = z.infer<typeof ReputationRestorationReasonSchema>;
+/** @deprecated Renamed to {@link EthosEventFindingSchema}. */
+export const ReputationEventFindingSchema = EthosEventFindingSchema;
 
-/**
- * What a third party says it will use reputation for. Declared per tenant, stored,
- * and checked on every read. The prohibited set is a list of purposes the API terms
- * forbid to EVERY caller: a reputation figure must not decide credit, employment,
- * insurance, immigration or policing. `housing` is not in that set because Oxy's own
- * services may use it; the service refuses it to every third party.
- */
-export const REPUTATION_PURPOSES = [
-  'housing',
-  'marketplace_trust',
-  'community_moderation',
-  'event_participation',
-  'social_features',
-  'service_eligibility',
-] as const;
-export const ReputationPurposeSchema = z.enum(REPUTATION_PURPOSES);
-export type ReputationPurpose = z.infer<typeof ReputationPurposeSchema>;
+/** @deprecated Renamed to {@link EthosEventFinding}. */
+export type ReputationEventFinding = EthosEventFinding;
 
-export const REPUTATION_PROHIBITED_PURPOSES = [
-  'credit',
-  'employment',
-  'insurance',
-  'immigration',
-  'policing',
-] as const;
-export type ReputationProhibitedPurpose = (typeof REPUTATION_PROHIBITED_PURPOSES)[number];
+/** @deprecated Renamed to {@link EthosEventSchema}. */
+export const ReputationEventSchema = EthosEventSchema;
 
-/**
- * Who may report an action to the ledger.
- *
- *  - `first_party` — an Oxy service. Reaching the ledger means holding the
- *    first-party authority, which no organization can grant itself.
- *  - `application` — any application holding the write scope.
- *
- * Declared per rule so the question "may this caller report this action" has one
- * answer, in the catalog, rather than a list in a route.
- */
-export const REPUTATION_REPORTERS = ['first_party', 'application'] as const;
-export const ReputationReporterSchema = z.enum(REPUTATION_REPORTERS);
-export type ReputationReporter = z.infer<typeof ReputationReporterSchema>;
+/** @deprecated Renamed to {@link EthosEvent}. */
+export type ReputationEvent = EthosEvent;
 
-/**
- * What an application attaches to say an action really happened. Only a
- * REFERENCE travels: the ledger never stores the material itself, because it must
- * not hold case content.
- *
- *  - `signed_event`             — an event the application signed with its credential.
- *  - `counterparty_attestation` — a record the other party to the action signed.
- *  - `document_digest`          — the digest of a document both sides hold.
- *  - `jury_decision`            — a CrowdSource decision (the deduction path).
- */
-export const REPUTATION_EVIDENCE_KINDS = [
-  'signed_event',
-  'counterparty_attestation',
-  'document_digest',
-  'jury_decision',
-] as const;
-export const ReputationEvidenceKindSchema = z.enum(REPUTATION_EVIDENCE_KINDS);
-export type ReputationEvidenceKind = z.infer<typeof ReputationEvidenceKindSchema>;
+/** @deprecated Renamed to {@link EthosPointsSchema}. */
+export const ReputationPointsSchema = EthosPointsSchema;
 
-export const ReputationEvidenceSchema = z.strictObject({
-  kind: ReputationEvidenceKindSchema,
-  /** The application's own id for the evidence. Opaque to CrowdSource. */
-  reference: ExternalIdSchema,
-  /** Pins the evidence to what existed when the action was reported. */
-  digest: Sha256DigestSchema.optional(),
-});
-export type ReputationEvidence = z.infer<typeof ReputationEvidenceSchema>;
+/** @deprecated Renamed to {@link ETHOS_CATEGORIES}. */
+export const REPUTATION_CATEGORIES = ETHOS_CATEGORIES;
 
-/* -------------------------------------------------------------------------- */
-/*  The rules                                                                 */
-/* -------------------------------------------------------------------------- */
+/** @deprecated Renamed to {@link EthosCategorySchema}. */
+export const ReputationCategorySchema = EthosCategorySchema;
 
-/**
- * One priced action. The catalog is in code and public: there is no table and no
- * endpoint that edits a rule, so nobody can re-price an action and thereby move a
- * person's standing by hand.
- */
-/** Ledger-enforced bounds on one rule. Every limit counts paying awards, per rolling 24 hours unless named. */
-export const ReputationRuleLimitsSchema = z.looseObject({
-  /** Awards one person can receive for this rule, ever. */
-  perPersonLifetime: z.number().int().positive().optional(),
-  /** Awards one person can receive for this rule per day. */
-  perPersonPerDay: z.number().int().positive().optional(),
-  /** Awards one actor can cause for this rule per day (an endorser, say). */
-  perActorPerDay: z.number().int().positive().optional(),
-  /** One actor pays one person at most once for this rule, ever. */
-  oncePerActorPerPerson: z.boolean().optional(),
-});
-export type ReputationRuleLimits = z.infer<typeof ReputationRuleLimitsSchema>;
+/** @deprecated Renamed to {@link EthosCategory}. */
+export type ReputationCategory = EthosCategory;
 
-export const ReputationRuleSchema = z.looseObject({
-  /** The rule's stable key, e.g. `endorsement_received`. */
-  ruleId: z.string(),
-  /** Signed points, at most two decimals. Negative for a deduction. */
-  points: ReputationPointsSchema,
-  category: ReputationCategorySchema,
-  description: z.string(),
-  /** Per (person, rule) cooldown in minutes; `0` disables it. */
-  cooldownInMinutes: z.number().int().nonnegative(),
-  /** Earned at most once per person, ever. */
-  oncePerUser: z.boolean(),
-  reportableBy: ReputationReporterSchema,
-  /**
-   * A human decision is required before this rule changes anyone's points: every
-   * deduction, and any gain that is not objectively verifiable. The report must
-   * carry the `decisionId` of a jury decision (five jurors, three of five).
-   */
-  requiresDecision: z.boolean(),
-  limits: ReputationRuleLimitsSchema.optional(),
-  /** The generic category, in a generic catalog. */
-  context: ReputationContextSchema.optional(),
-  /** Months after which a deduction stops counting. Never applied to rows already written. */
-  expiresAfterMonths: z.number().int().positive().optional(),
-  /** What the report must attest for a deduction to stand. */
-  attestations: z.array(ReputationAttestationSchema).optional(),
-  /** Proof the rule needs: the kinds accepted, and whether a counterparty's word alone counts. */
-  evidence: z
-    .looseObject({
-      kinds: z.array(ReputationEvidenceKindSchema),
-      counterpartyAloneCounts: z.boolean(),
-    })
-    .optional(),
-});
-export type ReputationRule = z.infer<typeof ReputationRuleSchema>;
+/** @deprecated Renamed to {@link ETHOS_TRANSACTION_STATUSES}. */
+export const REPUTATION_TRANSACTION_STATUSES = ETHOS_TRANSACTION_STATUSES;
 
-export const ReputationRulesResponseSchema = z.looseObject({
-  /** The ACTIVE catalog version. A new version is announced at least 30 days ahead and never retroactive. */
-  version: z.number().int().positive(),
-  rules: z.array(ReputationRuleSchema),
-});
-export type ReputationRulesResponse = z.infer<typeof ReputationRulesResponseSchema>;
+/** @deprecated Renamed to {@link EthosTransactionStatusSchema}. */
+export const ReputationTransactionStatusSchema = EthosTransactionStatusSchema;
 
-/* -------------------------------------------------------------------------- */
-/*  The ledger                                                                */
-/* -------------------------------------------------------------------------- */
+/** @deprecated Renamed to {@link EthosTransactionStatus}. */
+export type ReputationTransactionStatus = EthosTransactionStatus;
 
-/**
- * One immutable ledger entry. Entries are never deleted: a correction is a
- * compensating reversal written only by policy-driven code, never by a person.
- */
-export const ReputationTransactionSchema = z.looseObject({
-  id: z.string(),
-  /** The subject whose balance moves. */
-  userId: z.string(),
-  /** Signed point delta, at most two decimals. */
-  points: ReputationPointsSchema,
-  /** The rule that priced it. With `rulesVersion` it explains the row. */
-  ruleId: z.string(),
-  /** The catalog version that priced it. A later catalog never reprices a row. */
-  rulesVersion: z.number().int().positive(),
-  category: ReputationCategorySchema,
-  /** The application that reported the action. */
-  applicationId: z.string().optional(),
-  /** The application's own id for the originating event: the idempotency key. */
-  sourceEventId: z.string().optional(),
-  sourceActionType: z.string().optional(),
-  targetEntityId: z.string().optional(),
-  targetEntityType: ReputationTargetEntityTypeSchema.optional(),
-  status: ReputationTransactionStatusSchema,
-  /** Set only on a compensating reversal; names the original it reverses. */
-  reversedTransactionId: z.string().optional(),
-  /** Why the points moved, in words the person can read. Always the catalog's. */
-  reason: z.string(),
-  /** The jury decision behind a deduction (or a gain that needs one). */
-  decisionId: z.string().optional(),
-  /** What the application attached. A reference, never the material. */
-  evidence: ReputationEvidenceSchema.optional(),
-  /** The case the decision decided. An id, never its content. */
-  caseId: z.string().optional(),
-  /** When a deduction stops counting, if its catalog says so. */
-  expiresAt: TimestampSchema.optional(),
-  /** Why a reversal was written. */
-  reversalBasis: z.string().optional(),
-  /** How the figure was reached, so a row explains itself without recomputation. */
-  factors: z
-    .looseObject({
-      sourceWeight: z.number(),
-      sourceWeightVersion: z.number().int().nonnegative(),
-      dailyDecay: z.number(),
-      perSourceDecay: z.number(),
-    })
-    .optional(),
-  /** Until when the person can appeal a deduction: 30 days from the row. */
-  appealableUntil: TimestampSchema.optional(),
-  createdAt: TimestampSchema,
-  updatedAt: TimestampSchema,
-});
-export type ReputationTransaction = z.infer<typeof ReputationTransactionSchema>;
+/** @deprecated Renamed to {@link ETHOS_TARGET_ENTITY_TYPES}. */
+export const REPUTATION_TARGET_ENTITY_TYPES = ETHOS_TARGET_ENTITY_TYPES;
 
-export const ReputationTransactionPageSchema = z.looseObject({
-  items: z.array(ReputationTransactionSchema),
-  total: z.number().int().nonnegative(),
-  limit: z.number().int().positive(),
-  offset: z.number().int().nonnegative(),
-});
-export type ReputationTransactionPage = z.infer<typeof ReputationTransactionPageSchema>;
+/** @deprecated Renamed to {@link EthosTargetEntityTypeSchema}. */
+export const ReputationTargetEntityTypeSchema = EthosTargetEntityTypeSchema;
 
-/* -------------------------------------------------------------------------- */
-/*  The balance — two views                                                   */
-/* -------------------------------------------------------------------------- */
+/** @deprecated Renamed to {@link EthosTargetEntityType}. */
+export type ReputationTargetEntityType = EthosTargetEntityType;
 
-/** Per-category sums of a person's counted transactions. */
-export const ReputationBreakdownSchema = z.looseObject({
-  content: ReputationPointsSchema,
-  social: ReputationPointsSchema,
-  trust: ReputationPointsSchema,
-  moderation: ReputationPointsSchema,
-  physical: ReputationPointsSchema,
-  /** The absolute sum of every negative transaction, across all categories. */
-  penalties: ReputationPointsSchema,
-});
-export type ReputationBreakdown = z.infer<typeof ReputationBreakdownSchema>;
+/** @deprecated Renamed to {@link ETHOS_INFLUENCE_CONTEXTS}. */
+export const REPUTATION_INFLUENCE_CONTEXTS = ETHOS_INFLUENCE_CONTEXTS;
 
-/**
- * Capped influence weights. Every weight is clamped to a configured range and a
- * restricted person is floored on every axis, so no single account dominates
- * ranking, moderation or reporting.
- *
- * These are weights on SELECTION and PRIORITY. None of them is the weight of a
- * vote: one qualified person, one vote.
- */
-export const ReputationInfluenceSchema = z.looseObject({
-  defaultWeight: z.number(),
-  reportWeight: z.number(),
-  moderationWeight: z.number(),
-  rankingFeedbackWeight: z.number(),
-});
-export type ReputationInfluence = z.infer<typeof ReputationInfluenceSchema>;
+/** @deprecated Renamed to {@link EthosInfluenceContextSchema}. */
+export const ReputationInfluenceContextSchema = EthosInfluenceContextSchema;
 
-/** Reliability signals derived from a person's reporting record. */
-export const ReputationReliabilitySchema = z.looseObject({
-  accurateReports: z.number().int().nonnegative(),
-  rejectedReports: z.number().int().nonnegative(),
-  /** accurate / (accurate + rejected), or a neutral 0.5 with no history. */
-  reportAccuracyScore: z.number().min(0).max(1),
-  /** Smoothed 0..1 abuse signal; high values force the `restricted` tier. */
-  abuseScore: z.number().min(0).max(1),
-});
-export type ReputationReliability = z.infer<typeof ReputationReliabilitySchema>;
+/** @deprecated Renamed to {@link EthosInfluenceContext}. */
+export type ReputationInfluenceContext = EthosInfluenceContext;
 
-/** What a consenting third party reads: the total and the tier, nothing else. */
-export const ReputationBalanceSummarySchema = z.looseObject({
-  userId: z.string(),
-  total: ReputationPointsSchema,
-  trustTier: TrustTierSchema,
-});
+/** @deprecated Renamed to {@link ETHOS_SEVERITY_TIERS}. */
+export const REPUTATION_SEVERITY_TIERS = ETHOS_SEVERITY_TIERS;
 
-/**
- * What a SERVICE read of a person returns. `reviewableByJury` is always `true`: any
- * adverse decision a reader takes about a person on the strength of this figure
- * must offer that person a jury review, and the flag is the hook the reader's own
- * flow keys on. The API terms say so; this makes it impossible to read the figure
- * without being told.
- */
-export const ReputationSubjectReadSchema = ReputationBalanceSummarySchema.extend({
-  reviewableByJury: z.literal(true),
-});
-export type ReputationSubjectRead = z.infer<typeof ReputationSubjectReadSchema>;
-export type ReputationBalanceSummary = z.infer<typeof ReputationBalanceSummarySchema>;
+/** @deprecated Renamed to {@link EthosSeverityTierSchema}. */
+export const ReputationSeverityTierSchema = EthosSeverityTierSchema;
 
-/** The subject's own view of their balance. */
-export const ReputationBalanceSchema = ReputationBalanceSummarySchema.extend({
-  positive: ReputationPointsSchema,
-  negative: ReputationPointsSchema,
-  breakdown: ReputationBreakdownSchema,
-  influence: ReputationInfluenceSchema,
-  reliability: ReputationReliabilitySchema,
-  recalculatedAt: TimestampSchema,
-  updatedAt: TimestampSchema,
-});
-export type ReputationBalance = z.infer<typeof ReputationBalanceSchema>;
+/** @deprecated Renamed to {@link EthosSeverityTier}. */
+export type ReputationSeverityTier = EthosSeverityTier;
 
-/* -------------------------------------------------------------------------- */
-/*  Conduct: strikes and standing                                              */
-/* -------------------------------------------------------------------------- */
+/** @deprecated Renamed to {@link ETHOS_CONTEXTS}. */
+export const REPUTATION_CONTEXTS = ETHOS_CONTEXTS;
 
-/**
- * What a person's ACTIVE conduct risk means. Its own axis: points earned never
- * cancel it, and it lapses with the risk. Shown to the person and to nobody else.
- */
-export const CONDUCT_STANDINGS = ['good', 'watch', 'limited', 'restricted'] as const;
-export const ConductStandingSchema = z.enum(CONDUCT_STANDINGS);
-export type ConductStanding = z.infer<typeof ConductStandingSchema>;
+/** @deprecated Renamed to {@link EthosContextSchema}. */
+export const ReputationContextSchema = EthosContextSchema;
 
-/** Which axis a decision's consequence landed on. */
-export const CONDUCT_EFFECT_TYPES = [
-  'conduct_penalty',
-  'report_abuse_penalty',
-  'review_abuse_penalty',
-] as const;
-export const ConductEffectTypeSchema = z.enum(CONDUCT_EFFECT_TYPES);
-export type ConductEffectType = z.infer<typeof ConductEffectTypeSchema>;
+/** @deprecated Renamed to {@link EthosContext}. */
+export type ReputationContext = EthosContext;
 
-export const CONDUCT_EFFECT_STATUSES = ['applied', 'reversed'] as const;
-export const CONDUCT_STRIKE_STATUSES = ['active', 'expired', 'reversed'] as const;
+/** @deprecated Renamed to {@link ETHOS_ATTESTATIONS}. */
+export const REPUTATION_ATTESTATIONS = ETHOS_ATTESTATIONS;
 
-/** One consequence of a decision, as its subject reads it. No code, no content, no third party. */
-export const ReputationConductEffectSchema = z.looseObject({
-  id: IdentifierSchema,
-  type: ConductEffectTypeSchema,
-  status: z.enum(CONDUCT_EFFECT_STATUSES),
-  points: ReputationPointsSchema,
-  /** The risk this consequence carries while its strike is active. */
-  activeRisk: z.number().min(0),
-  strike: z.enum(CONDUCT_STRIKE_STATUSES).nullable(),
-  expiresAt: TimestampSchema.nullable(),
-  policyVersion: z.string(),
-  decisionId: IdentifierSchema,
-  appliedAt: TimestampSchema,
-});
-export type ReputationConductEffect = z.infer<typeof ReputationConductEffectSchema>;
+/** @deprecated Renamed to {@link EthosAttestationSchema}. */
+export const ReputationAttestationSchema = EthosAttestationSchema;
 
-export const ReputationConductSchema = z.looseObject({
-  standing: ConductStandingSchema,
-  activeRisk: z.number().min(0),
-  activeStrikes: z.number().int().min(0),
-  nextExpiryAt: TimestampSchema.nullable(),
-  effects: z.array(ReputationConductEffectSchema),
-});
-export type ReputationConduct = z.infer<typeof ReputationConductSchema>;
+/** @deprecated Renamed to {@link EthosAttestation}. */
+export type ReputationAttestation = EthosAttestation;
 
-export const ReputationInfluenceResultSchema = z.looseObject({
-  context: ReputationInfluenceContextSchema,
-  weight: z.number(),
-  influence: ReputationInfluenceSchema,
-});
-export type ReputationInfluenceResult = z.infer<typeof ReputationInfluenceResultSchema>;
+/** @deprecated Renamed to {@link ETHOS_RESTORATION_REASONS}. */
+export const REPUTATION_RESTORATION_REASONS = ETHOS_RESTORATION_REASONS;
 
-/* -------------------------------------------------------------------------- */
-/*  The award                                                                 */
-/* -------------------------------------------------------------------------- */
+/** @deprecated Renamed to {@link EthosRestorationReasonSchema}. */
+export const ReputationRestorationReasonSchema = EthosRestorationReasonSchema;
 
-/**
- * An application reporting that a generic action occurred, with the evidence.
- *
- * `sourceEventId` is REQUIRED, which is what the idempotency convention asks of
- * every retry-safe operation: it is the application's own id for the event, and
- * `(applicationId, sourceEventId)` is unique, so a retry returns the first
- * transaction instead of paying twice. The application is the credential's, never
- * a field here.
- *
- * `evidence` is required: an action reported with nothing behind it is not an
- * event. `actorId` names the person who caused it where there is one (the
- * endorser); when it is the subject, the report is a self-claim and earns nothing.
- * `decisionId` is the jury decision behind a deduction and is checked against the
- * caller's own decisions, not trusted.
- *
- * What is absent is the point of the type: see the module header.
- */
-export const ReputationAwardSchema = z.strictObject({
-  /** The Oxy account the action is about. */
-  userId: IdentifierSchema,
-  /** A key of the catalog. An unknown key is refused, never priced. */
-  ruleId: IdentifierSchema,
-  sourceEventId: ExternalIdSchema,
-  evidence: ReputationEvidenceSchema,
-  actorId: IdentifierSchema.optional(),
-  /**
-   * The jury decision behind a deduction, and the case it decided. BOTH are
-   * checked against the caller's own records: the decision must be of that case,
-   * and that case must name this person in the role the rule is about.
-   */
-  decisionId: IdentifierSchema.optional(),
-  caseId: IdentifierSchema.optional(),
-  attestations: z.array(ReputationAttestationSchema).max(8).optional(),
-  sourceActionType: IdentifierSchema.optional(),
-  targetEntityId: ExternalIdSchema.optional(),
-  targetEntityType: ReputationTargetEntityTypeSchema.optional(),
-});
-export type ReputationAward = z.infer<typeof ReputationAwardSchema>;
+/** @deprecated Renamed to {@link EthosRestorationReason}. */
+export type ReputationRestorationReason = EthosRestorationReason;
 
-/** The answer to an award: the row, and whether this call wrote it. */
-export const ReputationAwardResultSchema = z.looseObject({
-  transaction: ReputationTransactionSchema,
-  /** `false` when the idempotency key had already been used and this is the first row. */
-  created: z.boolean(),
-});
-export type ReputationAwardResult = z.infer<typeof ReputationAwardResultSchema>;
+/** @deprecated Renamed to {@link ETHOS_PURPOSES}. */
+export const REPUTATION_PURPOSES = ETHOS_PURPOSES;
 
-/** The page bounds a ledger read accepts. */
-export const REPUTATION_PAGE_LIMITS = Object.freeze({ DEFAULT: 50, MAX: 100 } as const);
+/** @deprecated Renamed to {@link EthosPurposeSchema}. */
+export const ReputationPurposeSchema = EthosPurposeSchema;
 
-/* -------------------------------------------------------------------------- */
-/*  Restoring points                                                          */
-/* -------------------------------------------------------------------------- */
+/** @deprecated Renamed to {@link EthosPurpose}. */
+export type ReputationPurpose = EthosPurpose;
 
-/**
- * Taking back a deduction the same application reported. It can only RESTORE:
- * the row it names must be a deduction, and the application must be the one that
- * reported it. There is no route that takes points away without a decision.
- */
-export const ReputationRestorationSchema = z.strictObject({
-  /** The `sourceEventId` of the deduction being undone. */
-  sourceEventId: ExternalIdSchema,
-  reason: ReputationRestorationReasonSchema,
-});
-export type ReputationRestoration = z.infer<typeof ReputationRestorationSchema>;
+/** @deprecated Renamed to {@link ETHOS_PROHIBITED_PURPOSES}. */
+export const REPUTATION_PROHIBITED_PURPOSES = ETHOS_PROHIBITED_PURPOSES;
 
-/* -------------------------------------------------------------------------- */
-/*  Consent, and the API terms                                                */
-/* -------------------------------------------------------------------------- */
+/** @deprecated Renamed to {@link EthosProhibitedPurpose}. */
+export type ReputationProhibitedPurpose = EthosProhibitedPurpose;
 
-/** A person's consent for one third-party application to read their summary, for stated purposes. */
-export const ReputationConsentGrantSchema = z.strictObject({
-  purposes: z.array(ReputationPurposeSchema).min(1).max(REPUTATION_PURPOSES.length),
-});
-export type ReputationConsentGrant = z.infer<typeof ReputationConsentGrantSchema>;
+/** @deprecated Renamed to {@link ETHOS_REPORTERS}. */
+export const REPUTATION_REPORTERS = ETHOS_REPORTERS;
 
-export const ReputationConsentSchema = z.looseObject({
-  applicationId: z.string(),
-  purposes: z.array(ReputationPurposeSchema),
-  grantedAt: TimestampSchema,
-});
-export type ReputationConsent = z.infer<typeof ReputationConsentSchema>;
+/** @deprecated Renamed to {@link EthosReporterSchema}. */
+export const ReputationReporterSchema = EthosReporterSchema;
 
-/**
- * The signed agreement an Oxy administrator records for a third-party tenant, and the
- * purposes it declared. Issuing that tenant a reputation credential is refused until
- * one exists.
- */
-export const ReputationTermsSchema = z.strictObject({
-  apiTermsVersion: z.string().min(1).max(64),
-  dpaVersion: z.string().min(1).max(64),
-  signedAt: TimestampSchema,
-  signerName: z.string().trim().min(1).max(200),
-  signerEmail: z.email().max(320),
-  purposes: z.array(ReputationPurposeSchema).min(1).max(REPUTATION_PURPOSES.length),
-});
-export type ReputationTerms = z.infer<typeof ReputationTermsSchema>;
+/** @deprecated Renamed to {@link EthosReporter}. */
+export type ReputationReporter = EthosReporter;
 
-/* -------------------------------------------------------------------------- */
-/*  Region                                                                    */
-/* -------------------------------------------------------------------------- */
+/** @deprecated Renamed to {@link ETHOS_EVIDENCE_KINDS}. */
+export const REPUTATION_EVIDENCE_KINDS = ETHOS_EVIDENCE_KINDS;
 
-/**
- * `error.details.reason` of the `403 forbidden` that refuses reputation for a person
- * in the EU/EEA (EU 27, Iceland, Liechtenstein, Norway), or of unresolved residency,
- * while Oxy has EU/EEA reputation off. Nothing was recorded. It is NOT retryable: an
- * outbox drops the event, unlike the `503` of a ledger that is switched off.
- */
-export const REPUTATION_REGION_NOT_ELIGIBLE = 'region_not_eligible';
+/** @deprecated Renamed to {@link EthosEvidenceKindSchema}. */
+export const ReputationEvidenceKindSchema = EthosEvidenceKindSchema;
 
-/* -------------------------------------------------------------------------- */
-/*  Identity signals                                                          */
-/* -------------------------------------------------------------------------- */
+/** @deprecated Renamed to {@link EthosEvidenceKind}. */
+export type ReputationEvidenceKind = EthosEvidenceKind;
 
-/**
- * What Oxy's identity service tells the ledger about a person, so the protections
- * that depend on identity can work. Accepted only from the one application Trust &
- * Safety designates, and only these facts: no date of birth and no country, just the
- * two bits the rules read and which other accounts belong to the same person.
- * An omitted field is left as it is; `linkedUserIds` replaces the whole set.
- *
- * `outsideEea` is `true` only for a person resident outside the EEA (EU 27, Iceland,
- * Liechtenstein, Norway). The United Kingdom and Switzerland are outside it. Absent
- * or never sent means inside. While EU/EEA reputation is off, nothing is stored about
- * a person inside it, so send every field in one signal.
- */
-export const ReputationIdentitySignalsSchema = z.strictObject({
-  underFourteen: z.boolean().optional(),
-  outsideEea: z.boolean().optional(),
-  linkedUserIds: z.array(IdentifierSchema).max(50).optional(),
-});
-export type ReputationIdentitySignals = z.infer<typeof ReputationIdentitySignalsSchema>;
+/** @deprecated Renamed to {@link EthosEvidenceSchema}. */
+export const ReputationEvidenceSchema = EthosEvidenceSchema;
 
-/* -------------------------------------------------------------------------- */
-/*  Vouches                                                                    */
-/* -------------------------------------------------------------------------- */
+/** @deprecated Renamed to {@link EthosEvidence}. */
+export type ReputationEvidence = EthosEvidence;
 
-/**
- * A signed, staked statement that a person is real, as Oxy's identity service
- * recorded it. Reported by that service ONLY: it verifies the voucher's signature
- * and independence, which this service cannot. The ledger keeps the graph so that
- * when a jury finds the vouched person fake, it can take what each voucher staked.
- */
-export const ReputationVouchSchema = z
-  .strictObject({
-    voucherUserId: IdentifierSchema,
-    subjectUserId: IdentifierSchema,
-    /** What the voucher put at risk, in points. */
-    stake: z.number().int().min(1).max(100),
-    status: z.enum(['active', 'withdrawn']),
-    vouchedAt: TimestampSchema,
-    /** When it was withdrawn. A vouch live at the offence still answers for it. */
-    endedAt: TimestampSchema.optional(),
-  })
-  .refine((vouch) => vouch.voucherUserId !== vouch.subjectUserId, {
-    message: 'nobody vouches for themselves',
-  })
-  .refine((vouch) => (vouch.status === 'withdrawn') === (vouch.endedAt !== undefined), {
-    message: 'a withdrawn vouch says when, and an active one has not ended',
-  });
-export type ReputationVouch = z.infer<typeof ReputationVouchSchema>;
+/** @deprecated Renamed to {@link EthosRuleLimitsSchema}. */
+export const ReputationRuleLimitsSchema = EthosRuleLimitsSchema;
+
+/** @deprecated Renamed to {@link EthosRuleLimits}. */
+export type ReputationRuleLimits = EthosRuleLimits;
+
+/** @deprecated Renamed to {@link EthosRuleSchema}. */
+export const ReputationRuleSchema = EthosRuleSchema;
+
+/** @deprecated Renamed to {@link EthosRule}. */
+export type ReputationRule = EthosRule;
+
+/** @deprecated Renamed to {@link EthosRulesResponseSchema}. */
+export const ReputationRulesResponseSchema = EthosRulesResponseSchema;
+
+/** @deprecated Renamed to {@link EthosRulesResponse}. */
+export type ReputationRulesResponse = EthosRulesResponse;
+
+/** @deprecated Renamed to {@link EthosTransactionSchema}. */
+export const ReputationTransactionSchema = EthosTransactionSchema;
+
+/** @deprecated Renamed to {@link EthosTransaction}. */
+export type ReputationTransaction = EthosTransaction;
+
+/** @deprecated Renamed to {@link EthosTransactionPageSchema}. */
+export const ReputationTransactionPageSchema = EthosTransactionPageSchema;
+
+/** @deprecated Renamed to {@link EthosTransactionPage}. */
+export type ReputationTransactionPage = EthosTransactionPage;
+
+/** @deprecated Renamed to {@link EthosBreakdownSchema}. */
+export const ReputationBreakdownSchema = EthosBreakdownSchema;
+
+/** @deprecated Renamed to {@link EthosBreakdown}. */
+export type ReputationBreakdown = EthosBreakdown;
+
+/** @deprecated Renamed to {@link EthosInfluenceSchema}. */
+export const ReputationInfluenceSchema = EthosInfluenceSchema;
+
+/** @deprecated Renamed to {@link EthosInfluence}. */
+export type ReputationInfluence = EthosInfluence;
+
+/** @deprecated Renamed to {@link EthosReliabilitySchema}. */
+export const ReputationReliabilitySchema = EthosReliabilitySchema;
+
+/** @deprecated Renamed to {@link EthosReliability}. */
+export type ReputationReliability = EthosReliability;
+
+/** @deprecated Renamed to {@link EthosBalanceSummarySchema}. */
+export const ReputationBalanceSummarySchema = EthosBalanceSummarySchema;
+
+/** @deprecated Renamed to {@link EthosSubjectReadSchema}. */
+export const ReputationSubjectReadSchema = EthosSubjectReadSchema;
+
+/** @deprecated Renamed to {@link EthosSubjectRead}. */
+export type ReputationSubjectRead = EthosSubjectRead;
+
+/** @deprecated Renamed to {@link EthosBalanceSummary}. */
+export type ReputationBalanceSummary = EthosBalanceSummary;
+
+/** @deprecated Renamed to {@link EthosBalanceSchema}. */
+export const ReputationBalanceSchema = EthosBalanceSchema;
+
+/** @deprecated Renamed to {@link EthosBalance}. */
+export type ReputationBalance = EthosBalance;
+
+/** @deprecated Renamed to {@link EthosConductEffectSchema}. */
+export const ReputationConductEffectSchema = EthosConductEffectSchema;
+
+/** @deprecated Renamed to {@link EthosConductEffect}. */
+export type ReputationConductEffect = EthosConductEffect;
+
+/** @deprecated Renamed to {@link EthosConductSchema}. */
+export const ReputationConductSchema = EthosConductSchema;
+
+/** @deprecated Renamed to {@link EthosConduct}. */
+export type ReputationConduct = EthosConduct;
+
+/** @deprecated Renamed to {@link EthosInfluenceResultSchema}. */
+export const ReputationInfluenceResultSchema = EthosInfluenceResultSchema;
+
+/** @deprecated Renamed to {@link EthosInfluenceResult}. */
+export type ReputationInfluenceResult = EthosInfluenceResult;
+
+/** @deprecated Renamed to {@link EthosAwardSchema}. */
+export const ReputationAwardSchema = EthosAwardSchema;
+
+/** @deprecated Renamed to {@link EthosAward}. */
+export type ReputationAward = EthosAward;
+
+/** @deprecated Renamed to {@link EthosAwardResultSchema}. */
+export const ReputationAwardResultSchema = EthosAwardResultSchema;
+
+/** @deprecated Renamed to {@link EthosAwardResult}. */
+export type ReputationAwardResult = EthosAwardResult;
+
+/** @deprecated Renamed to {@link ETHOS_PAGE_LIMITS}. */
+export const REPUTATION_PAGE_LIMITS = ETHOS_PAGE_LIMITS;
+
+/** @deprecated Renamed to {@link EthosRestorationSchema}. */
+export const ReputationRestorationSchema = EthosRestorationSchema;
+
+/** @deprecated Renamed to {@link EthosRestoration}. */
+export type ReputationRestoration = EthosRestoration;
+
+/** @deprecated Renamed to {@link EthosConsentGrantSchema}. */
+export const ReputationConsentGrantSchema = EthosConsentGrantSchema;
+
+/** @deprecated Renamed to {@link EthosConsentGrant}. */
+export type ReputationConsentGrant = EthosConsentGrant;
+
+/** @deprecated Renamed to {@link EthosConsentSchema}. */
+export const ReputationConsentSchema = EthosConsentSchema;
+
+/** @deprecated Renamed to {@link EthosConsent}. */
+export type ReputationConsent = EthosConsent;
+
+/** @deprecated Renamed to {@link EthosTermsSchema}. */
+export const ReputationTermsSchema = EthosTermsSchema;
+
+/** @deprecated Renamed to {@link EthosTerms}. */
+export type ReputationTerms = EthosTerms;
+
+/** @deprecated Renamed to {@link ETHOS_REGION_NOT_ELIGIBLE}. */
+export const REPUTATION_REGION_NOT_ELIGIBLE = ETHOS_REGION_NOT_ELIGIBLE;
+
+/** @deprecated Renamed to {@link EthosIdentitySignalsSchema}. */
+export const ReputationIdentitySignalsSchema = EthosIdentitySignalsSchema;
+
+/** @deprecated Renamed to {@link EthosIdentitySignals}. */
+export type ReputationIdentitySignals = EthosIdentitySignals;
+
+/** @deprecated Renamed to {@link EthosVouchSchema}. */
+export const ReputationVouchSchema = EthosVouchSchema;
+
+/** @deprecated Renamed to {@link EthosVouch}. */
+export type ReputationVouch = EthosVouch;

@@ -1,5 +1,9 @@
 # ADR 0004 — One reputation system, and it lives here
 
+> Reputation was renamed **Ethos** on 2026-12-14. This record keeps its file name; the
+> system it decides on is Ethos by Oxy. Names, routes and code paths below are those of the
+> day it was decided.
+
 - **Status**: accepted, phase 1 shipped dark behind a database setting (`reputation_settings`, off when there is no row)
 - **Date**: 2026-12-03
 - **Decided by**: Nate Isern
@@ -40,7 +44,7 @@ Phase 1 moves the existing module here and changes none of the numbers:
 | `GET /reputation/rules`, `POST /reputation/award` | `GET /v1/reputation/rules`, `POST /v1/reputation/awards` | The catalog is the authority for the figure. |
 | `GET /reputation/:userId/balance`, `/transactions`, `/influence` | `GET /v1/reputation/subjects/{id}/balance`, `GET /v1/me/reputation*` | |
 
-The consequence engine moved in a later phase ([conduct](../reputation/conduct.md)):
+The consequence engine moved in a later phase ([conduct](../ethos/conduct.md)):
 `POST /reputation/moderation/effects` is gone, because the decision is this service's own, so
 the strike is written with the deduction; identity bindings are registered by the person's
 session. Not moved yet, and named so nobody assumes otherwise: the
@@ -137,7 +141,7 @@ on the actors), so it was done rather than left as an unerased copy of personal 
 
 Named so none of it reads as done.
 
-- The consumers of the [civic port](../reputation/civic.md): Oxy still runs its own jury.
+- The consumers of the [civic port](../ethos/civic.md): Oxy still runs its own jury.
 - The appeals surface for reputation.
 - The SDK (`@crowdsource.you/core`) and the consumers' move onto it; the Oxy-side removal.
 
@@ -145,7 +149,7 @@ Named so none of it reads as done.
 
 The generic catalog v5, `sw-v1` source weights, the decays, the red-team rules, the legal
 validator, purpose restrictions, consent, the switches and legal gates and gated key
-issuance are described in [`../reputation/`](../reputation/README.md). v6 has since
+issuance are described in [`../ethos/`](../ethos/README.md). v6 has since
 superseded v5, before it took effect, to carry the published 12-month pair period, and
 `housing` is now a first-party purpose only.
 
@@ -155,6 +159,6 @@ and the person's consent.
 
 ## The cutover
 
-Freeze, export, import, reconcile, and a way back: [the runbook](../runbooks/reputation-cutover.md).
+Freeze, export, import, reconcile, and a way back: [the runbook](../runbooks/ethos-cutover.md).
 The import verifies itself before it commits, and in testing that caught two real defects
 (a jsonb value written as a string, and microseconds lost to a driver `Date`).

@@ -8,20 +8,20 @@ Provider / Proveedor: **Oxy Platforms, Inc.**, a Delaware corporation, 2810 N Ch
 ## PART A — ENGLISH
 
 ### 1. What CrowdSource is
-CrowdSource is a community review and reputation service operated by Oxy. Apps, websites and other services ("Connected Services") may send signed events about generic actions listed in a **public, fixed, versioned Points Catalog**. Reputation is computed and stored **only in the CrowdSource backend**. Connected Services never add, subtract or store Oxy reputation points themselves; they only report the type of action and supporting evidence.
+CrowdSource is a community review and Ethos service operated by Oxy. Apps, websites and other services ("Connected Services") may send signed events about generic actions listed in a **public, fixed, versioned Points Catalog**. Ethos is computed and stored **only in the CrowdSource backend**. Connected Services never add, subtract or store Oxy Ethos points themselves; they only report the type of action and supporting evidence.
 
 ### 2. Eligibility
 You must be 18 or over, with age verified by Oxy, to act as a juror. Users aged 14–17 may hold an account where the law of their country allows. Under 14, an account requires parental or guardian consent (in Spain: LOPDGDD art. 7). Minors never act as jurors. **No deduction is applied to a person under 14.**
 
-### 3. One-time consent to cross-site reputation
-When you sign in with your Oxy/CrowdSource account on a Connected Service, we show a clear screen naming that service and stating that **conduct there is reviewed under these same rules and may add or subtract points**. Signing in after seeing that screen is your consent for that service. This is **not** an admission of any conduct. You may withdraw consent per service at any time in your account (effect: future events from that service stop being scored; past decisions remain, subject to appeal). If you do not sign in with an Oxy/CrowdSource account on a third-party site, **no Oxy reputation is created or changed**; the site may only act on its own account (for example, hide a comment).
+### 3. One-time consent to cross-site Ethos
+When you sign in with your Oxy/CrowdSource account on a Connected Service, we show a clear screen naming that service and stating that **conduct there is reviewed under these same rules and may add or subtract points**. Signing in after seeing that screen is your consent for that service. This is **not** an admission of any conduct. You may withdraw consent per service at any time in your account (effect: future events from that service stop being scored; past decisions remain, subject to appeal). If you do not sign in with an Oxy/CrowdSource account on a third-party site, **no Oxy Ethos is created or changed**; the site may only act on its own account (for example, hide a comment).
 
 ### 4. The Points Catalog and the formula
 Points change only through Catalog events (each with an ID, base value, rule text, version and effective date, published by Oxy). There are no bespoke values per customer.
 
 **Base levels** are only 0.01, 1, 10 or 50, with a plus or minus sign from the type of action.
 
-**Points** for an event = base × source weight × daily decay × per-source decay. The final result, after those factors, is **capped at ±50**. Reputation never reaches a level that blocks an essential service.
+**Points** for an event = base × source weight × daily decay × per-source decay. The final result, after those factors, is **capped at ±50**. Ethos never reaches a level that blocks an essential service.
 
 **Source weight** is a factor between ×0.5 and ×1.5 for each tenant, app or service and context. It comes from a **fixed, public, versioned formula**. It is not set or adjusted by machine learning or any other AI system. It is **never increased because a service pays Oxy or because it is an Oxy app**. A new source starts at ×0.5 and is recalculated periodically with smoothing. Reliability (how often its events hold up under jury review or appeal) counts more than size. If fabrication is found, the weight falls immediately and the tainted points are voided.
 
@@ -29,8 +29,8 @@ Points change only through Catalog events (each with an ID, base value, rule tex
 
 **Catalog or formula changes** are announced at least 30 days in advance, are **not retroactive**, and previous versions are archived. The only exception to non-retroactivity is **voiding of points that arose from fabricated or fraudulent events**. Every change is recorded in an **append-only (immutable) points ledger** you can see, including date, event, catalog rule and version (`ruleId`, `rulesVersion`), source event ID, decision ID, source weight and its version, daily and per-source decay, and the effect and reason. The ledger does not store case content.
 
-### 5. Reputation is not a legal status
-Reputation is an internal trust signal. It is not a credit score, criminal record, identity proof, or a judgement of your worth. We do not process personal data relating to criminal convictions and offences (GDPR art. 10). Points are computed by the fixed formula from Catalog rules, without profiling by machine learning.
+### 5. Ethos is not a legal status
+Ethos is an internal trust signal. It is not a credit score, criminal record, identity proof, or a judgement of your worth. We do not process personal data relating to criminal convictions and offences (GDPR art. 10). Points are computed by the fixed formula from Catalog rules, without profiling by machine learning.
 
 ### 6. Reports, juries and decisions
 - **Every deduction requires a jury**: 5 randomly selected jurors with no relationship to the parties; a finding needs **3 of 5**. Jurors do not know each other's identities. Votes may be staggered. A ledger entry that subtracts points must carry a `decisionId`.
@@ -55,23 +55,23 @@ When content or an account is restricted, or a report is denied, because of a de
 You can contest any point change within **30 days** of notice. A new jury of 5 (excluding prior jurors) re-decides; 3 of 5 are needed. A successful appeal reverses the points and any downstream effect. **Appealing never subtracts points.** You may also contact legal@oxy.so, file a complaint with a data protection authority (the AEPD in Spain, or your authority), use an out-of-court dispute body where applicable (DSA art. 21), or go to the courts. These rights do not depend on using the jury appeal.
 
 ### 10. Juror pledge (binding when you accept a case)
-I declare that: (1) I am 18 or over and my age was verified; (2) I will decide honestly, only on the information shown, and apply the Catalog rule without regard to who the person is; (3) I will not discriminate on any protected ground (race, sex, origin, religion, belief, disability, age, sexual orientation or gender identity, health, language, socio-economic status, or any other personal or social condition — Ley 15/2022); (4) **I will keep confidential** all case information and will not copy, screenshot, share, search for or try to identify anyone; (5) I will report any conflict of interest and recuse myself; (6) I will not accept any payment or advantage from anyone for how I vote; (7) I understand that a breach may result in removal, loss of juror status, reputation consequences under the Catalog, and liability under applicable law.
+I declare that: (1) I am 18 or over and my age was verified; (2) I will decide honestly, only on the information shown, and apply the Catalog rule without regard to who the person is; (3) I will not discriminate on any protected ground (race, sex, origin, religion, belief, disability, age, sexual orientation or gender identity, health, language, socio-economic status, or any other personal or social condition — Ley 15/2022); (4) **I will keep confidential** all case information and will not copy, screenshot, share, search for or try to identify anyone; (5) I will report any conflict of interest and recuse myself; (6) I will not accept any payment or advantage from anyone for how I vote; (7) I understand that a breach may result in removal, loss of juror status, Ethos consequences under the Catalog, and liability under applicable law.
 
 ### 11. Acceptable conduct
-No abuse, collusion, vote-selling, fake reports, fabricated evidence, or other attempts to game reputation. Clear bad-faith reports and fabricated events are themselves Catalog events after jury confirmation, where a deduction is involved. A good-faith report that is not upheld does not subtract points from the reporter (DSA art. 23: only clear bad faith; mere repetition or an honest mistake does not deduct). **Being reported, by itself, never subtracts points.**
+No abuse, collusion, vote-selling, fake reports, fabricated evidence, or other attempts to game Ethos. Clear bad-faith reports and fabricated events are themselves Catalog events after jury confirmation, where a deduction is involved. A good-faith report that is not upheld does not subtract points from the reporter (DSA art. 23: only clear bad faith; mere repetition or an honest mistake does not deduct). **Being reported, by itself, never subtracts points.**
 
-### 12. How reputation may and may not be used
-**Third parties may not** use Oxy reputation to make decisions about credit, employment, insurance, **access to housing**, immigration or policing.
+### 12. How Ethos may and may not be used
+**Third parties may not** use Oxy Ethos to make decisions about credit, employment, insurance, **access to housing**, immigration or policing.
 
-**Oxy's own services** (for example Homiio rentals or FairCoin aid) may take reputation into account **only** where human or jury review is available and you have a right to contest the outcome (GDPR art. 22). No decision with legal or similarly significant effects is based solely on automated processing. Public authorities remain solely responsible for public aid, benefits and administrative acts; jury findings are not administrative acts.
+**Oxy's own services** (for example Homiio rentals or FairCoin aid) may take Ethos into account **only** where human or jury review is available and you have a right to contest the outcome (GDPR art. 22). No decision with legal or similarly significant effects is based solely on automated processing. Public authorities remain solely responsible for public aid, benefits and administrative acts; jury findings are not administrative acts.
 
-A Connected Service may **read** a user's reputation only with that user's permission, for the stated purpose. There is no anonymous public look-up. Reputation is not sold.
+A Connected Service may **read** a user's Ethos only with that user's permission, for the stated purpose. There is no anonymous public look-up. Ethos is not sold.
 
 ### 13. Gold check on Mention (disclosure)
-The Mention verified badge colour reflects reputation and grows stronger as reputation grows. **Gold means the account holds an active Mention Plus subscription** (and, where the product rules so provide, a maximum reputation score); it is a **paid feature**. It is **not proof of identity**. On tap, the badge states "Mention Plus subscriber" and, separately, the reputation level. Paying for Plus, or any other payment, does not change points or an app's source weight. Identity verification, if ever offered, will be labelled separately.
+The Mention verified badge colour reflects Ethos and grows stronger as Ethos grows. **Gold means the account holds an active Mention Plus subscription** (and, where the product rules so provide, a maximum Ethos score); it is a **paid feature**. It is **not proof of identity**. On tap, the badge states "Mention Plus subscriber" and, separately, the Ethos level. Paying for Plus, or any other payment, does not change points or an app's source weight. Identity verification, if ever offered, will be labelled separately.
 
 ### 14. Data protection
-See the CrowdSource Privacy Notice. Reputation is shared with a third party only with your permission, per service.
+See the CrowdSource Privacy Notice. Ethos is shared with a third party only with your permission, per service.
 
 ### 15. Liability, changes, law
 The service is provided "as is" to the extent allowed by law. Nothing in these Terms limits liability that cannot be limited, or consumer rights under mandatory law. Changes to these Terms: at least 30 days' notice. Governing law: the laws of the State of Delaware, USA, without regard to conflict-of-law rules; courts located in Delaware have exclusive jurisdiction, unless the law gives you the right to bring a claim elsewhere. If you are a consumer, this does not take away the mandatory consumer-protection rules of the country where you live, or your right to bring a claim in the courts of that country. Contact: legal@oxy.so.

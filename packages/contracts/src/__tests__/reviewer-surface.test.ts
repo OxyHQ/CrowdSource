@@ -151,7 +151,8 @@ describe('§9.1 — the hidden column is refused, not ignored', () => {
   it.each([
     ['the number of reports', { reportCount: 42 }],
     ['the reporter', { reporterId: 'user_9' }],
-    ["the author's reputation", { authorReputation: 0.2 }],
+    ["the author's Ethos", { authorEthos: 0.2 }],
+    ["the author's Ethos under its old name", { authorReputation: 0.2 }],
     ['a partial result', { partialOutcome: 'violation' }],
     ['a vote tally', { votes: { violation: 2, no_violation: 1 } }],
     ['the other jurors', { jurors: ['rvw_a', 'rvw_b'] }],
@@ -162,7 +163,7 @@ describe('§9.1 — the hidden column is refused, not ignored', () => {
     expect(result.success).toBe(false);
   });
 
-  it('refuses a reputation smuggled inside a resource', () => {
+  it('refuses an Ethos smuggled inside a resource', () => {
     const result = AssignmentPackageSchema.safeParse({
       ...(assignment() as object),
       resources: [
@@ -171,7 +172,7 @@ describe('§9.1 — the hidden column is refused, not ignored', () => {
           type: 'text',
           role: 'subject',
           data: { text: 'reported text' },
-          authorReputation: 0.9,
+          authorEthos: 0.9,
         },
       ],
     });
