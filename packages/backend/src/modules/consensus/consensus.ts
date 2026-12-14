@@ -13,6 +13,8 @@ import {
 
 import type { SensitivityClass } from '../triage/triage';
 import { REVIEWER_STATE_RANK } from '../reviewer/reviewerState';
+import { DEDUCTION_JURY } from '../ethos/constants';
+import { VOTE_WEIGHT_UNIT, weightUnitsOf } from './voteWeight';
 
 /**
  * The consensus engine (§9.4, §8.6) — pure, and deliberately so.
@@ -55,14 +57,36 @@ import { REVIEWER_STATE_RANK } from '../reviewer/reviewerState';
  * bar for; rescaling §8.6's panel sizes up would make every case cost five
  * reviewers. Neither is a decision this phase gets to make silently.
  *
- * ## What this file may not do
+ * ## Weighted, bounded, and inert while scoring is off
  *
- * It never sees a reviewer's reliability, tier or selection weight, and it has
- * no parameter it could receive one through. §9.5's confidence is computed
- * AFTER a verdict, from the verdict, by `confidence.ts` — so a high-quality
- * panel and a low-quality one that cast identical ballots reach the identical
- * outcome and differ only in the number attached to it. That ordering is the
- * whole of "one qualified person, one vote" at this layer.
+ * A ballot may carry a `weight` (`voteWeight.ts`): a bounded, log-scaled
+ * multiplier of the juror's Ethos, 1.0 at Ethos 0 and capped at 1.5. The engine
+ * decides on the WEIGHTED share: the leading position's weight over the panel's
+ * total weight must reach the round's fraction (3 of 3, 4 of 5, 5 of 7, raised by
+ * §9.4's risk rows and by an appeal's bar, exactly as the headcount used to be).
+ * Three properties keep that safe:
+ *
+ *  - **Equal weights decide as headcounts did.** `leader * n >= required * total`
+ *    in integer units is `votes >= required` when every weight is 1.0, so a
+ *    deployment with scoring off (every weight is exactly 1.0) is unchanged,
+ *    tie ordering and reasons included. `consensusWeighting.test.ts` proves it
+ *    over every (round, risk) pair.
+ *  - **Headcount floors hold.** The leader must also have enough PEOPLE: at least
+ *    three, at least three of every five (the deduction rule of
+ *    `ethos/decisionAuthority.ts`), §9.4's risk minimum and an appeal's bar, never
+ *    more than the ladder asked for before. With the 1.5 cap no weighted share can
+ *    clear a rung with fewer people than the ladder required, so the floor is a
+ *    structural guard rather than a rule that bites today, and `consensusWeighting
+ *    .test.ts` says so with numbers.
+ *  - **The bound is where the arithmetic is.** `weightUnitsOf` clamps whatever a
+ *    ballot carries to [1.0, 1.5], so a wrong figure from a caller cannot let one
+ *    juror decide a case.
+ *
+ * What it still never sees is WHO is behind a ballot or what their reliability or
+ * tier is: only the clamped multiplier. §9.5's confidence is computed AFTER a
+ * verdict, from the verdict, by `confidence.ts`, from headcounts and reliability,
+ * so a panel's quality never changes its outcome and weights never change a
+ * confidence figure.
  */
 
 /** One juror's ballot, as consensus needs to see it. Never who cast it. */
@@ -76,6 +100,12 @@ export interface Ballot {
   readonly reviewerState: ReviewerState;
   /** §9.4's high row requires a specialist to have been present. */
   readonly isSpecialist: boolean;
+  /**
+   * The juror's vote weight (`voteWeight.ts`), 1.0 when absent. Not stored on the
+   * review or the assignment: it is computed at tally time from the ledger, and
+   * the engine clamps it to [1.0, 1.5] whatever it is given.
+   */
+  readonly weight?: number;
 }
 
 /**
@@ -313,25 +343,35 @@ export function unmetRequirements(
 /** The largest group of identical positions, and how the rest fell. */
 export interface PositionTally {
   readonly position: ReviewPosition;
+  /** People who took this position. */
   readonly votes: number;
+  /** Their summed weight, in `VOTE_WEIGHT_UNIT`s (10 000 per 1.0). */
+  readonly weightUnits: number;
   readonly reviewerIds: readonly string[];
 }
 
 /**
- * Groups ballots by position, largest group first.
+ * Groups ballots by position, heaviest group first.
  *
- * Ties are ordered by the group's lowest reviewer id, so a tie is reported
- * deterministically. That ordering never DECIDES a tie — `evaluateConsensus`
- * refuses to publish one — it only makes the report of the tie reproducible.
+ * Ordered by weight, then headcount, then the group's lowest reviewer id. With
+ * every weight 1.0 the weight order IS the headcount order, so the order is the
+ * one this function always had. Ties are ordered by the lowest reviewer id so a
+ * tie is reported deterministically; that ordering never DECIDES a tie
+ * — `evaluateConsensus` refuses to publish one — it only makes the report of the
+ * tie reproducible.
  */
 export function tallyPositions(ballots: readonly Ballot[]): readonly PositionTally[] {
-  const groups = new Map<string, { position: ReviewPosition; reviewerIds: string[] }>();
+  const groups = new Map<
+    string,
+    { position: ReviewPosition; reviewerIds: string[]; weightUnits: number }
+  >();
 
   for (const ballot of ballots) {
     const position = positionOf(ballot);
     const key = positionKey(position);
-    const group = groups.get(key) ?? { position, reviewerIds: [] };
+    const group = groups.get(key) ?? { position, reviewerIds: [], weightUnits: 0 };
     group.reviewerIds.push(ballot.reviewerId);
+    group.weightUnits += weightUnitsOf(ballot.weight);
     groups.set(key, group);
   }
 
@@ -339,12 +379,36 @@ export function tallyPositions(ballots: readonly Ballot[]): readonly PositionTal
     .map((group) => ({
       position: group.position,
       votes: group.reviewerIds.length,
+      weightUnits: group.weightUnits,
       reviewerIds: [...group.reviewerIds].sort(),
     }))
     .sort((left, right) => {
+      if (right.weightUnits !== left.weightUnits) return right.weightUnits - left.weightUnits;
       if (right.votes !== left.votes) return right.votes - left.votes;
       return left.reviewerIds[0] < right.reviewerIds[0] ? -1 : 1;
     });
+}
+
+/**
+ * The people a position must have, however much its voters weigh.
+ *
+ * At least three, at least three of every five (the ratio `ethos/decisionAuthority`
+ * demands before a deduction), §9.4's risk minimum, and an appeal's bar; and never
+ * more than `required`, the ladder's own count, so the floor can only be as strict
+ * as the headcount rule it accompanies. That last clamp is what makes equal
+ * weights decide exactly as the headcount did, for any panel size.
+ */
+export function headcountFloor(
+  panelSize: number,
+  risk: ConsensusRisk,
+  required: number,
+  appealRequired: number,
+): number {
+  const ratio = Math.ceil(
+    (panelSize * DEDUCTION_JURY.agreementNumerator) / DEDUCTION_JURY.agreementDenominator,
+  );
+  const floor = Math.max(3, ratio, MINIMUM_AGREEING_VOTES[risk], appealRequired);
+  return Math.min(required, floor);
 }
 
 /** Why a panel that could not decide could not decide. */
@@ -365,6 +429,8 @@ export type ConsensusVerdict =
       readonly winningVotes: number;
       readonly decisiveVotes: number;
       readonly agreeingReviewerIds: readonly string[];
+      /** The weighted share the decision rested on (see `VerdictWeights`). */
+      readonly weights: VerdictWeights;
     }
   | {
       readonly status: 'expand';
@@ -372,6 +438,7 @@ export type ConsensusVerdict =
       readonly unmet: readonly StructuralRequirement[];
       readonly leadingVotes: number;
       readonly decisiveVotes: number;
+      readonly weights: VerdictWeights;
     }
   | {
       /**
@@ -384,7 +451,23 @@ export type ConsensusVerdict =
       readonly unmet: readonly StructuralRequirement[];
       readonly leadingVotes: number;
       readonly decisiveVotes: number;
+      readonly weights: VerdictWeights;
     };
+
+/**
+ * The weighted figures a verdict was reached on, for the log and the audit. The
+ * aggregate only: never a juror's own weight, which would tie a person to their Ethos.
+ */
+export interface VerdictWeights {
+  /** The leading position's summed weight. */
+  readonly leading: number;
+  /** Every ballot's summed weight. */
+  readonly total: number;
+  /** The share the leader had to reach: required over panel size. */
+  readonly requiredShare: number;
+  /** True when any ballot weighed other than 1.0, i.e. weighting changed the arithmetic. */
+  readonly weighted: boolean;
+}
 
 export interface ConsensusInput {
   readonly ballots: readonly Ballot[];
@@ -449,32 +532,53 @@ export function evaluateConsensus(input: ConsensusInput): ConsensusVerdict {
    * carrying a number below the ladder's.
    */
   const ordinary = requiredAgreeingVotes(input.round, input.risk);
-  const required =
-    input.appeal === undefined || input.appeal === null
-      ? ordinary
-      : Math.max(ordinary, input.appeal.requiredAgreeingVotes);
+  const appealRequired = input.appeal?.requiredAgreeingVotes ?? 0;
+  const required = Math.max(ordinary, appealRequired);
 
-  const tied = tallies.length > 1 && tallies[1].votes === leadingVotes;
+  const totalUnits = tallies.reduce((sum, tally) => sum + tally.weightUnits, 0);
+  const leadingUnits = leader?.weightUnits ?? 0;
+  const weights: VerdictWeights = {
+    leading: leadingUnits / VOTE_WEIGHT_UNIT,
+    total: totalUnits / VOTE_WEIGHT_UNIT,
+    requiredShare: decisiveVotes === 0 ? 0 : required / decisiveVotes,
+    weighted: input.ballots.some((ballot) => weightUnitsOf(ballot.weight) !== VOTE_WEIGHT_UNIT),
+  };
+
+  /**
+   * The weighted supermajority: the leader's share of the panel's weight reaches
+   * the fraction the headcount rule asked for, `required` of `n`. Cross-multiplied
+   * in integer units, so it is exact: with every weight 1.0 it is `votes >=
+   * required`. `required` may be Infinity (a critical case); the product is then
+   * Infinity and nothing reaches it.
+   */
+  const weightedShareMet = leadingUnits * decisiveVotes >= required * totalUnits;
+  const headcountMet =
+    leadingVotes >= headcountFloor(decisiveVotes, input.risk, required, appealRequired);
+  const thresholdMet = weightedShareMet && headcountMet;
+
+  /** A tie is two positions carrying the same WEIGHT; with equal weights, the same votes. */
+  const tied = tallies.length > 1 && tallies[1].weightUnits === leadingUnits;
   const unmet = unmetRequirements(input.risk, input.ballots);
 
   const reason: NoConsensusReason = tied
     ? 'tie'
-    : leadingVotes < required
+    : !thresholdMet
       ? 'below_threshold'
       : 'requirements_unmet';
 
-  if (leader !== undefined && !tied && leadingVotes >= required && unmet.length === 0) {
+  if (leader !== undefined && !tied && thresholdMet && unmet.length === 0) {
     return {
       status: 'consensus',
       position: leader.position,
       winningVotes: leadingVotes,
       decisiveVotes,
       agreeingReviewerIds: leader.reviewerIds,
+      weights,
     };
   }
 
   if (input.round < input.finalRound) {
-    return { status: 'expand', reason, unmet, leadingVotes, decisiveVotes };
+    return { status: 'expand', reason, unmet, leadingVotes, decisiveVotes, weights };
   }
 
   /**
@@ -505,6 +609,7 @@ export function evaluateConsensus(input: ConsensusInput): ConsensusVerdict {
     unmet,
     leadingVotes,
     decisiveVotes,
+    weights,
   };
 }
 

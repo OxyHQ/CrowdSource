@@ -129,6 +129,17 @@ when nobody of another community can take a seat, it is filled anyway. It never
 refuses a draw and there is nothing to fix when a panel is all one locale beyond
 growing the reviewer pool.
 
+### The country preference
+
+Inside every seat's class, the draw prefers a juror whose **country** (the region of
+the account's primary Oxy locale: `es-AR` is `AR`, `es` has none) is not yet on the
+panel, and relaxes that one step at a time, to two from a country, to three, rather
+than refuse. It sits below the slot's class order and the community limit, so it
+never lowers who may fill a seat, and a juror whose locale names no country is never
+held back. A panel drawn from one country is therefore a thin pool, not a defect to
+fix; the locale is what the person chose, not where they are, and nothing new is
+collected for it. Added in rules version 2026.3.
+
 Coordination clusters (`riskClusterId`, one seat per cluster) are enforced, and
 nothing writes them yet: no detector exists.
 
@@ -205,5 +216,5 @@ slot-types: reliable_general, category_specialist, intermediate, calibrated_newc
 community-round-seats: 3, 5, 7
 specialist-round-seats: 3, 5, 7
 candidate-sample-size: 400
-sortition-rules-version: 2026.2
+sortition-rules-version: 2026.3
 ```

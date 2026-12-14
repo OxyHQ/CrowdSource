@@ -149,6 +149,15 @@ const AXES_BY_TEST_FILE: Readonly<Record<string, ReviewerAxisSlots>> = {
    * ordinary one deliberately opened where no pool exists. `sortitionPanel` owns
    * `commerce` in `es`, so this file separates on the language.
    */
+  /**
+   * The same panel shape under scoring on and scoring off, in two pools, so
+   * the only difference between the cases is whether Ethos counts.
+   */
+  'consensusWeighted.integration.test.ts': {
+    weighted: { family: 'integrity', language: 'ln' },
+    unweighted: { family: 'integrity', language: 'sw' },
+  },
+
   'consensusRefusals.integration.test.ts': {
     legal: { family: 'child_safety', language: 'es' },
     unserved: { family: 'commerce', language: 'oc' },

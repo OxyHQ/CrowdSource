@@ -59,6 +59,18 @@ export const NEWCOMER_MAX_REVIEWS = 10;
 /** The floor for an intermediate slot: past the newcomer band, still learning. */
 export const INTERMEDIATE_MIN_RELIABILITY = 0.5;
 
+/**
+ * How many jurors of one country a panel PREFERS: one.
+ *
+ * Unlike `maxPerCommunity` this is not a hard constraint, it is a preference the
+ * draw relaxes one step at a time (one, then two, and so on) rather than fail:
+ * a language whose reviewers mostly share a country still gets a jury, but
+ * whenever the pool holds somebody of a country not yet seated, that person is
+ * drawn first. It reads the country of the locale a juror chose for their Oxy
+ * account (`reviewer/community.ts`), a signal this service already holds.
+ */
+export const PREFERRED_JURORS_PER_COUNTRY = 1;
+
 /** What a candidate must be to fill a slot of this type. */
 export interface SlotRequirement {
   readonly minState: ReviewerState;

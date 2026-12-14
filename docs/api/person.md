@@ -56,4 +56,5 @@ the evidence (never the material) and, on a deduction, `appealableUntil`, which 
 
 `?context=default|report|moderation|ranking`. A weight on how often a person is
 drawn, how their reports are prioritised or how their feedback is read. **None of
-them is the weight of a vote**: one qualified person, one vote.
+them is the weight of a vote**. A juror's vote weight is its own bounded figure,
+described in [weighted juries](../ethos/weighted-juries.md).

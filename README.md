@@ -49,7 +49,7 @@ These come from the approved product specification. They are not preferences. A 
 
 - **Nobody chooses the case they review.** The server issues an assignment. There is no case search, no shareable case link, no public queue.
 - **A reviewer never sees partial votes**, other jurors' identities, the reporter's identity, or anyone's Ethos.
-- **One qualified person, one vote.** Ethos affects eligibility and selection probability, never the weight of a vote inside a jury.
+- **One qualified person, one ballot.** Ethos affects eligibility and selection probability, and weighs a vote only by a bounded, log-scaled multiplier (1.0 at Ethos 0, capped at 1.5, exactly 1.0 while scoring is off) in the tally; the minimum number of agreeing people always holds. See [weighted juries](docs/ethos/weighted-juries.md).
 - **A published decision is never edited, only superseded.** An appeal creates a new revision.
 - **One penalty per incident.** A hundred reports about the same material produce one case and one consequence.
 - **Every effect is idempotent, explainable and reversible**, and carries the policy version it was decided under.

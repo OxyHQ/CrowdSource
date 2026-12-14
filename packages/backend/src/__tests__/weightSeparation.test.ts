@@ -11,8 +11,10 @@ import {
 } from '../modules/sortition/selectionWeight';
 
 /**
- * "Ethos affects eligibility and selection probability, NEVER the weight of
- * a vote" (§8.4, Appendix F) — as a checked property rather than a comment.
+ * "The SELECTION weight never reaches a vote" (§8.4, Appendix F) — as a checked
+ * property rather than a comment. (Since 2026-12-14 a vote has its own, separate,
+ * bounded Ethos weight computed at tally time, `consensus/voteWeight.ts`; it
+ * shares nothing with the selection weight below and is stored on no vote.)
  *
  * This is the invariant the system CrowdSource replaces gets wrong, and it is
  * worth being precise about how. Oxy's civic validator has a single
