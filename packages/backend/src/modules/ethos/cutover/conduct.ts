@@ -68,10 +68,10 @@ export async function readSourceConduct(tx: Queryable): Promise<ConductExport> {
     select
       (select count(*)::int from conduct_strikes s
         where not exists (select 1 from moderation_effects e where e.strike_id = s.id)) as "orphanStrikes",
-      (select count(*)::int from reporter_reputation_profiles) as "reporterProfiles",
-      (select count(*)::int from reviewer_reputation_profiles) as "reviewerProfiles",
+      (select count(*)::int from reporter_ethos_profiles) as "reporterProfiles",
+      (select count(*)::int from reviewer_ethos_profiles) as "reviewerProfiles",
       (select count(*)::int from application_moderation_trust
-        where global_reputation_effects_allowed) as "applicationsAllowedGlobalEffects"`;
+        where global_ethos_effects_allowed) as "applicationsAllowedGlobalEffects"`;
   /* v8 ignore next -- a select of scalar subqueries always returns one row. */
   if (!counts) throw new Error('The source returned no conduct counts.');
   return { bindings, effects, source: { policies, ...counts } };

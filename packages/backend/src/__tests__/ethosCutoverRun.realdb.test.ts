@@ -150,9 +150,9 @@ describe('the source login', () => {
   });
 
   it('refuses an empty ledger instead of reconciling nothing perfectly', async () => {
-    await owner`alter table reputation_transactions rename to kept`;
-    await owner.unsafe(`create table reputation_transactions (like kept including all);
-      grant select on reputation_transactions to ${READER};`);
+    await owner`alter table ethos_transactions rename to kept`;
+    await owner.unsafe(`create table ethos_transactions (like kept including all);
+      grant select on ethos_transactions to ${READER};`);
     try {
       const result = await attempt('import', 'empty');
       expect(result.exitCode).toBe(2);
@@ -163,7 +163,7 @@ describe('the source login', () => {
       expect(result.stage('dry-run')).toBeUndefined();
     } finally {
       await owner.unsafe(
-        'drop table reputation_transactions; alter table kept rename to reputation_transactions;',
+        'drop table ethos_transactions; alter table kept rename to ethos_transactions;',
       );
     }
   });
@@ -195,7 +195,7 @@ describe('a mixed batch', () => {
         insert into ethos_subjects (user_id, outside_eea) values (${oxy.id(person)}, true)
         on conflict (user_id) do update set outside_eea = true`;
     }
-    await owner`update reputation_transactions set created_by_user_id = null where id = ${oxy.id('t1')}`;
+    await owner`update ethos_transactions set created_by_user_id = null where id = ${oxy.id('t1')}`;
     try {
       const result = await attempt('import', 'mixed');
       expect(result.exitCode).toBe(0);
@@ -215,7 +215,7 @@ describe('a mixed batch', () => {
       expect(await moved()).toBe(4);
     } finally {
       await attempt('rollback', 'mixed');
-      await owner`update reputation_transactions set created_by_user_id = ${oxy.id('bob')} where id = ${oxy.id('t1')}`;
+      await owner`update ethos_transactions set created_by_user_id = ${oxy.id('bob')} where id = ${oxy.id('t1')}`;
       await target`delete from ethos_subjects where user_id like ${`%${run}`}`;
       await applySettings();
     }
@@ -244,7 +244,7 @@ describe('one run, one process', () => {
   });
 
   it('counts a blocking row by its reason, without naming it', async () => {
-    await owner`update reputation_transactions set reason = null where id = ${oxy.id('t1')}`;
+    await owner`update ethos_transactions set reason = null where id = ${oxy.id('t1')}`;
     try {
       const result = await attempt('import', 'blocked');
       expect(result.exitCode).toBe(2);
@@ -257,7 +257,7 @@ describe('one run, one process', () => {
       // The private log still says which row.
       expect(result.details.join('\n')).toContain(oxy.id('t1'));
     } finally {
-      await owner`update reputation_transactions set reason = 'Endorsed' where id = ${oxy.id('t1')}`;
+      await owner`update ethos_transactions set reason = 'Endorsed' where id = ${oxy.id('t1')}`;
     }
   });
 
@@ -287,7 +287,7 @@ describe('one run, one process', () => {
 
   it('reconciles on its own, and exits 2 when the source moved on', async () => {
     expect((await attempt('reconcile', 'check')).exitCode).toBe(0);
-    await owner`update reputation_transactions set reason = 'Changed' where id = ${oxy.id('t2')}`;
+    await owner`update ethos_transactions set reason = 'Changed' where id = ${oxy.id('t2')}`;
     try {
       const result = await attempt('reconcile', 'drift');
       expect(result.exitCode).toBe(2);
@@ -297,7 +297,7 @@ describe('one run, one process', () => {
       });
       expect(result.text).not.toContain(oxy.id('t2'));
     } finally {
-      await owner`update reputation_transactions set reason = 'Lease fully signed' where id = ${oxy.id('t2')}`;
+      await owner`update ethos_transactions set reason = 'Lease fully signed' where id = ${oxy.id('t2')}`;
     }
   });
 

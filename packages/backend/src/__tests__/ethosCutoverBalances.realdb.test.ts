@@ -54,7 +54,7 @@ beforeAll(async () => {
   directory = await mkdtemp(path.join(tmpdir(), 'cutover-balances-'));
   await oxy.seed(source);
   await source`
-    insert into reputation_balances values
+    insert into ethos_balances values
       (${oxy.id('idle')}, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'new', 0)`;
   // About the balances, not the region gate: with the EU/EEA open, in the test database.
   await applySettings();

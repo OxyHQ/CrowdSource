@@ -141,7 +141,7 @@ const SOURCE_ROWS = (sql: Queryable) => sql<MovedRow[]>`
     ${sql.unsafe(utcMicros('reviewed_at'))} as reviewed_at, caused_by, depth,
     ${sql.unsafe(utcMicros('created_at'))} as created_at,
     ${sql.unsafe(utcMicros('updated_at'))} as updated_at
-  from reputation_transactions
+  from ethos_transactions
   order by id`;
 
 function ndjson(rows: readonly unknown[]): string {
@@ -178,7 +178,7 @@ export async function exportFromSource(
              breakdown_social::text, breakdown_trust::text, breakdown_moderation::text,
              breakdown_physical::text, breakdown_penalties::text, trust_tier,
              conduct_active_risk::text
-      from reputation_balances order by user_id`;
+      from ethos_balances order by user_id`;
       return {
         rows: ledger,
         verified: verifiedRows,
