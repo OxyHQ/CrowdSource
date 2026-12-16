@@ -31,7 +31,7 @@ integration test counts the ledger before and after with scoring on.
 5. **Statement of reasons.** Every outcome has one: how many agreed and, per
    criterion, what they found. It is composed from the votes; jurors write no
    free text.
-6. **Appeal.** The applicant may appeal once within 30 days. Five different
+6. **Appeal.** The applicant may appeal once within six calendar months of the decision (Oxy Terms §9.1), while the content is still kept (see [retention](retention.md#the-appeal-window-and-retention)). Five different
    jurors decide; their decision supersedes the first, which is never edited.
 
 ## What a juror sees

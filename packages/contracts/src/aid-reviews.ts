@@ -30,8 +30,13 @@ export const AID_CONSENT_VERSION = '1';
 export const AID_PANEL_SIZE = 5;
 /** Votes for one position that decide an aid review, and only an aid review. */
 export const AID_DECIDING_VOTES = 3;
-/** Days after a decision in which the applicant may appeal it. */
-export const AID_APPEAL_WINDOW_DAYS = 30;
+/**
+ * Calendar months after a decision in which the applicant may appeal it: at
+ * least six, never fewer (Oxy Terms §9.1; DSA art. 20(1)). Replaces the 30-day
+ * `AID_APPEAL_WINDOW_DAYS`. This is the right to appeal, not how long the
+ * review's content is kept (retention).
+ */
+export const AID_APPEAL_WINDOW_MONTHS = 6;
 
 export const AID_TEXT_MAX_LENGTH = 4_000;
 export const AID_CRITERIA_MAX = 30;

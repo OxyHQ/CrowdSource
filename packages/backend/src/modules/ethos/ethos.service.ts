@@ -43,6 +43,7 @@ import { eraseCivicOfPerson } from '../../db/postgres/repositories/ethosCivic';
 import { isUniqueViolation } from '@oxy.so/db';
 
 import { getPostgresDatabase } from '../../db/postgres/database';
+import { monthsAfter } from '../../domain/calendar';
 import type { EthosBalanceRow, EthosTransactionRow } from '../../db/postgres/schema/ethos';
 import type { PgHandle, PgTransactionHandle } from '../../db/postgres/withTenant';
 import type { TenantContext } from '../../db/tenantScope';
@@ -75,7 +76,7 @@ import { deriveBalance } from './balance';
 import {
   ANOMALY_APPLICATION_ROWS_PER_HOUR,
   ANOMALY_PERSON_ROWS_PER_SOURCE_PER_DAY,
-  APPEAL_WINDOW_DAYS,
+  APPEAL_WINDOW_MONTHS,
   PERSONHOOD_VERIFIED_ACTION,
 } from './constants';
 import { recordConductEffect, type DecisionFacts } from './conduct/effects.service';
@@ -265,12 +266,6 @@ async function pricingContext(
   };
 }
 
-function monthsAfter(date: Date, months: number): Date {
-  const result = new Date(date);
-  result.setUTCMonth(result.getUTCMonth() + months);
-  return result;
-}
-
 /**
  * Report an action. The figures come from the catalog and the fixed formula; the
  * caller says only what happened and shows the evidence.
@@ -345,7 +340,7 @@ export async function awardEthos(
       evidenceKind: award.evidence.kind,
       evidenceReference: award.evidence.reference,
       evidenceDigest: award.evidence.digest ?? null,
-      appealableUntil: points < 0 ? new Date(now.getTime() + APPEAL_WINDOW_DAYS * DAY_MS) : null,
+      appealableUntil: points < 0 ? monthsAfter(now, APPEAL_WINDOW_MONTHS) : null,
       expiresAt:
         points < 0 && rule.expiresAfterMonths ? monthsAfter(now, rule.expiresAfterMonths) : null,
       createdByUserId: award.actorId ?? null,

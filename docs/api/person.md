@@ -50,7 +50,7 @@ No token is stored.
 `ruleId` and `rulesVersion` that priced it, a `reason` in words the person can
 read, the `decisionId` of the jury decision behind a deduction, the reference to
 the evidence (never the material) and, on a deduction, `appealableUntil`, which is
-30 days from the row. A row never carries case content.
+six calendar months from the row. A row never carries case content.
 
 ## `GET /v1/me/ethos/influence`
 

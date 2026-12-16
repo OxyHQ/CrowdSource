@@ -55,7 +55,7 @@ is where it still differs from, or falls short of, the approved design.
 | Ledger, catalog, formula, source weights, decays, juries for deductions, API. | **Built, dark.** v4 prices until a date is recorded for the generic catalog (v6); a deduction needs a final 5-juror, 3-of-5 decision of the case naming the person. |
 | SDK methods to send a catalog action. | **Built:** `client.ethos` in `@crowdsource.you/core` 5.1. No application uses it yet. |
 | The moderation jury itself produces the 3-of-5 decision. | **Different.** The moderation jury opens at 3 and escalates through 5 to 7 (`modules/sortition/panelSpec.ts`); the ledger accepts only a decision that meets 5 and 3 of 5. |
-| A 30-day appeal window. | **Fields only.** A deduction records `appealableUntil`; there is no appeal screen for Ethos, and [case appeals](./architecture/appeals.md) have no deadline. |
+| An appeal window of at least six months from the decision (Oxy Terms §9.1; DSA art. 20(1)). | **Fields only.** A deduction records `appealableUntil`, six calendar months on; there is no appeal screen for Ethos, and [case appeals](./architecture/appeals.md) have no deadline of their own. **Conflict:** case content is deleted 30 days after the decision, so a jury can no longer re-judge it for most of the window ([retention](./architecture/retention.md#the-appeal-window-and-retention)). |
 | Case data deleted 30 days after the final decision or appeal. | **Not built.** Nothing sweeps a case ([account erasure](./architecture/account-erasure.md#not-covered-yet)). |
 | Ledger entries kept for the life of the account plus 12 months, then anonymised. | **Different.** A deleted account's rows are erased at once ([account erasure](./architecture/account-erasure.md#ethos)). |
 | The Oxy Trust module removed from the Oxy API. | **Not yet.** The data cutover has not run; Oxy is still the live store. The [consequence engine](./ethos/conduct.md) and the [civic jury and cascade](./ethos/civic.md) are here; identity features that need Oxy's data stay there. |
@@ -281,7 +281,7 @@ Reproduced from the approved plan; the binding wording is
   Minors never sit.
 - **No deduction without a jury.** A deduction requires a `decisionId`. A report
   alone never subtracts.
-- **Appeal.** 30 days, to a new jury. A reversal restores the points. Appealing
+- **Appeal.** At least six months from the decision, to a new jury. A reversal restores the points. Appealing
   never subtracts.
 - **Blindness.** The jury sees what each case type declares, with name, photo and
   bio hidden.
@@ -298,7 +298,7 @@ Reproduced from the approved plan; the binding wording is
 **What exists in code today**
 
 The ledger enforces the 5-juror, 3-of-5 rule, the case-and-person binding, the
-30-day `appealableUntil` and restorations
+`appealableUntil` (six calendar months) and restorations
 ([juries](./ethos/jury-and-appeals.md)). The moderation jury, its blindness,
 its appeals and its signed decision webhooks are in
 [appeals](./architecture/appeals.md), [policies](./policies/README.md) and

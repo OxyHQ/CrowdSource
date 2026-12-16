@@ -43,6 +43,25 @@ person's account is a separate path ([account erasure](account-erasure.md)).
 - An Ethos event citing the decision is refused, because the case no longer
   names anybody. Nothing is deducted on evidence that cannot be checked.
 
+## The appeal window and retention
+
+Two promises, kept apart on purpose:
+
+- **The right to appeal** lasts at least six calendar months from the decision
+  (Oxy Terms §9.1, DSA art. 20(1)): `APPEAL_WINDOW_MONTHS` for a deduction
+  (`appealableUntil`) and `AID_APPEAL_WINDOW_MONTHS` for an aid review.
+- **Retention** of the case content stays 30 days (`CASE_RETENTION_DAYS`, the
+  privacy notice §7). Nothing here changed it.
+
+They conflict. An appeal needs a jury to read the content, the content is gone
+after 30 days, and an appeal after that is refused (`409`). So for a case or an aid
+review whose content has been deleted, the six months is a promise the code cannot
+yet keep for the months after the first. Closing the gap means keeping the
+material needed to appeal for the whole window (or re-deciding on the kept outcome
+and statement of reasons alone), which changes what the privacy notice §7, the
+Terms, the catalog legal rules §6 and the API Terms' DPA say about deletion. That is
+a privacy decision of its own and is not made by this change.
+
 ## Watching it
 
 The handler logs one line per deletion with counts only (`retention_deleted`).

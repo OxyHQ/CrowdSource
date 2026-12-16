@@ -167,7 +167,9 @@ substitute for consent plus competence.
 
 - **No appeal deadline of its own.** §9.8 states none and the contract has no such
   field. [Retention](retention.md) bounds it: 30 days after the decision the
-  content is deleted and an appeal is refused.
+  content is deleted and an appeal is refused. That is shorter than the six months
+  a person is promised for a deduction (Oxy Terms §9.1), a conflict recorded in
+  [retention](retention.md#the-appeal-window-and-retention).
 - **No automatic re-pooling of an `escalated` decision.** Consensus can publish
   `escalated`, and `reviewPool` is written only by triage; nothing re-routes the
   case to the specialist pool afterwards. §7.6 hands `specialist_queue` /

@@ -36,7 +36,7 @@ mistakes; repeating a report; losing as a jury minority; appealing or complainin
 
 ## Restorations and appeals
 
-A deduction can be appealed for **30 days** (`appealableUntil`). Points come back through a
+A deduction can be appealed for at least **six calendar months** from the decision (`appealableUntil`). Points come back through a
 compensating reversal that restores them. The reporting application can restore its own
 deduction with `POST /v1/ethos/restorations` (`obligation_settled`,
 `decision_overturned`, `appeal_upheld`, `reported_in_error`): an agreement default is

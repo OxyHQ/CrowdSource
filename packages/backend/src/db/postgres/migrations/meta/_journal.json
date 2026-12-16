@@ -281,6 +281,13 @@
       "when": 1797242803198,
       "tag": "0039_ethos_rename_contract",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797242804198,
+      "tag": "0040_appeal_window_six_months",
+      "breakpoints": true
     }
   ]
 }

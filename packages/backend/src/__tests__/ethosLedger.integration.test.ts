@@ -429,7 +429,7 @@ describe('a human decision before any deduction', () => {
       category: 'penalty',
       expiresAt: null,
     });
-    expect(transaction.appealableUntil?.toISOString()).toBe('2027-01-02T10:00:00.000Z');
+    expect(transaction.appealableUntil?.toISOString()).toBe('2027-06-03T10:00:00.000Z');
     expect(await getBalance(userId)).toMatchObject({
       total: -12,
       negative: -12,

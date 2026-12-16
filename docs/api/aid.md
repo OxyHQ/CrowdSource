@@ -16,7 +16,7 @@ results.
 | POST | `/v1/aid-reviews/consents` | Records the applicant's consent (`{ "consentVersion": "1", "accepted": true }`). A retry returns the same unused consent. |
 | POST | `/v1/aid-reviews` | Opens a review. `201`; the same `externalReviewId` and content again is `200`, different content `409`; without the applicant's unused consent `422`. |
 | GET | `/v1/aid-reviews/{aidReviewId}` | The review, the decision in force with its statement of reasons, and `appealableUntil`. Somebody else's is `404`. |
-| POST | `/v1/aid-reviews/{aidReviewId}/appeal` | The applicant's appeal to a new jury (`{ "statement"?: "…" }`), once, within 30 days of the decision. |
+| POST | `/v1/aid-reviews/{aidReviewId}/appeal` | The applicant's appeal to a new jury (`{ "statement"?: "…" }`), once, within six calendar months of the decision (and only while the review's content is still kept: [retention](../architecture/retention.md#the-appeal-window-and-retention)). |
 
 `@crowdsource.you/core` (5.4 and later) wraps them as `client.aidReviews`, on a
 client built with `crowdSourceForOxyService(oxy, { actingFor: { accountId } })`.

@@ -1,5 +1,5 @@
 import {
-  AID_APPEAL_WINDOW_DAYS,
+  AID_APPEAL_WINDOW_MONTHS,
   type AidAppealRequest,
   type AidConsent,
   type AidConsentRequest,
@@ -10,6 +10,7 @@ import {
 } from '@crowdsource.you/contracts';
 
 import { getPostgresDatabase } from '../../db/postgres/database';
+import { monthsAfter } from '../../domain/calendar';
 import {
   findAidDecision,
   findAidReview,
@@ -51,8 +52,6 @@ export interface Applicant {
   readonly context: TenantContext;
   readonly applicantUserId: string;
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What `aid_review.decided` carries: the decision and its reasons, never the material. */
 export async function aidDecisionEventData(
@@ -108,7 +107,7 @@ function decisionView(row: AidDecisionRow): AidDecision {
 }
 
 export function appealDeadline(decidedAt: Date): Date {
-  return new Date(decidedAt.getTime() + AID_APPEAL_WINDOW_DAYS * DAY_MS);
+  return monthsAfter(decidedAt, AID_APPEAL_WINDOW_MONTHS);
 }
 
 async function view(tx: TenantScopedHandle, review: AidReviewRow, now: Date): Promise<AidReview> {
