@@ -29,7 +29,7 @@ Self-declared events score 0.
 - Catalog or formula changes are announced at least **30 days** ahead and are **not retroactive**, except voiding of fraudulent events.
 
 ## 6. Juries, appeals and notices
-**Every deduction needs a 5-person random jury, deciding 3 of 5.** Users can appeal within 30 days to a new jury. If an appeal succeeds, you must reverse your downstream action within 7 days of the webhook. Where the Digital Services Act applies, you must issue a **statement of reasons** (art. 17). Case content is deleted after 30 days; the ledger keeps no case content.
+**Every deduction needs a 5-person random jury, deciding 3 of 5.** Users can appeal to a new jury for at least six months from the decision. If an appeal succeeds, you must reverse your downstream action within 7 days of the webhook. Where the Digital Services Act applies, you must issue a **statement of reasons** (art. 17). Case content is deleted after 30 days; the ledger keeps no case content.
 
 A report alone does not deduct points. A rejected report deducts from the reporter only for **clear bad faith** (DSA art. 23), not for an honest mistake or mere repetition. Persons under 14 receive **no deductions**.
 

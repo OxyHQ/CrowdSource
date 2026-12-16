@@ -30,7 +30,7 @@ En [lugar], a [fecha].
 
 **9. Jurados y confidencialidad.** Jurados mayores de 18 años con edad verificada, compromiso de confidencialidad y de no discriminación; no son empleados de ninguna de las partes ni ejercen potestades públicas. Los menores de 14 años no reciben restas.
 
-**10. Transparencia.** El Ayuntamiento publica la existencia del sistema, el catálogo, la fórmula y cómo apelar (Ley 19/2013, en lo que proceda). Las personas afectadas reciben exposición de motivos (DSA art. 17 cuando proceda) y derecho de apelación en 30 días. Apelar no resta puntos.
+**10. Transparencia.** El Ayuntamiento publica la existencia del sistema, el catálogo, la fórmula y cómo apelar (Ley 19/2013, en lo que proceda). Las personas afectadas reciben exposición de motivos (DSA art. 17 cuando proceda) y derecho de apelación durante al menos seis meses desde la decisión. Apelar no resta puntos.
 
 **11. Obligaciones económicas.** [Sin contraprestación económica / precio acordado]. Sin aportación patrimonial oculta. El peso de la fuente no se incrementa por un pago a Oxy.
 

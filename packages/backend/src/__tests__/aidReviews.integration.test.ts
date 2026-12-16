@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import request from 'supertest';
 import { sql } from 'drizzle-orm';
+import { monthsAfter } from '../domain/calendar';
 import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test';
 
 import { reviewerAxesFor } from './support/reviewerAxes';
@@ -301,7 +302,10 @@ describe('an aid review', () => {
       },
     });
     expect(decided.body.decision.statement.summary).toContain('3 of 5');
-    expect(decided.body.appealableUntil).toBeDefined();
+    // Six calendar months from the decision (Oxy Terms §9.1), not thirty days.
+    const appealableUntil = Date.parse(decided.body.appealableUntil);
+    expect(appealableUntil).toBeGreaterThan(Date.now() + 180 * 24 * 60 * 60 * 1000);
+    expect(appealableUntil).toBeLessThanOrEqual(monthsAfter(new Date(), 6).getTime());
     expect(
       await webhookDeliveries.countDocuments({
         applicationId: tenant.applicationId,

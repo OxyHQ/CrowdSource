@@ -28,7 +28,7 @@ keeps the graph: who vouched for whom, the stake, and when it was withdrawn.
 Everyone with a vouch **live at the decision** loses `stake × 0.5^(depth − 1)`, depth 1 to 3,
 never more than the stake. At most 50 vouchers are followed per person and 1,000 people per
 decision; one person loses at most 50 points to cascades in 30 days; nobody under 14 loses
-anything. One cascade per case. The rows name the decision, carry a 30-day appeal window and
+anything. One cascade per case. The rows name the decision, carry a six-month appeal window and
 never name the person found fake. Crossed vouches become `slashed`.
 
 The voucher's proof is the signed vouch the identity service verified; no application

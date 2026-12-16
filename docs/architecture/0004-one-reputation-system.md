@@ -76,7 +76,7 @@ carries, and a person can read:
 | `reason` | Why, in words the person can read. Always the catalog's. |
 | `decisionId` | The jury decision behind it. Required for every deduction. |
 | `evidence*` | A reference to the proof and a kind. Never the material. |
-| `appealableUntil` | 30 days from a deduction. The appeals surface is a later phase; the field persists from day one so a reversal that restores points is never blocked. |
+| `appealableUntil` | Six calendar months from a deduction (at least six months, Oxy Terms §9.1). The appeals surface is a later phase; the field persists from day one so a reversal that restores points is never blocked. |
 | `sourceWeight`, `sourceWeightVersion`, `dailyDecay`, `perSourceDecay` | How the figure was reached, for the generic catalog. Under catalog v4 all four are 1 and the version is 0 (no weighting applied). |
 | `origin`, `importBatch`, `legacy*` | Moved from Oxy, by which run, and Oxy's own application and credential ids. |
 

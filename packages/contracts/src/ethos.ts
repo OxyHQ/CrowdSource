@@ -375,7 +375,7 @@ export const EthosTransactionSchema = z.looseObject({
       perSourceDecay: z.number(),
     })
     .optional(),
-  /** Until when the person can appeal a deduction: 30 days from the row. */
+  /** Until when the person can appeal a deduction: six calendar months from the row. */
   appealableUntil: TimestampSchema.optional(),
   createdAt: TimestampSchema,
   updatedAt: TimestampSchema,

@@ -20,7 +20,8 @@ import {
 } from '../../trust/applicationTrust.service';
 import { findRule } from '../catalog';
 import type { CatalogFile, CatalogRule } from '../catalog/catalogSchema';
-import { APPEAL_WINDOW_DAYS } from '../constants';
+import { monthsAfter } from '../../../domain/calendar';
+import { APPEAL_WINDOW_MONTHS } from '../constants';
 import { meetsJuryRule, personsInRole } from '../decisionAuthority';
 import { fromCenti, toCenti } from '../points';
 import { eligiblePeople } from '../region';
@@ -46,7 +47,7 @@ const DAY_MS = 86_400_000;
 const FAKE_PROFILE_CODE = 'integrity.impersonation';
 const CASCADE_REASON =
   'A person you vouched for, directly or through others, was found by a jury not to be a real person. ' +
-  'Your loss is capped at the stake you put up. You can appeal within 30 days.';
+  'Your loss is capped at the stake you put up. You can appeal for at least six months.';
 
 /** The one rule of this name the catalog in force has: the generic one, or the one it replaced. */
 function ruleOf(catalog: CatalogFile, ...ids: readonly string[]): CatalogRule {
@@ -115,7 +116,7 @@ async function cascade(
         evidenceReference: decision.decisionId,
         sourceGroupId: tenant.organizationId,
         sourceContext: rule.context ?? null,
-        appealableUntil: new Date(now.getTime() + APPEAL_WINDOW_DAYS * DAY_MS),
+        appealableUntil: monthsAfter(now, APPEAL_WINDOW_MONTHS),
         createdAt: now,
         updatedAt: now,
       });

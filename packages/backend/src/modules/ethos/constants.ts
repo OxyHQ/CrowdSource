@@ -155,8 +155,13 @@ export const DEDUCTION_JURY = Object.freeze({
   agreementDenominator: 5,
 });
 
-/** A person can appeal a deduction for this long. The fields persist from day one. */
-export const APPEAL_WINDOW_DAYS = 30;
+/**
+ * A person can appeal a deduction for at least this many calendar months from the
+ * decision (Oxy Terms §9.1; DSA art. 20(1)). Months, not days: see `domain/calendar.ts`.
+ * Not the retention of the case content, which is a separate promise
+ * (`CASE_RETENTION_DAYS`).
+ */
+export const APPEAL_WINDOW_MONTHS = 6;
 
 /** A new catalog version is announced at least this long before it can be active. */
 export const CATALOG_NOTICE_DAYS = 30;

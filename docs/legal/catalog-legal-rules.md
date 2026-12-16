@@ -12,7 +12,7 @@ Provider / Proveedor: **Oxy Platforms, Inc.**, 2810 N Church St, STE 91894, Wilm
 
 3. **Human decision before any subtraction.** No deduction without a 5-juror decision, 3 of 5, recorded as `decisionId`. Positive points may be automatic only for objectively verifiable events that meet the evidence rules in this document and the Catalog. Self-declaration scores 0.
 
-4. **Immutable ledger.** Every change is appended (ruleId, rulesVersion, sourceEventId, decisionId, sourceWeight, sourceWeightVersion, daily and per-source decay, effect and reason). The user can see the reason. Contest within 30 days; a new jury hears the appeal; a reversal restores points. Appealing does not subtract points.
+4. **Immutable ledger.** Every change is appended (ruleId, rulesVersion, sourceEventId, decisionId, sourceWeight, sourceWeightVersion, daily and per-source decay, effect and reason). The user can see the reason. Contest for at least six months from the decision; a new jury hears the appeal; a reversal restores points. Appealing does not subtract points.
 
 5. **Statement of reasons** (DSA art. 17) whenever a restriction or a denial follows.
 
