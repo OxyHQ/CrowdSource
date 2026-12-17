@@ -191,7 +191,11 @@ export type CaseSource = z.infer<typeof CaseSourceSchema>;
 
 /** §5.1 / Appendix A `privacy`. */
 export const CasePrivacySchema = z.strictObject({
-  /** §13.6 defaults to 30 days after a final decision, configurable by policy. */
+  /**
+   * §13.6 defaults to 30 days. Stored, and neither shortens nor extends the platform's
+   * retention of a moderation case: seven months from the decision's notice, or 30 days
+   * after an appeal is resolved if later (`docs/architecture/retention.md`).
+   */
   retentionDays: z.number().int().positive().max(CONTRACT_LIMITS.RETENTION_DAYS_MAX),
   /**
    * Whether a community jury may see this at all. `false` routes the case to a

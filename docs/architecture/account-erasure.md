@@ -152,8 +152,9 @@ are a contract record of the company and are not keyed to an Oxy account.
 
 ## Not covered yet
 
-- **Case retention** is its own path: content and votes go 30 days after the
-  final decision ([retention](retention.md)). A case that is never decided has no
+- **Case retention** is its own path: content and votes go seven months after
+  the person is notified of the decision, or 30 days after an appeal is
+  resolved if later ([retention](retention.md)). A case that is never decided has no
   deletion date.
 - **`webhook_attempts`** hold a tenant server's redacted response bodies and
   are swept after 90 days (`db/postgres/expiry.ts`); erasure does not read them.

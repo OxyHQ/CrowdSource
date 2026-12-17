@@ -36,6 +36,8 @@ mock.module('@oxy.so/core/server', () => ({
 const { createApp } = await import('../app');
 const { registerOutboxWorkers } = await import('../modules/outbox/workers');
 const { appeals } = await import('../modules/appeals/appeal.collection');
+const { fileAppeal } = await import('../modules/appeals/appeal.service');
+const { appealDeadlineFrom, noticeDateOf } = await import('../domain/appealWindow');
 const { decisions } = await import('../modules/decision/decision.collection');
 const { cases } = await import('../modules/cases/case.collection');
 const { assignments } = await import('../modules/sortition/assignment.collection');
@@ -766,6 +768,37 @@ describe('§9.8: an appeal that is not eligible creates no revision', () => {
     expect(refused.status).toBe(409);
     expect(refused.body.error.message).toMatch(/no published decision/);
     await expectNoRevision(undecidedCaseId);
+  });
+
+  it('refuses an appeal filed more than six months after the decision, and only then', async () => {
+    /**
+     * Oxy Terms §9.1 and DSA art. 20(1): at least six calendar months from the
+     * notice. The content is kept a month longer (`CASE_RETENTION_MONTHS`), so the
+     * refusal is about time alone and never about the content having been deleted.
+     */
+    const [decision] = await decisions.find(tenant.tenant, { caseId: refusedCaseId, revision: 1 });
+    const deadline = appealDeadlineFrom(noticeDateOf(decision as NonNullable<typeof decision>));
+    const attempt = (now: Date) =>
+      fileAppeal(
+        tenant.tenant,
+        refusedCaseId,
+        {
+          submission: filing() as never,
+          idempotencyKey: `late-${now.getTime()}`,
+          credentialId: 'late',
+        },
+        now,
+      );
+
+    await expect(attempt(new Date(deadline.getTime() + 1))).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining('six months'),
+    });
+    await expectNoRevision(refusedCaseId);
+    // A month after the deadline the content is still there, so it is the clock that refuses.
+    expect(
+      (await cases.findOne(tenant.tenant, { caseId: refusedCaseId }))?.contentDeletedAt ?? null,
+    ).toBeNull();
   });
 
   it('§9.8: refuses anybody the reported material does not identify', async () => {

@@ -613,7 +613,7 @@
   "controlCases": {
     "title": "Casos de control",
     "subtitle": "Material con respuesta conocida mezclado en jurados reales. El jurado nunca sabe cuál es.",
-    "warning": "Solo material sintético y suave. Nunca copies un caso real: rompería la privacidad y el borrado a 30 días.",
+    "warning": "Solo material sintético y suave. Nunca copies un caso real: rompería la privacidad y los plazos de conservación.",
     "language": "Idioma (como lo declaran los revisores, p. ej. es o en)",
     "code": "Código de la alegación (p. ej. integrity.scam)",
     "material": "Material que juzga el jurado",

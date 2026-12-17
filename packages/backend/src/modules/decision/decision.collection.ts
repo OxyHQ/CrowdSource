@@ -116,6 +116,8 @@ export interface DecisionDocument extends TenantContext {
   agreeingReviewerIds: string[];
 
   publishedAt: Date;
+  /** First acknowledged delivery of `case.decided`; null until then (see the schema). */
+  notifiedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

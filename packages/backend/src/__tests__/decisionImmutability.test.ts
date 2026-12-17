@@ -142,12 +142,24 @@ describe('the sanctioned writes move the status or forget jurors, nothing else',
     );
   }
 
-  it('performs exactly two updates against the collection', () => {
-    expect(updateBodies(service)).toHaveLength(2);
+  it('performs exactly three updates against the collection', () => {
+    expect(updateBodies(service)).toHaveLength(3);
+  });
+
+  it('delivery sets when the application was told, once, and names nothing else', () => {
+    const [, notified] = updateBodies(service);
+
+    expect(notified).toContain('{ decisionId, notifiedAt: null }');
+    expect(notified).toContain('set: { notifiedAt: at }');
+    for (const field of IMMUTABLE_FIELDS.filter((field) => field !== 'revision')) {
+      expect(notified, `the notice update names '${field}'`).not.toMatch(
+        new RegExp(`\\b${field}\\s*:`),
+      );
+    }
   });
 
   it('retention empties who agreed, and names nothing else', () => {
-    const [, retention] = updateBodies(service);
+    const [, , retention] = updateBodies(service);
 
     expect(retention).toContain('set: { agreeingReviewerIds: [], updatedAt: now }');
     for (const field of IMMUTABLE_FIELDS.filter((field) => field !== 'revision')) {
@@ -198,6 +210,7 @@ describe('the sanctioned writes move the status or forget jurors, nothing else',
     expect(exported).toEqual([
       'publishDecision',
       'markSuperseded',
+      'markDecisionNotified',
       'forgetAgreeingJurors',
       'currentDecision',
       'decisionHistory',

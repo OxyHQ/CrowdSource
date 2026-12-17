@@ -3,19 +3,24 @@ import { deleteCaseContent } from '../../db/postgres/repositories/scoped/retenti
 import { withTenantTransaction } from '../../db/postgres/withTenant';
 import type { TenantContext } from '../../db/tenantScope';
 import { withTransaction } from '../../db/transaction';
-import { retentionDueAt } from '../../domain/retention';
+import { caseRetentionDueAt } from '../../domain/retention';
 import { logger } from '../../utils/logger';
 import { cases } from '../cases/case.collection';
 import { isControlTenant } from '../controls/controlTenant';
-import { currentDecision, forgetAgreeingJurors } from '../decision/decision.service';
+import { decisionHistory, forgetAgreeingJurors } from '../decision/decision.service';
+import { appendOutboxEvent, OUTBOX_EVENT_TYPES } from '../outbox/outbox.collection';
 
 /**
- * Deleting a case's content 30 days after it is over (`docs/architecture/retention.md`).
+ * Deleting a moderation case's content seven months after the person is notified
+ * of the decision, or 30 days after an appeal is finally resolved when that is
+ * later (`docs/architecture/retention.md`).
  *
- * Every published decision writes a row to the outbox dated 30 days on; the
- * same transaction, so a decision cannot exist without its deletion being owed.
- * When it comes due the case is deleted only if that is still true: an appeal
- * that opened a new revision, or a newer decision, owes its own later row.
+ * Every published decision writes a row to the outbox dated when its deletion
+ * falls due, in the same transaction, so a decision cannot exist without its
+ * deletion being owed. When it comes due the case is deleted only if that is
+ * still true: an appeal that opened a new revision, or a newer decision, owes its
+ * own later row. A control case is not a person's content and keeps its short,
+ * fixed period.
  *
  * What goes: the reported material, the report envelopes, the appeal's words,
  * every vote, seat and draw, who agreed with the decision, and the hold on
@@ -37,8 +42,8 @@ export async function deleteCaseIfDue(
   if (!control) {
     // Under appeal, or never decided: its own decision will date the deletion.
     if (stored.decidedRevision !== stored.currentRevision) return 'not_yet';
-    const decision = await currentDecision(context, caseId);
-    if (!decision || retentionDueAt(decision.publishedAt) > now) return 'not_yet';
+    const history = await decisionHistory(context, caseId);
+    if (history.length === 0 || caseRetentionDueAt(history) > now) return 'not_yet';
   }
 
   const deleted = await withTransaction(async (tx) => {
@@ -58,4 +63,35 @@ export async function deleteCaseIfDue(
     'Case content deleted',
   );
   return 'deleted';
+}
+
+/**
+ * Owes the deletion again, at its true date, when its row came due too early.
+ *
+ * A row is dated correctly when the decision is published, so this is only for a
+ * row written with an older, shorter period (an image that was still running
+ * during a rollout): it fired, found the case not yet due, and would otherwise
+ * leave a case that is never deleted. Nothing is owed while an appeal is open
+ * (its decision writes its own row), for a control case, or once deleted.
+ */
+export async function rescheduleCaseRetention(
+  context: TenantContext,
+  caseId: string,
+  now: Date = new Date(),
+): Promise<Date | null> {
+  const stored = await cases.findOne(context, { caseId });
+  if (!stored || stored.contentDeletedAt || isControlTenant(context)) return null;
+  if (stored.decidedRevision !== stored.currentRevision) return null;
+  const history = await decisionHistory(context, caseId);
+  if (history.length === 0) return null;
+  const due = caseRetentionDueAt(history);
+  if (due <= now) return null;
+  await withTransaction((session) =>
+    appendOutboxEvent(context, session, {
+      type: OUTBOX_EVENT_TYPES.caseRetentionDue,
+      payload: { caseId },
+      availableAt: due,
+    }),
+  );
+  return due;
 }

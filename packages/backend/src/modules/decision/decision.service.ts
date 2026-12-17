@@ -10,7 +10,7 @@ import type {
 
 import { duplicateKeyViolation, withTransaction } from '../../db/transaction';
 import type { TenantContext } from '../../db/tenantScope';
-import { retentionDueAt } from '../../domain/retention';
+import { caseRetentionDueAt } from '../../domain/retention';
 import { newPublicId } from '../../utils/identifiers';
 import { cases } from '../cases/case.collection';
 import { isControlTenant } from '../controls/controlTenant';
@@ -113,6 +113,12 @@ export async function publishDecision(input: PublishDecisionInput): Promise<Publ
   }
   const decisionId = newPublicId('decision');
   const civic = await isIdentitySource(input.context.applicationId);
+  // The retention clock starts at the FIRST decision's notice, not at an appeal's.
+  const first =
+    input.supersedes === null
+      ? null
+      : await decisions.findOne(input.context, { caseId: input.caseId, revision: 1 });
+  const firstDates = first ?? { publishedAt: input.now, notifiedAt: null };
 
   try {
     return await withTransaction<PublishOutcome>(async (session) => {
@@ -163,6 +169,7 @@ export async function publishDecision(input: PublishDecisionInput): Promise<Publ
           supersedesDecisionId: input.supersedes?.decisionId ?? null,
           agreeingReviewerIds: [...input.agreeingReviewerIds],
           publishedAt: input.now,
+          notifiedAt: null,
           createdAt: input.now,
           updatedAt: input.now,
         },
@@ -182,11 +189,13 @@ export async function publishDecision(input: PublishDecisionInput): Promise<Publ
         type: OUTBOX_EVENT_TYPES.caseDecided,
         payload: { caseId: input.caseId, decisionId },
       });
-      // The content is owed deletion 30 days on (`modules/retention/`).
+      // The content is owed deletion seven months after the first decision was
+      // notified, or 30 days after this one when an appeal made that later
+      // (`modules/retention/`).
       await appendOutboxEvent(input.context, session, {
         type: OUTBOX_EVENT_TYPES.caseRetentionDue,
         payload: { caseId: input.caseId },
-        availableAt: retentionDueAt(input.now),
+        availableAt: caseRetentionDueAt([firstDates, { publishedAt: input.now }]),
       });
 
       // A civic case (the identity source's) also moves Ethos, as separate work.
@@ -276,6 +285,24 @@ export async function markSuperseded(
     { caseId, revision, status: 'final' },
     { set: { status: 'superseded', updatedAt: now } },
     session,
+  );
+}
+
+/**
+ * Records that the application has been told of a decision: set once, to the first
+ * acknowledged delivery of `case.decided`, and never moved. It is a fact about
+ * delivery, not about what was decided, and it can only ever make a deadline later
+ * (`noticeDateOf`). Idempotent: a later success finds it already set.
+ */
+export async function markDecisionNotified(
+  context: TenantContext,
+  decisionId: string,
+  at: Date,
+): Promise<number> {
+  return decisions.updateOne(
+    context,
+    { decisionId, notifiedAt: null },
+    { set: { notifiedAt: at } },
   );
 }
 

@@ -69,6 +69,14 @@ export const decisions = pgTable(
     supersedesDecisionId: text('supersedes_decision_id'),
     agreeingReviewerIds: text('agreeing_reviewer_ids').array().notNull().default([]),
     publishedAt: timestamptz().notNull(),
+    /**
+     * When the application first acknowledged being told of this decision (its
+     * `case.decided` webhook was accepted): the nearest moment CrowdSource can record
+     * to the person being notified, which is the application's own act, later and
+     * unseen. Null until then, and for a decision whose delivery never succeeded;
+     * every deadline falls back to `publishedAt` for it. Set once, never moved.
+     */
+    notifiedAt: timestamptz(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

@@ -1,6 +1,6 @@
 # Points Catalog — Legal Rules / Reglas legales del catálogo de puntos
 
-**Version 1.0** — 3 December 2026 (Europe/Madrid). Public document (EN / ES). These rules bind every Catalog version. The numeric Catalog below is the generic catalog for the version that will be activated on at least 30 days' notice. Until that activation, migrated v4 figures stay as they were; no deduction is applied in the new code without a jury `decisionId`.
+**Version 1.0** — 3 December 2026 (Europe/Madrid). Last updated: 17 December 2026 (Europe/Madrid). Public document (EN / ES). These rules bind every Catalog version. The numeric Catalog below is the generic catalog for the version that will be activated on at least 30 days' notice. Until that activation, migrated v4 figures stay as they were; no deduction is applied in the new code without a jury `decisionId`.
 
 Provider / Proveedor: **Oxy Platforms, Inc.**, 2810 N Church St, STE 91894, Wilmington, DE 19802, USA, legal@oxy.so.
 
@@ -16,7 +16,7 @@ Provider / Proveedor: **Oxy Platforms, Inc.**, 2810 N Church St, STE 91894, Wilm
 
 5. **Statement of reasons** (DSA art. 17) whenever a restriction or a denial follows.
 
-6. **Case data deleted at 30 days** after the final decision or later appeal. The ledger keeps no case content. Ledger entries are kept for the life of the account plus 12 months, then anonymised. Where the Catalog states a 12-month expiry ("caída"), the points from that event expire after 12 months.
+6. **Case data deleted** 7 months after the person is notified of the decision, or 30 days after an appeal or out-of-court dispute is finally resolved if later (Privacy Notice §7). The ledger keeps no case content. Ledger entries are kept for the life of the account plus 12 months, then anonymised. Where the Catalog states a 12-month expiry ("caída"), the points from that event expire after 12 months.
 
 7. **Consent once per Connected Service.** No scoring from a third-party site without a signed-in Oxy account. No sharing or reading of Ethos with a third party without the user's permission. No Oxy account means no Oxy Ethos. No anonymous public look-up.
 
@@ -31,7 +31,7 @@ Provider / Proveedor: **Oxy Platforms, Inc.**, 2810 N Church St, STE 91894, Wilm
 These limits apply on top of the table below. / Estos límites se aplican además de la tabla.
 
 - **Each pair of natural persons** may generate scoring events for formalised, fulfilled or clean-performance **agreements**, and for **in-person attestations between counterparts**, at most **once per published Catalog period** (by default, a rolling 12 months). / Cada pareja de personas, como máximo una vez por periodo publicado (por defecto, 12 meses móviles) en acuerdos y en atestaciones presenciales entre contrapartes.
-- **Agreements** (formalised, fulfilled, clean performance) require **third-party-signed proof** that the deal occurred (a payment confirmation or a delivery confirmation). Only the fact that it occurred is stored. **The amount is not stored** unless strictly necessary for a jury or a reversal, and is then deleted with the case at 30 days. / Los acuerdos exigen prueba firmada por un tercero (pago o entrega); no se guarda el importe salvo necesidad.
+- **Agreements** (formalised, fulfilled, clean performance) require **third-party-signed proof** that the deal occurred (a payment confirmation or a delivery confirmation). Only the fact that it occurred is stored. **The amount is not stored** unless strictly necessary for a jury or a reversal, and is then deleted with the case (rule 6). / Los acuerdos exigen prueba firmada por un tercero (pago o entrega); no se guarda el importe salvo necesidad.
 - **Reciprocal rings** (groups of accounts that score one another) **score 0**. / Los anillos recíprocos valen 0.
 - **Organising an event** scores only if **verified people who are independent of the organiser** attend. Related accounts do not count. / Organizar un acto solo suma si asisten personas verificadas e independientes del organizador.
 - New or restricted accounts are damped as the Catalog provides. Graph and Sybil checks may zero collusive events.
@@ -96,7 +96,7 @@ The same Catalog and the same weight formula. Being an Oxy app confers no advant
 Only after signed API Terms plus a GDPR art. 28 DPA. Scoring only if the user signs in with an Oxy account (one-time consent). The third party sends only Catalog events, cannot set values, and may read Ethos only with the user's permission. No third-party-specific definition of spam: the Catalog's neutral definition applies to everyone the same way. The third party must give a statement of reasons where the DSA applies and must implement appeal reversals. Fabrication: key revoked and tainted points voided. Prohibited uses in §1.8 apply.
 
 ### C. Physical-world acts
-Only verified, objectively documented acts with signed evidence. Positives need the person's knowledge in advance (for example a poster or QR with a Catalog link) and, where the table says so, their consent. Negative physical-misconduct events always need a jury and are **never** based on criminal records or police or court data (art. 10). No tracking, location or biometric data to score. Photos and evidence are minimised and deleted at 30 days. Conduct that may be a crime goes to the authorities, not into points as a record.
+Only verified, objectively documented acts with signed evidence. Positives need the person's knowledge in advance (for example a poster or QR with a Catalog link) and, where the table says so, their consent. Negative physical-misconduct events always need a jury and are **never** based on criminal records or police or court data (art. 10). No tracking, location or biometric data to score. Photos and evidence are minimised and deleted with the case (rule 6). Conduct that may be a crime goes to the authorities, not into points as a record.
 
 ### D. Councils and public services
 Only via a convenio or public contract, plus ENS (RD 311/2022) before live data. Jury decisions are never binding administrative acts; the council adopts its own reasoned act if it wants legal effects (and must respect art. 41 Ley 40/2015 on automated administrative action). Public aid, benefits and services remain exclusively with the council. Ethos is not an eligibility or priority criterion. There is always an equivalent route for people without an Ethos account. Council debts and sanctions are not scored. Completing a public procedure or using a public service never adds points.

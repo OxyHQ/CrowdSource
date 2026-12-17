@@ -268,7 +268,7 @@ function decisionActions(
 }
 
 /** §6.4's three versions, all of them, on every decision. */
-function policyVersionsOf(stored: CaseDocument): DecisionPolicyVersions {
+export function policyVersionsOf(stored: CaseDocument): DecisionPolicyVersions {
   return {
     taxonomy: stored.taxonomyVersion,
     application: policyVersionOfToken(stored.policyVersion, stored.policySetId),
@@ -520,7 +520,7 @@ async function publish(
  * decision has already stopped being the current one, and a case whose appeal
  * was accepted must not still be showing the decision under appeal as final.
  */
-async function supersededDecision(
+export async function supersededDecision(
   context: TenantContext,
   stored: CaseDocument,
   appeal: AppealDocument | null,

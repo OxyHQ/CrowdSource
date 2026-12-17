@@ -112,7 +112,7 @@ const AXES_BY_TEST_FILE: Readonly<Record<string, ReviewerAxisSlots>> = {
   'accountErasure.integration.test.ts': {
     erased: { family: 'privacy', language: 'wa' },
   },
-  /** Deletion after 30 days: a case decided and then emptied. */
+  /** Deletion after the retention period: a case decided and then emptied. */
   'caseRetention.integration.test.ts': {
     retained: { family: 'integrity', language: 'ia' },
   },

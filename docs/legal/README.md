@@ -12,6 +12,13 @@ council agreement) are left as written.
 **Ethos was called reputation until 2026-12-14.** These texts were renamed with it and
 changed in no other way; the copies published on oxy.so follow this repository.
 
+**2026-12-17.** The case-retention wording in the Privacy Notice (§7), the Terms (§9)
+and the DPA (clause (h) and the Spanish summary) is Legan's, verbatim, in English and
+Spanish, and the appeal window everywhere reads "at least six months from the
+decision" (Oxy Terms §9.1, DSA art. 20(1)). The Catalan copies are not in this
+repository: they live in `OxyHQ/website`, `content/legal/ca/crowdsource-*.cms.json`
+(terms, privacy, api, catalog, integrators, council), and follow these texts.
+
 **Ethos is approved and not activated.** These texts describe the system
 that will run once it is; they are not evidence that it runs. See
 [`../ethos.md`](../ethos.md) for the status and what the code does and

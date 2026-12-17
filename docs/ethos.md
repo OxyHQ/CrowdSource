@@ -55,8 +55,8 @@ is where it still differs from, or falls short of, the approved design.
 | Ledger, catalog, formula, source weights, decays, juries for deductions, API. | **Built, dark.** v4 prices until a date is recorded for the generic catalog (v6); a deduction needs a final 5-juror, 3-of-5 decision of the case naming the person. |
 | SDK methods to send a catalog action. | **Built:** `client.ethos` in `@crowdsource.you/core` 5.1. No application uses it yet. |
 | The moderation jury itself produces the 3-of-5 decision. | **Different.** The moderation jury opens at 3 and escalates through 5 to 7 (`modules/sortition/panelSpec.ts`); the ledger accepts only a decision that meets 5 and 3 of 5. |
-| An appeal window of at least six months from the decision (Oxy Terms §9.1; DSA art. 20(1)). | **Fields only.** A deduction records `appealableUntil`, six calendar months on; there is no appeal screen for Ethos, and [case appeals](./architecture/appeals.md) have no deadline of their own. **Conflict:** case content is deleted 30 days after the decision, so a jury can no longer re-judge it for most of the window ([retention](./architecture/retention.md#the-appeal-window-and-retention)). |
-| Case data deleted 30 days after the final decision or appeal. | **Not built.** Nothing sweeps a case ([account erasure](./architecture/account-erasure.md#not-covered-yet)). |
+| An appeal window of at least six months from the decision (Oxy Terms §9.1; DSA art. 20(1)). | **Fields only.** A deduction records `appealableUntil`, six calendar months on; there is no appeal screen for Ethos, and [case appeals](./architecture/appeals.md) have no deadline of their own. Case content is kept seven months from the decision's notice, so a jury can re-judge it for the whole window ([retention](./architecture/retention.md#the-appeal-window-and-retention)). |
+| Case data deleted seven months after the person is notified of the decision, or 30 days after an appeal is resolved if later. | **Built** for moderation cases ([retention](./architecture/retention.md)); an aid review keeps 30 days. A deleted account is a separate path ([account erasure](./architecture/account-erasure.md#not-covered-yet)). |
 | Ledger entries kept for the life of the account plus 12 months, then anonymised. | **Different.** A deleted account's rows are erased at once ([account erasure](./architecture/account-erasure.md#ethos)). |
 | The Oxy Trust module removed from the Oxy API. | **Not yet.** The data cutover has not run; Oxy is still the live store. The [consequence engine](./ethos/conduct.md) and the [civic jury and cascade](./ethos/civic.md) are here; identity features that need Oxy's data stay there. |
 
@@ -286,8 +286,9 @@ Reproduced from the approved plan; the binding wording is
 - **Blindness.** The jury sees what each case type declares, with name, photo and
   bio hidden.
 - **Statement of reasons** (DSA art. 17) whenever a restriction is applied.
-- **Retention.** Case data is deleted 30 days after the final decision or later
-  appeal. The ledger does not keep case content.
+- **Retention.** Case data is deleted seven months after the person is notified
+  of the decision, or 30 days after an appeal is resolved if that is later. The
+  ledger does not keep case content.
 - **Floor and cap.** The final result is capped at ±50, and Ethos never
   blocks an essential service.
 - **Under 14.** No deductions until safeguards with a guardian are defined.

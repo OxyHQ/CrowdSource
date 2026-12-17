@@ -18,7 +18,7 @@ import {
 import { withTenant, withTenantTransaction } from '../../db/postgres/withTenant';
 import type { TenantContext } from '../../db/tenantScope';
 import { withTransaction } from '../../db/transaction';
-import { retentionDueAt } from '../../domain/retention';
+import { aidReviewRetentionDueAt } from '../../domain/retention';
 import { newPublicId } from '../../utils/identifiers';
 import { appendOutboxEvent, OUTBOX_EVENT_TYPES } from '../outbox/outbox.collection';
 import { servingAidSeats } from './aidPanel';
@@ -143,7 +143,7 @@ export async function decideAidReview(
       await appendOutboxEvent(context, tx, {
         type: OUTBOX_EVENT_TYPES.aidRetentionDue,
         payload: { aidReviewId },
-        availableAt: retentionDueAt(now),
+        availableAt: aidReviewRetentionDueAt(now),
       });
       return 'decided';
     }),
