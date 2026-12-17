@@ -568,7 +568,9 @@ describe('an aid appeal after the content is gone', () => {
     const update = migration
       .split('--> statement-breakpoint')
       .find((part) => part.includes('UPDATE "outbox_events"')) as string;
-    await getPostgresDatabase().execute(sql.raw(update));
+    // The migration runs as the owner in production; the test role is bound by row-level
+    // security, so it runs in this tenant, whose rows are the ones set up above.
+    await withTenant(getPostgresDatabase(), tenant.tenant, (tx) => tx.execute(sql.raw(update)));
 
     const after = (await outboxEvents.find({ type: 'aid_review.retention_due' })).filter(
       (event) => event.payload.aidReviewId === aidReviewId,
@@ -581,7 +583,9 @@ describe('an aid appeal after the content is gone', () => {
     // A row already due later is left alone.
     expect(at(owed[1]?.eventId as string).getTime()).toBe(far.getTime());
     // Idempotent: a second run moves nothing.
-    await getPostgresDatabase().execute(sql.raw(update));
+    // The migration runs as the owner in production; the test role is bound by row-level
+    // security, so it runs in this tenant, whose rows are the ones set up above.
+    await withTenant(getPostgresDatabase(), tenant.tenant, (tx) => tx.execute(sql.raw(update)));
     const again = (await outboxEvents.find({ type: 'aid_review.retention_due' })).filter(
       (event) => event.payload.aidReviewId === aidReviewId,
     );
