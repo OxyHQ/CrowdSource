@@ -303,7 +303,7 @@ export async function recordAttempt(
  * never re-send an event the receiver already accepted. If it is missed the decision
  * simply keeps `publishedAt` as its notice date, which is the earlier, never the later.
  */
-async function recordDecisionNotified(
+export async function recordDecisionNotified(
   context: TenantContext,
   delivery: WebhookDeliveryDocument,
   now: Date,
@@ -327,7 +327,7 @@ async function recordDecisionNotified(
  * The same for an aid review's decision: the first acknowledged `aid_review.decided` is when
  * the applicant counts as notified. The body names the review and the revision, not a decision id.
  */
-async function recordAidDecisionNotified(
+export async function recordAidDecisionNotified(
   context: TenantContext,
   delivery: WebhookDeliveryDocument,
   now: Date,

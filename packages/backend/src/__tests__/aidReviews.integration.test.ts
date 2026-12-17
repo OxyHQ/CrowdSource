@@ -524,6 +524,22 @@ describe('an aid appeal after the content is gone', () => {
         markAidDecisionNotified(tx, id, 1, new Date(told.getTime() + 1000)),
       ),
     ).toBe(false);
+    // The delivery hook reads the review and revision from the body, ignores one it cannot read,
+    // and moves nothing once it is set.
+    const { recordAidDecisionNotified } = await import('../modules/webhooks/delivery.service');
+    const delivery = (text: string) =>
+      ({ deliveryId: 'wd_test', eventId: 'evt_test', body: text }) as never;
+    await recordAidDecisionNotified(
+      tenant.tenant,
+      delivery(JSON.stringify({ data: { aidReviewId: id, decision: { revision: 1 } } })),
+      new Date(told.getTime() + 86_400_000),
+    );
+    await recordAidDecisionNotified(tenant.tenant, delivery('not json'), told);
+    await recordAidDecisionNotified(tenant.tenant, delivery(JSON.stringify({ data: {} })), told);
+    const [stillTold] = await withTenant(getPostgresDatabase(), tenant.tenant, (tx) =>
+      listAidDecisions(tx, id),
+    );
+    expect(stillTold?.notifiedAt?.getTime()).toBe(told.getTime());
     const publishedDue = monthsAfter(published, 7);
     expect(await deleteAidReviewIfDue(tenant.tenant, id, publishedDue)).toBe('not_yet');
     expect(await rescheduleAidRetention(tenant.tenant, id, publishedDue)).toEqual(

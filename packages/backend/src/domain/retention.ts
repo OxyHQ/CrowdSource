@@ -56,16 +56,6 @@ export const AID_OUTCOME_RETENTION_CLASS: Readonly<Record<AidOutcome, RetentionC
   });
 
 /**
- * A control case is synthetic material shown to a juror to measure them (§9.7). It never
- * ends in a decision (consensus refuses its tenant and publishing one throws), nothing is
- * notified to anybody and no appeal exists for it. What a graded vote does to the juror (a
- * reliability figure, a `juror_vote_accurate` ledger row) is recorded on its own and kept
- * as long as any ledger row, so the case itself, a synthetic item and one vote, has no
- * further purpose once graded.
- */
-export const CONTROL_CASE_RETENTION_CLASS: RetentionClass = 'no_user_effect';
-
-/**
  * When a record is due for deletion, from its decisions (oldest first, at least one).
  *
  * - `user_affecting`: seven calendar months after the FIRST decision was notified, or 30 days
@@ -105,7 +95,45 @@ export function aidReviewRetentionDueAt(
   return retentionDueAt(klass, history);
 }
 
-/** A control case has no decision: it is dated when it is issued. */
-export function controlCaseRetentionDueAt(issuedAt: Date): Date {
-  return retentionDueAt(CONTROL_CASE_RETENTION_CLASS, [{ publishedAt: issuedAt }]);
+/**
+ * A control case is synthetic material shown to a juror to measure them (§9.7). It never ends
+ * in a decision and nothing is notified, but a graded vote does reach the juror: at the weekly
+ * settlement it moves their reliability in the family, and a right answer reports the
+ * `juror_vote_accurate` Ethos point. Legan (2026-12-17): treat that as a score change. So a
+ * control case is `user_affecting` if ANY of its settlements changed a figure, and keeps the
+ * vote and how it was graded for seven months from the LATEST such settlement. One that never
+ * changed anybody's figures (never answered, or settled without moving anything) is
+ * `no_user_effect`: 30 days from when it was issued.
+ *
+ * `figuresChangedAt` is one date per graded vote (`control_assignments.figures_changed_at`,
+ * null where nothing moved). A vote graded but not yet settled holds the case (see
+ * `controlCaseHeld`): the deletion must not fire before the settlement that applies it.
+ */
+export function controlCaseRetentionClass(
+  figuresChangedAt: readonly (Date | null)[],
+): RetentionClass {
+  return figuresChangedAt.some((at) => at !== null) ? 'user_affecting' : 'no_user_effect';
+}
+
+export function controlCaseRetentionDueAt(
+  issuedAt: Date,
+  figuresChangedAt: readonly (Date | null)[] = [],
+): Date {
+  const settled = figuresChangedAt.filter((at): at is Date => at !== null);
+  const fromIssue = retentionDueAt('no_user_effect', [{ publishedAt: issuedAt }]);
+  if (settled.length === 0) return fromIssue;
+  const latest = new Date(Math.max(...settled.map((at) => at.getTime())));
+  const fromSettlement = retentionDueAt('user_affecting', [{ publishedAt: latest }]);
+  return new Date(Math.max(fromSettlement.getTime(), fromIssue.getTime()));
+}
+
+/**
+ * Whether a control case must not be deleted yet: some vote on it is graded but its settlement
+ * has not applied it. The settlement is what moves the figures, so what it is about to change
+ * must be kept until it has, and then for seven months.
+ */
+export function controlCaseHeld(
+  assignments: readonly { readonly gradedAt: Date | null; readonly settledAt: Date | null }[],
+): boolean {
+  return assignments.some((row) => row.gradedAt !== null && row.settledAt === null);
 }

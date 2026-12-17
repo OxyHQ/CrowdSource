@@ -9,7 +9,8 @@ import {
   CASE_RESOLUTION_GRACE_DAYS,
   CASE_RETENTION_MONTHS,
   caseRetentionDueAt,
-  CONTROL_CASE_RETENTION_CLASS,
+  controlCaseHeld,
+  controlCaseRetentionClass,
   controlCaseRetentionDueAt,
   NO_USER_EFFECT_RETENTION_DAYS,
   retentionDueAt,
@@ -186,10 +187,64 @@ describe('what a decision does to a person decides how long it is kept', () => {
     );
   });
 
-  it('classes a control case as having no effect on any user, and keeps it 30 days from issue', () => {
-    // It never ends in a decision and nothing is notified or appealable; what a graded
-    // vote does to the juror is recorded elsewhere and kept as long as any ledger row.
-    expect(CONTROL_CASE_RETENTION_CLASS).toBe('no_user_effect');
+  it('classes a control case by whether a settlement moved anybody’s figures', () => {
+    // Legan: a graded vote that moves a juror's reliability or Ethos affects that juror.
+    expect(controlCaseRetentionClass([])).toBe('no_user_effect');
+    expect(controlCaseRetentionClass([null])).toBe('no_user_effect');
+    expect(controlCaseRetentionClass([new Date('2026-12-21T00:00:00.000Z')])).toBe(
+      'user_affecting',
+    );
+    expect(controlCaseRetentionClass([null, new Date('2026-12-21T00:00:00.000Z')])).toBe(
+      'user_affecting',
+    );
+  });
+
+  it('keeps a control case that moved nothing 30 days from issue', () => {
     expect(controlCaseRetentionDueAt(noticed).toISOString()).toBe('2027-01-16T10:00:00.000Z');
+    expect(controlCaseRetentionDueAt(noticed, [null]).toISOString()).toBe(
+      '2027-01-16T10:00:00.000Z',
+    );
+  });
+
+  it('keeps one that moved a figure seven months from the settlement, not from issue', () => {
+    const monday = new Date('2026-12-21T00:00:00.000Z');
+    expect(controlCaseRetentionDueAt(noticed, [monday]).toISOString()).toBe(
+      '2027-07-21T00:00:00.000Z',
+    );
+  });
+
+  it('counts from the LATEST settlement that moved a figure, never from an earlier one', () => {
+    const early = new Date('2026-12-21T00:00:00.000Z');
+    const late = new Date('2027-01-04T00:00:00.000Z');
+    for (const order of [
+      [early, late],
+      [late, early],
+      [early, null, late],
+    ]) {
+      expect(controlCaseRetentionDueAt(noticed, order).toISOString()).toBe(
+        '2027-08-04T00:00:00.000Z',
+      );
+    }
+    // Never shorter than the 30 days it had.
+    expect(
+      controlCaseRetentionDueAt(noticed, [early]).getTime() >=
+        controlCaseRetentionDueAt(noticed).getTime(),
+    ).toBe(true);
+  });
+
+  it('holds a control case whose graded vote has not been settled yet', () => {
+    const now = new Date('2026-12-17T10:00:00.000Z');
+    expect(controlCaseHeld([{ gradedAt: now, settledAt: null }])).toBe(true);
+    expect(controlCaseHeld([{ gradedAt: now, settledAt: now }])).toBe(false);
+    // Never answered: nothing is waiting to be applied.
+    expect(controlCaseHeld([{ gradedAt: null, settledAt: null }])).toBe(false);
+    expect(controlCaseHeld([])).toBe(false);
+    // One settled and one waiting: held until the second applies.
+    expect(
+      controlCaseHeld([
+        { gradedAt: now, settledAt: now },
+        { gradedAt: now, settledAt: null },
+      ]),
+    ).toBe(true);
   });
 });
