@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test';
 
@@ -31,13 +33,18 @@ const { runOnce } = await import('../modules/outbox/outbox.dispatcher');
 const { createReviewerPool } = await import('./support/reviewers');
 const { grantStaffRoles } = await import('./support/appPermissions');
 const { CONTROL_TENANT } = await import('../modules/controls/controlTenant');
-const { nextSettlement, setControlCaseRateForTests, settledReliability } = await import(
-  '../modules/controls/controlCases'
+const { nextSettlement, setControlCaseRateForTests, settleControl, settledReliability } =
+  await import('../modules/controls/controlCases');
+const { deleteCaseIfDue, rescheduleCaseRetention } = await import(
+  '../modules/retention/caseRetention'
 );
+const { monthsAfter } = await import('../domain/calendar');
 const { rewardAccurateControl } = await import('../modules/controls/controlReward');
 const { applySettings, clearSettings } = await import('./support/ethos');
 const { ledgerLinesOf } = await import('../db/postgres/repositories/ethos');
-const { listControlItems } = await import('../db/postgres/repositories/controls');
+const { listControlAssignmentsForCase, listControlItems } = await import(
+  '../db/postgres/repositories/controls'
+);
 const { getPostgresDatabase } = await import('../db/postgres/database');
 const { sql } = await import('drizzle-orm');
 const { summariseReviewActivityAcrossTenants } = await import('../modules/trust/crossTenantReads');
@@ -373,6 +380,112 @@ describe('a control beside a real case', () => {
     expect(await reliabilityOf(third.reviewerId)).toBe(settledReliability(thirdBefore, true));
   }, 90_000);
 
+  it('keeps a control seven months from the settlement that moved the juror, and holds it until then', async () => {
+    // Legan, 2026-12-17: a graded control vote that moves a juror's reliability, or owes them
+    // the Ethos point, affects that juror, so the case and the vote are kept seven months from
+    // the weekly settlement that applied it. One that moved nothing keeps 30 days.
+    const db = getPostgresDatabase();
+    const controlOf = async (reviewerId: string) => {
+      const [held] = await assignments.find({
+        reviewerId,
+        applicationId: CONTROL_TENANT.applicationId,
+      });
+      const caseOfControl = held?.caseId ?? '';
+      const [row] = await listControlAssignmentsForCase(db, caseOfControl);
+      return { caseId: caseOfControl, row: row as NonNullable<typeof row> };
+    };
+    const [first, second] = seats.map((seat) => jurorOf(seat.reviewerId));
+    const right = await controlOf(first?.reviewerId ?? '');
+    const wrong = await controlOf(second?.reviewerId ?? '');
+
+    // Settled, and the settlement moved a figure: dated at that settlement.
+    expect(right.row.settledAt).not.toBeNull();
+    expect(right.row.figuresChangedAt?.getTime()).toBe(right.row.settledAt?.getTime());
+    const sevenMonths = monthsAfter(right.row.figuresChangedAt as Date, 7);
+    // Not after 30 days (the old period), nor a moment before seven months.
+    const issued30 = new Date(right.row.issuedAt.getTime() + 31 * 24 * 60 * 60 * 1000);
+    expect(await deleteCaseIfDue(CONTROL_TENANT, right.caseId, issued30)).toBe('not_yet');
+    expect(
+      await deleteCaseIfDue(CONTROL_TENANT, right.caseId, new Date(sevenMonths.getTime() - 1)),
+    ).toBe('not_yet');
+    // A row that fires early is owed again at the true date.
+    expect(await rescheduleCaseRetention(CONTROL_TENANT, right.caseId, issued30)).toEqual(
+      sevenMonths,
+    );
+
+    // Before the settlement has applied a graded vote nothing may fire, however late.
+    await db.execute(
+      sql`update control_assignments set settled_at = null, figures_changed_at = null
+        where assignment_id = ${wrong.row.assignmentId}`,
+    );
+    const farFuture = monthsAfter(new Date(), 24);
+    expect(await deleteCaseIfDue(CONTROL_TENANT, wrong.caseId, farFuture)).toBe('not_yet');
+    expect(await rescheduleCaseRetention(CONTROL_TENANT, wrong.caseId, new Date())).toBeNull();
+    // The settlement that applies it starts the clock: seven months from that settlement.
+    const settlementAt = new Date(Date.now() + 60_000);
+    await settleControl(wrong.row.assignmentId, settlementAt);
+    const [settled] = await listControlAssignmentsForCase(db, wrong.caseId);
+    expect(settled?.figuresChangedAt?.getTime()).toBe(settlementAt.getTime());
+    const owed = (await outboxEvents.find({ type: 'case.retention_due' })).filter(
+      (event) => event.payload.caseId === wrong.caseId,
+    );
+    expect(
+      owed.some((event) => event.availableAt.getTime() === monthsAfter(settlementAt, 7).getTime()),
+    ).toBe(true);
+    expect(
+      await deleteCaseIfDue(
+        CONTROL_TENANT,
+        wrong.caseId,
+        new Date(settlementAt.getTime() + 31 * 86_400_000),
+      ),
+    ).toBe('not_yet');
+
+    // Migration 0044: a row dated by the old period moves to the new date, never earlier;
+    // one already due later is left alone; the backfill dates a settled answer; idempotent.
+    const rows = (await outboxEvents.find({ type: 'case.retention_due' })).filter(
+      (event) => event.payload.caseId === right.caseId,
+    );
+    expect(rows.length).toBeGreaterThanOrEqual(1);
+    const old = new Date(right.row.issuedAt.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const far = monthsAfter(right.row.figuresChangedAt as Date, 36);
+    const put = (eventId: string, at: Date) =>
+      db.execute(
+        sql`update outbox_events set available_at = ${at.toISOString()}::timestamptz, status = 'pending'
+          where event_id = ${eventId}`,
+      );
+    await put(rows[0]?.eventId as string, old);
+    if (rows[1]) await put(rows[1].eventId, far);
+    await db.execute(
+      sql`update control_assignments set figures_changed_at = null where assignment_id = ${right.row.assignmentId}`,
+    );
+    const migration = readFileSync(
+      path.join(__dirname, '..', 'db', 'postgres', 'migrations', '0044_control_case_retention.sql'),
+      'utf8',
+    );
+    // `outbox_events` and `control_assignments` are unscoped (no row-level security), so the app
+    // role runs these as is; the aid migration's tables were tenant-scoped and needed a tenant.
+    const statements = migration
+      .split('--> statement-breakpoint')
+      .filter((part) => part.includes('UPDATE "'));
+    expect(statements).toHaveLength(2);
+    for (const statement of [...statements, ...statements]) await db.execute(sql.raw(statement));
+    const [backfilled] = await listControlAssignmentsForCase(db, right.caseId);
+    expect(backfilled?.figuresChangedAt?.getTime()).toBe(right.row.settledAt?.getTime());
+    const after = (await outboxEvents.find({ type: 'case.retention_due' })).filter(
+      (event) => event.payload.caseId === right.caseId,
+    );
+    const at = (eventId: string) => after.find((event) => event.eventId === eventId)?.availableAt;
+    expect(at(rows[0]?.eventId as string)?.getTime()).toBe(sevenMonths.getTime());
+    expect((at(rows[0]?.eventId as string)?.getTime() ?? 0) > old.getTime()).toBe(true);
+    if (rows[1]) expect(at(rows[1].eventId)?.getTime()).toBe(far.getTime());
+
+    // Deleted at seven months, once.
+    expect(await deleteCaseIfDue(CONTROL_TENANT, right.caseId, sevenMonths)).toBe('deleted');
+    expect(await deleteCaseIfDue(CONTROL_TENANT, right.caseId, sevenMonths)).toBe(
+      'nothing_to_delete',
+    );
+  }, 90_000);
+
   it('never gives the same reviewer the same control twice', async () => {
     const usage = await listControlItems(getPostgresDatabase());
     expect(usage.reduce((total, item) => total + item.issued, 0)).toBeGreaterThanOrEqual(3);
@@ -424,6 +537,16 @@ describe('a control beside a real case', () => {
         applicationId: CONTROL_TENANT.applicationId,
       }),
     ).toBe(0);
+
+    // Never answered, so nothing about the juror moved: kept 30 days from issue, not seven months.
+    const [unanswered] = await listControlAssignmentsForCase(getPostgresDatabase(), control.caseId);
+    expect(unanswered?.gradedAt).toBeNull();
+    expect(unanswered?.figuresChangedAt).toBeNull();
+    const thirty = new Date((unanswered?.issuedAt.getTime() ?? 0) + 30 * 24 * 60 * 60 * 1000);
+    expect(
+      await deleteCaseIfDue(CONTROL_TENANT, control.caseId, new Date(thirty.getTime() - 1)),
+    ).toBe('not_yet');
+    expect(await deleteCaseIfDue(CONTROL_TENANT, control.caseId, thirty)).toBe('deleted');
   }, 90_000);
 });
 

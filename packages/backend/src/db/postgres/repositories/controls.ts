@@ -133,11 +133,12 @@ export async function markControlSettled(
   tx: PgTransactionHandle,
   assignmentId: string,
   now: Date,
+  figuresChanged: boolean,
 ): Promise<void> {
   requireTransaction(tx);
   await tx
     .update(controlAssignments)
-    .set({ settledAt: now })
+    .set({ settledAt: now, figuresChangedAt: figuresChanged ? now : null })
     .where(
       and(eq(controlAssignments.assignmentId, assignmentId), isNull(controlAssignments.settledAt)),
     );
@@ -152,19 +153,33 @@ export async function moveReliability(
   reviewerId: string,
   family: string,
   next: (current: number) => number,
-): Promise<void> {
+): Promise<boolean> {
   requireTransaction(tx);
   const [row] = await tx
     .select({ reliability: reviewerProfiles.reliabilityByCategory })
     .from(reviewerProfiles)
     .where(eq(reviewerProfiles.reviewerId, reviewerId))
     .for('update');
-  if (!row) return;
+  if (!row) return false;
   const reliability = (row.reliability ?? {}) as Record<string, number>;
+  const current = reliability[family] ?? 0;
+  const moved = next(current);
   await tx
     .update(reviewerProfiles)
-    .set({
-      reliabilityByCategory: { ...reliability, [family]: next(reliability[family] ?? 0) },
-    })
+    .set({ reliabilityByCategory: { ...reliability, [family]: moved } })
     .where(eq(reviewerProfiles.reviewerId, reviewerId));
+  // Whether the figure actually changed: a wrong answer at 0 moves nothing.
+  return moved !== current;
+}
+
+/** Every control assignment of a control case (one, today), oldest first. */
+export async function listControlAssignmentsForCase(
+  db: PgHandle,
+  caseId: string,
+): Promise<ControlAssignmentRow[]> {
+  return db
+    .select()
+    .from(controlAssignments)
+    .where(eq(controlAssignments.caseId, caseId))
+    .orderBy(asc(controlAssignments.issuedAt));
 }

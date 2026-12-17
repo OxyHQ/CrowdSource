@@ -18,10 +18,13 @@ same TTL, same routes, the baseline policy, resource ids as
 
 ## How long a control case is kept
 
-30 days from when it is issued, then its content and the juror's vote go. A control case is
-the one record here that reaches nobody: synthetic material, no decision, nothing notified,
-nothing to appeal ([retention](retention.md#what-a-decision-does-to-a-person)). What a graded vote
-does to the juror is recorded on its own and outlives it.
+A graded vote that **moves a figure** at the weekly settlement (the juror's reliability, or the
+Ethos point a right answer owes) affects that juror, so the control case, the vote and how it
+was graded are kept **7 months from that settlement** (the latest, if there are several), and
+held until the settlement has applied it. A control that moved nothing (never answered, or
+settled without moving anything) goes **30 days after it was issued**
+([retention](retention.md#control-cases)). There is no appeal for a juror to make: they are
+never told which case was a control or how it was graded.
 
 ## What a control vote does, and does not
 

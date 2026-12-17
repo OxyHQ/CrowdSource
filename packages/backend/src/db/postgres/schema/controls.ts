@@ -61,6 +61,13 @@ export const controlAssignments = pgTable(
     correct: boolean('correct'),
     /** When the weekly settlement applied the answer. */
     settledAt: timestamptz(),
+    /**
+     * When that settlement moved something about the juror: their reliability in the family, or
+     * the Ethos point a right answer reports. Null until settled, and for a settled answer that
+     * moved nothing. It is the date a control case's 7 months count from
+     * (`controlCaseRetentionDueAt`): a graded vote that changes a figure affects that juror.
+     */
+    figuresChangedAt: timestamptz(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

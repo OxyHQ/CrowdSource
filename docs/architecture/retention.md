@@ -98,14 +98,36 @@ How long a record is kept depends on whether its decision reaches somebody (Lega
 | --- | --- | --- |
 | A moderation case | `user_affecting`: a decision about somebody's content or account | The rule above: 7 months from notice, or 30 days after an appeal is resolved if later |
 | An aid review, every outcome | `user_affecting`: the applicant was refused aid, and the jury upholds, overturns or leaves the refusal standing, each of which they can appeal (`AID_OUTCOME_RETENTION_CLASS`, exhaustive over the outcomes) | The same rule |
-| A control case | `no_user_effect`: synthetic material shown to a juror to measure them (§9.7); it never ends in a decision, nothing is notified, there is no appeal | 30 days from when it is issued |
+| A control case whose graded vote moved a figure | `user_affecting`: the weekly settlement moved the juror's reliability, or owes them the `juror_vote_accurate` Ethos point (Legan: a score change) | 7 months from the **latest** settlement that moved a figure |
+| A control case that moved nothing (never answered, or settled without moving anything) | `no_user_effect`: synthetic material, no decision, nothing notified | 30 days from when it is issued |
 
 No aid review can end without an effect on the applicant, so none is kept for 30 days.
-A control case does move the juror's reliability figure and may pay a
-`juror_vote_accurate` ledger row at the weekly settlement, but both are recorded on their
-own and kept as long as any ledger row; the case itself (a synthetic item and one vote) has
-no further purpose once graded, and there is nothing to appeal. Adding an aid outcome
-fails the build until it is classified.
+Adding an aid outcome fails the build until it is classified.
+
+### Control cases
+
+Classified on what the settlement actually did, per graded vote
+(`control_assignments.figures_changed_at`, migration `0044`): the weekly settlement
+(`settleControl`) moves the juror's reliability in the family toward 1 (right) or 0 (wrong),
+and a right answer owes the `juror_vote_accurate` point. A settlement **changed a figure** if
+the reliability moved (a wrong answer at exactly 0 does not) or the answer was right (the point
+is owed whether or not scoring is on to write it, so this errs towards keeping longer). Then
+that vote's `figures_changed_at` is the settlement's date, and the case, the vote and how it
+was graded are kept 7 months from the **latest** such date (`controlCaseRetentionDueAt`). A
+control case with no such settlement keeps 30 days from issue.
+
+- **Held until settled.** A vote graded but not yet settled holds the case (`controlCaseHeld`):
+  a deletion that fires before the settlement is owed again, and the settlement writes the
+  row for its own date (7 months on), so nothing is deleted before the figures it is about to
+  change have been, and then for 7 months.
+- **Appeals.** None exists. A juror is never told which case was a control or how it was
+  graded (§9.7, so the figure cannot reveal it), the reviewer routes have no contest, and the
+  ledger's `appealableUntil` exists only for deductions, which a control never produces. The
+  appeal extension of the rule (30 days after a final resolution) is the same
+  `retentionDueAt`, and applies the day a data model for it exists.
+- Migration `0044` backfills `figures_changed_at` from `settled_at` for answers already
+  settled, and moves every control-case deletion still owed to 7 months after the latest of
+  those, only ever later. Content already deleted is not restored.
 
 An aid review is dated and deleted like a moderation case (`aidReviewRetentionDueAt`,
 `deleteAidReviewIfDue`, `rescheduleAidRetention`), counts from the first acknowledged

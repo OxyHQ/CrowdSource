@@ -337,10 +337,21 @@ export async function settleControl(assignmentId: string, now: Date = new Date()
   await withTransaction(async (tx) => {
     const row = await lockControlAssignment(tx, assignmentId);
     if (!row || row.settledAt !== null || row.correct === null) return;
-    await moveReliability(tx, row.reviewerId, row.family, (current) =>
+    const moved = await moveReliability(tx, row.reviewerId, row.family, (current) =>
       settledReliability(current, row.correct === true),
     );
-    await markControlSettled(tx, assignmentId, now);
+    // A right answer owes the juror a point, whether or not scoring is on to write it: it
+    // counts as a figure that changes, so the case is kept the longer period.
+    const figuresChanged = moved || row.correct === true;
+    await markControlSettled(tx, assignmentId, now, figuresChanged);
+    if (figuresChanged) {
+      // The settlement is what starts the clock: the case is kept seven months from now.
+      await appendOutboxEvent(CONTROL_TENANT, tx, {
+        type: OUTBOX_EVENT_TYPES.caseRetentionDue,
+        payload: { caseId: row.caseId },
+        availableAt: controlCaseRetentionDueAt(row.issuedAt, [now]),
+      });
+    }
     if (row.correct) {
       await appendOutboxEvent(CONTROL_TENANT, tx, {
         type: OUTBOX_EVENT_TYPES.controlJurorAccurate,
