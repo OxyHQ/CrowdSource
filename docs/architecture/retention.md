@@ -24,7 +24,8 @@ review. For a case that date is `max(first decision + 7 months, this decision + 
 days)` (`caseRetentionDueAt`): an appeal's decision never brings it forward, and
 the clock always starts at the FIRST decision's notice (`noticeDateOf`, below). A decision cannot exist
 without its deletion being owed, and there is no sweeper or queue to forget it. A
-control case has no decision, so its row is written when it is issued, 30 days on.
+control case has no decision, so its row is written when it is issued, 30 days on
+([what a decision does to a person](#what-a-decision-does-to-a-person)).
 
 When the row comes due the handler deletes only if that is still true. A case
 under appeal (`decidedRevision` behind `currentRevision`) or with a newer decision
@@ -82,10 +83,39 @@ the column, nullable and without a backfill, so no existing date moves.
   allows one appeal per revision). The content is kept 30 days after that
   decision at the least, so a second appeal is only possible while it still
   exists, which may be shorter than six months from that decision.
-- **Aid reviews and control cases** keep 30 days. Aid reviews have their own appeal
-  (six months, `AID_APPEAL_WINDOW_MONTHS`) and the same conflict as before: content
-  deleted at 30 days cannot be re-judged. It is outside this decision, which is
-  about moderation cases, and is for Legan to settle separately.
+- **An appeal on an aid review differs from a moderation appeal** in two ways. It is
+  allowed once (revision 1 only, `reopenForAppeal`), and a moderation appeal can be filed
+  once per revision. And the application is told through `aid_review.decided`, which
+  carries the review and the revision rather than a decision id, so the notice date is
+  recorded by `(aidReviewId, revision)`.
+
+## What a decision does to a person
+
+How long a record is kept depends on whether its decision reaches somebody (Legan,
+2026-12-17), decided in code (`domain/retention.ts`), not by hand:
+
+| Record | Class | Kept |
+| --- | --- | --- |
+| A moderation case | `user_affecting`: a decision about somebody's content or account | The rule above: 7 months from notice, or 30 days after an appeal is resolved if later |
+| An aid review, every outcome | `user_affecting`: the applicant was refused aid, and the jury upholds, overturns or leaves the refusal standing, each of which they can appeal (`AID_OUTCOME_RETENTION_CLASS`, exhaustive over the outcomes) | The same rule |
+| A control case | `no_user_effect`: synthetic material shown to a juror to measure them (§9.7); it never ends in a decision, nothing is notified, there is no appeal | 30 days from when it is issued |
+
+No aid review can end without an effect on the applicant, so none is kept for 30 days.
+A control case does move the juror's reliability figure and may pay a
+`juror_vote_accurate` ledger row at the weekly settlement, but both are recorded on their
+own and kept as long as any ledger row; the case itself (a synthetic item and one vote) has
+no further purpose once graded, and there is nothing to appeal. Adding an aid outcome
+fails the build until it is classified.
+
+An aid review is dated and deleted like a moderation case (`aidReviewRetentionDueAt`,
+`deleteAidReviewIfDue`, `rescheduleAidRetention`), counts from the first acknowledged
+`aid_review.decided` (`aid_decisions.notified_at`, migration `0043`, same notice date as a
+case), and an appeal within six months of notice is accepted even if the content was
+deleted early: with nothing for a jury to read it is resolved for the applicant
+(`aidAppealWithoutRecord.ts`: a second decision, `denial_overturned`, `panelSize` 0, from the
+`aid_review.panel_needed` event). The appeal statement is not kept in that case.
+Migration `0043` moves every aid deletion still owed to the new date, only ever later.
+Content already deleted is not restored.
 
 ## What goes, and what stays
 

@@ -16,6 +16,13 @@ same TTL, same routes, the baseline policy, resource ids as
 `@crowdsource.you/core` composes them. It is filed under an internal tenant
 (`controlTenant.ts`) that no organization, application or credential resolves to.
 
+## How long a control case is kept
+
+30 days from when it is issued, then its content and the juror's vote go. A control case is
+the one record here that reaches nobody: synthetic material, no decision, nothing notified,
+nothing to appeal ([retention](retention.md#what-a-decision-does-to-a-person)). What a graded vote
+does to the juror is recorded on its own and outlives it.
+
 ## What a control vote does, and does not
 
 | | |

@@ -10,6 +10,7 @@ import {
 } from '@crowdsource.you/contracts';
 
 import { getPostgresDatabase } from '../../db/postgres/database';
+import { type DecisionDates, noticeDateOf } from '../../domain/appealWindow';
 import { monthsAfter } from '../../domain/calendar';
 import {
   findAidDecision,
@@ -106,8 +107,9 @@ function decisionView(row: AidDecisionRow): AidDecision {
   };
 }
 
-export function appealDeadline(decidedAt: Date): Date {
-  return monthsAfter(decidedAt, AID_APPEAL_WINDOW_MONTHS);
+/** Six calendar months from the applicant's notice of a decision (`noticeDateOf`). */
+export function appealDeadline(decision: DecisionDates): Date {
+  return monthsAfter(noticeDateOf(decision), AID_APPEAL_WINDOW_MONTHS);
 }
 
 async function view(tx: TenantScopedHandle, review: AidReviewRow, now: Date): Promise<AidReview> {
@@ -117,7 +119,7 @@ async function view(tx: TenantScopedHandle, review: AidReviewRow, now: Date): Pr
       ? decisions.find((decision) => decision.revision === review.revision)
       : undefined;
   const appealableUntil =
-    inForce && review.revision === 1 && review.decidedAt ? appealDeadline(review.decidedAt) : null;
+    inForce && review.revision === 1 && review.decidedAt ? appealDeadline(inForce) : null;
   return {
     aidReviewId: review.aidReviewId,
     externalReviewId: review.externalReviewId,
@@ -232,10 +234,19 @@ export async function appealAidReview(
       if (review.status !== 'decided' || !review.decidedAt) {
         throw new ApiError('conflict', 'There is no decision to appeal yet.');
       }
-      if (review.contentDeletedAt || appealDeadline(review.decidedAt) <= now) {
+      const decided = (await listAidDecisions(tx, aidReviewId)).find(
+        (entry) => entry.revision === review.revision,
+      );
+      // Only a decision more than six months after its notice is out of time. Whether the
+      // content is still there is not a reason to refuse: where it is gone the appeal is
+      // accepted and resolved for the applicant (`aidAppealWithoutRecord.ts`).
+      if (!decided || appealDeadline(decided) <= now) {
         throw new ApiError('conflict', 'The time to appeal this decision has passed.');
       }
-      if (await reopenForAppeal(tx, aidReviewId, request.statement ?? null)) {
+      // Without its content there is nothing for the statement to be read against, and
+      // nothing would ever delete it: it is not kept.
+      const statement = review.contentDeletedAt ? null : (request.statement ?? null);
+      if (await reopenForAppeal(tx, aidReviewId, statement)) {
         await appendOutboxEvent(context, tx, {
           type: OUTBOX_EVENT_TYPES.aidPanelNeeded,
           payload: { aidReviewId },

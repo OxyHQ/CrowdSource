@@ -31,8 +31,11 @@ integration test counts the ledger before and after with scoring on.
 5. **Statement of reasons.** Every outcome has one: how many agreed and, per
    criterion, what they found. It is composed from the votes; jurors write no
    free text.
-6. **Appeal.** The applicant may appeal once within six calendar months of the decision (Oxy Terms §9.1), while the content is still kept (see [retention](retention.md#the-appeal-window-and-retention)). Five different
-   jurors decide; their decision supersedes the first, which is never edited.
+6. **Appeal.** The applicant may appeal once, within six calendar months of being notified of
+   the decision (Oxy Terms §9.1). Five different jurors decide; their decision supersedes
+   the first, which is never edited. If the content was deleted early and there is nothing
+   left to read, the appeal is still accepted and resolved for the applicant
+   ([retention](retention.md#what-a-decision-does-to-a-person)).
 
 ## What a juror sees
 
@@ -42,9 +45,11 @@ earlier decision.
 
 ## Deletion
 
-30 days after the final decision the denial, criteria, activity, appeal statement
+Seven months after the applicant is notified of the decision, or 30 days after an
+appeal is resolved if that is later, the denial, criteria, activity, appeal statement
 and votes are deleted; the outcome, its statement of reasons and the consent
-record stay ([retention](retention.md)).
+record stay ([retention](retention.md)). An aid review is a person asking to look again at
+aid they were refused, so every outcome is kept as a decision that affects them.
 
 ## Gaps
 

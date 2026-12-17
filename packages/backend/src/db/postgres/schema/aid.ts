@@ -85,6 +85,13 @@ export const aidDecisions = pgTable(
     agreeingVotes: integer('agreeing_votes').notNull(),
     statement: jsonb('statement').notNull(),
     publishedAt: timestamptz().notNull(),
+    /**
+     * When the application first acknowledged being told of this decision (its
+     * `aid_review.decided` webhook was accepted), the nearest moment CrowdSource can record
+     * to the applicant being notified, which is the application's own act. Null until then;
+     * every deadline falls back to `publishedAt` for it. Set once, never moved.
+     */
+    notifiedAt: timestamptz(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

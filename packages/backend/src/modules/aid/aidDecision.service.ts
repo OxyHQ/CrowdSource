@@ -13,6 +13,7 @@ import { listAidAssignments } from '../../db/postgres/repositories/aidJury';
 import {
   findAidReview,
   insertAidDecision,
+  listAidDecisions,
   markAidReviewDecided,
 } from '../../db/postgres/repositories/scoped/aid';
 import { withTenant, withTenantTransaction } from '../../db/postgres/withTenant';
@@ -124,6 +125,8 @@ export async function decideAidReview(
       if (!(await markAidReviewDecided(tx, aidReviewId, review.revision, now))) {
         return 'already_decided';
       }
+      // The retention clock starts at the FIRST decision's notice, not at an appeal's.
+      const earlier = await listAidDecisions(tx, aidReviewId);
       await insertAidDecision(tx, {
         aidDecisionId,
         organizationId: context.organizationId,
@@ -143,7 +146,7 @@ export async function decideAidReview(
       await appendOutboxEvent(context, tx, {
         type: OUTBOX_EVENT_TYPES.aidRetentionDue,
         payload: { aidReviewId },
-        availableAt: aidReviewRetentionDueAt(now),
+        availableAt: aidReviewRetentionDueAt([...earlier, { publishedAt: now, outcome }]),
       });
       return 'decided';
     }),
