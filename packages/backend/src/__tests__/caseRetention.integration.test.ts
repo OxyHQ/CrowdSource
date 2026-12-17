@@ -37,6 +37,7 @@ const { deleteCaseIfDue, rescheduleCaseRetention } = await import(
 const { monthsAfter } = await import('../domain/calendar');
 const { noticeDateOf } = await import('../domain/appealWindow');
 const { markDecisionNotified } = await import('../modules/decision/decision.service');
+const { recordDecisionNotified } = await import('../modules/webhooks/delivery.service');
 const { handleCaseRetention } = await import('../modules/retention/retention.worker');
 const { setControlCaseRateForTests } = await import('../modules/controls/controlCases');
 const { countRetentionAcrossTenants } = await import('../modules/trust/crossTenantReads');
@@ -186,6 +187,28 @@ describe('a decided case', () => {
     expect(await rescheduleCaseRetention(tenant.tenant, caseId, publishedDue)).toEqual(
       monthsAfter(toldAt, 7),
     );
+  });
+
+  it('records when the application was told from the delivery that said so, and ignores a body it cannot read', async () => {
+    // What `recordAttempt` calls for an acknowledged `case.decided`: the body names the decision.
+    const [decision] = await decisions.find(tenant.tenant, { caseId });
+    const delivery = (body: string) =>
+      ({ deliveryId: 'wd_test', eventId: 'evt_test', body }) as never;
+    const told = new Date((decision?.publishedAt.getTime() ?? 0) + 3 * 60 * 60 * 1000);
+    // Already set by the previous test, so this acknowledgement moves nothing.
+    await recordDecisionNotified(
+      tenant.tenant,
+      delivery(JSON.stringify({ data: { decision: { id: decision?.decisionId } } })),
+      new Date(told.getTime() + DAY),
+    );
+    const [kept] = await decisions.find(tenant.tenant, { caseId });
+    expect(kept?.notifiedAt?.getTime()).toBeGreaterThan(told.getTime() - 1);
+    expect(kept?.notifiedAt?.getTime()).not.toBe(told.getTime() + DAY);
+    // A body that is not JSON, or names no decision, records nothing and does not throw.
+    await recordDecisionNotified(tenant.tenant, delivery('not json'), told);
+    await recordDecisionNotified(tenant.tenant, delivery(JSON.stringify({ data: {} })), told);
+    const [after] = await decisions.find(tenant.tenant, { caseId });
+    expect(after?.notifiedAt?.getTime()).toBe(kept?.notifiedAt?.getTime());
   });
 
   it('loses its content and its votes, and keeps what was decided', async () => {
