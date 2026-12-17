@@ -308,9 +308,11 @@ async function recordDecisionNotified(
     const decisionId = parsed.data?.decision?.id;
     if (typeof decisionId !== 'string') return;
     await markDecisionNotified(context, decisionId, now);
-  } catch (error: unknown) {
+  } catch (caught: unknown) {
+    // The class only: an error can carry the body or a query (loggingPrivacy.test.ts).
+    const failure = caught instanceof Error ? caught.name : 'unknown';
     logger.warn(
-      { deliveryId: delivery.deliveryId, eventId: delivery.eventId, error },
+      { deliveryId: delivery.deliveryId, eventId: delivery.eventId, failure },
       'The notice date of a decision could not be recorded',
     );
   }
