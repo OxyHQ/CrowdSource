@@ -302,6 +302,13 @@
       "when": 1797242806198,
       "tag": "0042_decision_notified_at",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797242807198,
+      "tag": "0043_aid_retention_user_affecting",
+      "breakpoints": true
     }
   ]
 }

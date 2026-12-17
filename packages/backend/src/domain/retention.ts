@@ -1,10 +1,13 @@
+import type { AidOutcome } from '@crowdsource.you/contracts';
+
 import { type DecisionDates, noticeDateOf } from './appealWindow';
 import { monthsAfter } from './calendar';
 
 /**
- * How long a moderation case's content and jury votes are kept (privacy notice
- * §7, Terms §9, DPA retention clause): seven calendar months from the date the
- * affected person is notified of the decision. That is the six-month right to
+ * How long a record that affects a person is kept: a moderation case's content
+ * and jury votes, and an aid review (privacy notice §7, Terms §9, DPA retention
+ * clause): seven calendar months from the date the affected person is notified
+ * of the decision. That is the six-month right to
  * appeal (`appealWindow.ts`) plus a month's buffer, so an appeal filed on the
  * last day can still be heard.
  *
@@ -20,37 +23,89 @@ export const CASE_RETENTION_MONTHS = 7;
 export const CASE_RESOLUTION_GRACE_DAYS = 30;
 
 /**
- * Control cases are synthetic items issued to jurors to measure them, not
- * somebody's content, and no decision is notified to anyone. They keep the short
- * period they always had. Aid reviews keep theirs too, until it is decided
- * separately (`docs/architecture/retention.md#aid-reviews`).
+ * Whether a decision reaches a person, which decides how long its record is kept
+ * (Legan, 2026-12-17): a decision that restricts, penalises, refuses aid, or changes
+ * somebody's score or a feature they have is `user_affecting`, and its record is kept as
+ * long as that person can contest it. One that touches nobody (an internal quality check,
+ * a calibration) is `no_user_effect` and goes after 30 days.
  */
-export const CONTROL_CASE_RETENTION_DAYS = 30;
-export const AID_REVIEW_RETENTION_DAYS = 30;
+export type RetentionClass = 'user_affecting' | 'no_user_effect';
+
+/** Days a `no_user_effect` record is kept, from when it was decided or issued. */
+export const NO_USER_EFFECT_RETENTION_DAYS = 30;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * When a moderation case's content is due for deletion, from its decisions
- * (oldest first, at least one): seven months after the FIRST decision was
- * notified, or 30 days after the LAST one when an appeal made that later. Never
- * earlier than either, and so never earlier than seven months.
+ * Moderation cases are always `user_affecting`: they are decisions about somebody's
+ * content or account (`caseRetentionDueAt`, below).
+ *
+ * An aid review is a person asking a jury to look again at aid they were REFUSED, so every
+ * outcome answers that person and is `user_affecting`: the refusal is upheld, overturned,
+ * or left standing for want of information, and in each case they can appeal it. No aid
+ * review can end without an effect on the applicant. It is keyed by outcome and exhaustive
+ * so that a new outcome cannot be added without somebody deciding which side of the line
+ * it is on: the build fails first.
  */
-export function caseRetentionDueAt(history: readonly DecisionDates[]): Date {
+export const AID_OUTCOME_RETENTION_CLASS: Readonly<Record<AidOutcome, RetentionClass>> =
+  Object.freeze({
+    denial_upheld: 'user_affecting',
+    denial_overturned: 'user_affecting',
+    insufficient_information: 'user_affecting',
+    inconclusive: 'user_affecting',
+  });
+
+/**
+ * A control case is synthetic material shown to a juror to measure them (§9.7). It never
+ * ends in a decision (consensus refuses its tenant and publishing one throws), nothing is
+ * notified to anybody and no appeal exists for it. What a graded vote does to the juror (a
+ * reliability figure, a `juror_vote_accurate` ledger row) is recorded on its own and kept
+ * as long as any ledger row, so the case itself, a synthetic item and one vote, has no
+ * further purpose once graded.
+ */
+export const CONTROL_CASE_RETENTION_CLASS: RetentionClass = 'no_user_effect';
+
+/**
+ * When a record is due for deletion, from its decisions (oldest first, at least one).
+ *
+ * - `user_affecting`: seven calendar months after the FIRST decision was notified, or 30 days
+ *   after the LAST one when an appeal made that later. Never earlier than either, so never
+ *   earlier than seven months: the six-month appeal window plus a month's buffer.
+ * - `no_user_effect`: 30 days after the last one.
+ *
+ * Notice is `noticeDateOf`: when the application first acknowledged being told, and the
+ * moment of publication when that was never recorded.
+ */
+export function retentionDueAt(klass: RetentionClass, history: readonly DecisionDates[]): Date {
   const first = history[0];
   const last = history[history.length - 1];
-  if (!first || !last) throw new Error('A case with no decision has no retention date.');
+  if (!first || !last) throw new Error('A record with no decision has no retention date.');
+  const lastNotice = noticeDateOf(last);
+  if (klass === 'no_user_effect') {
+    return new Date(lastNotice.getTime() + NO_USER_EFFECT_RETENTION_DAYS * DAY_MS);
+  }
   const fromNotice = monthsAfter(noticeDateOf(first), CASE_RETENTION_MONTHS);
-  const fromResolution = new Date(
-    noticeDateOf(last).getTime() + CASE_RESOLUTION_GRACE_DAYS * DAY_MS,
-  );
+  const fromResolution = new Date(lastNotice.getTime() + CASE_RESOLUTION_GRACE_DAYS * DAY_MS);
   return fromNotice > fromResolution ? fromNotice : fromResolution;
 }
 
-export function controlCaseRetentionDueAt(issuedAt: Date): Date {
-  return new Date(issuedAt.getTime() + CONTROL_CASE_RETENTION_DAYS * DAY_MS);
+/** A moderation case: always `user_affecting`. */
+export function caseRetentionDueAt(history: readonly DecisionDates[]): Date {
+  return retentionDueAt('user_affecting', history);
 }
 
-export function aidReviewRetentionDueAt(decidedAt: Date): Date {
-  return new Date(decidedAt.getTime() + AID_REVIEW_RETENTION_DAYS * DAY_MS);
+/** An aid review: by the outcome of its latest decision (`AID_OUTCOME_RETENTION_CLASS`). */
+export function aidReviewRetentionDueAt(
+  history: readonly (DecisionDates & { readonly outcome: string })[],
+): Date {
+  const last = history[history.length - 1];
+  if (!last) throw new Error('A record with no decision has no retention date.');
+  // An outcome this build does not know is kept like the rest: never the shorter period.
+  const klass = AID_OUTCOME_RETENTION_CLASS[last.outcome as AidOutcome] ?? 'user_affecting';
+  return retentionDueAt(klass, history);
+}
+
+/** A control case has no decision: it is dated when it is issued. */
+export function controlCaseRetentionDueAt(issuedAt: Date): Date {
+  return retentionDueAt(CONTROL_CASE_RETENTION_CLASS, [{ publishedAt: issuedAt }]);
 }

@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import request from 'supertest';
 import { sql } from 'drizzle-orm';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { noticeDateOf } from '../domain/appealWindow';
 import { monthsAfter } from '../domain/calendar';
 import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test';
 
@@ -52,9 +55,13 @@ const { webhookDeliveries } = await import('../modules/webhooks/webhook.collecti
 const { countAidBallots } = await import('../modules/aid/aidDecision.service');
 const { expireDueAidAssignments } = await import('../modules/aid/aidJury.service');
 const { oxyJurorIdentities } = await import('./support/jurorIdentity');
-const { deleteAidReviewIfDue } = await import('../modules/aid/aidRetention');
+const { deleteAidReviewIfDue, rescheduleAidRetention } = await import(
+  '../modules/aid/aidRetention'
+);
 const { outboxEvents } = await import('../modules/outbox/outbox.collection');
-const { findAidReview } = await import('../db/postgres/repositories/scoped/aid');
+const { findAidReview, listAidDecisions, markAidDecisionNotified } = await import(
+  '../db/postgres/repositories/scoped/aid'
+);
 const { withTenant } = await import('../db/postgres/withTenant');
 const { handleAidRetention } = await import('../modules/aid/aid.worker');
 const { provisionTenant, startDatabase, stopDatabase } = await import('./support/tenants');
@@ -360,17 +367,33 @@ describe('an aid review', () => {
     expect(again.body.revision).toBe(2);
   }, 120_000);
 
-  it('deletes the material and the votes 30 days on, keeping the outcome', async () => {
+  it('deletes the material and the votes seven months on, keeping the outcome', async () => {
     const context = tenant.tenant;
     // Both revisions scheduled it, in the transaction that published them.
     const scheduled = await outboxEvents.find({ type: 'aid_review.retention_due' });
     expect(scheduled.filter((event) => event.payload.aidReviewId === aidReviewId)).toHaveLength(2);
 
+    // A refused applicant can appeal for six months, so nothing goes before seven.
+    const [first] = await withTenant(getPostgresDatabase(), context, (tx) =>
+      listAidDecisions(tx, aidReviewId),
+    );
+    const sevenMonths = monthsAfter(noticeDateOf(first as NonNullable<typeof first>), 7);
+    expect(
+      scheduled.filter((event) => event.payload.aidReviewId === aidReviewId)[0]?.availableAt,
+    ).toEqual(sevenMonths);
+
     // The row's own handler, before its time, leaves everything.
     const [row] = scheduled.filter((event) => event.payload.aidReviewId === aidReviewId);
     await handleAidRetention(row as NonNullable<typeof row>);
     expect(await deleteAidReviewIfDue(context, aidReviewId)).toBe('not_yet');
-    const later = new Date(Date.now() + 31 * 24 * 60 * 60 * 1000);
+    for (const early of [
+      new Date(Date.now() + 31 * 24 * 60 * 60 * 1000),
+      monthsAfter(noticeDateOf(first as NonNullable<typeof first>), 6),
+      new Date(sevenMonths.getTime() - 1),
+    ]) {
+      expect(await deleteAidReviewIfDue(context, aidReviewId, early)).toBe('not_yet');
+    }
+    const later = sevenMonths;
     expect(await deleteAidReviewIfDue(context, aidReviewId, later)).toBe('deleted');
     expect(await deleteAidReviewIfDue(context, aidReviewId, later)).toBe('nothing_to_delete');
 
@@ -389,6 +412,195 @@ describe('an aid review', () => {
   it('never touched Ethos, with scoring on', async () => {
     await drain();
     expect(await ethosRows()).toBe(rowsBefore);
+  });
+});
+
+describe('an aid appeal after the content is gone', () => {
+  const person = `oxy_applicant_${randomUUID()}`;
+  let aidReviewId = '';
+
+  async function voteAs(reviewerId: string, position: Position) {
+    // The seat may be a reviewer outside this file's pool (the earlier applicant).
+    const { reviewerProfiles } = await import('../modules/reviewer/reviewer.collection');
+    const profile = await reviewerProfiles.findOne({ reviewerId });
+    if (!profile) throw new Error(`no profile for ${reviewerId}`);
+    const issued = await request(app)
+      .post('/v1/reviewer/aid-assignments/next')
+      .set(asReviewer(profile.oxyUserId));
+    expect(issued.status).toBe(200);
+    const response = await request(app)
+      .post(`/v1/reviewer/aid-assignments/${issued.body.assignmentId}/votes`)
+      .set(asReviewer(profile.oxyUserId))
+      .set(ASSIGNMENT_TOKEN_HEADER, issued.body.token)
+      .send({
+        position,
+        criteria: [
+          { ruleId: 'income', finding: 'not_met' },
+          { ruleId: 'residence', finding: 'met' },
+        ],
+      });
+    expect(response.status).toBe(204);
+  }
+
+  it('is accepted within six months and resolved for the applicant, keeping no statement', async () => {
+    const opened = await request(app)
+      .post('/v1/aid-reviews')
+      .set(asService(person))
+      .send(body(await consent(person)));
+    expect(opened.status).toBe(201);
+    aidReviewId = opened.body.aidReviewId;
+    for (const seat of await panelOf(aidReviewId, 1))
+      await voteAs(seat.reviewerId, 'uphold_denial');
+    await drain();
+    const decided = await request(app).get(`/v1/aid-reviews/${aidReviewId}`).set(asService(person));
+    expect(decided.body.decision).toMatchObject({ revision: 1, outcome: 'denial_upheld' });
+
+    // Purged early (the old 30-day period, or an erasure): there is nothing left to read.
+    const [first] = await withTenant(getPostgresDatabase(), tenant.tenant, (tx) =>
+      listAidDecisions(tx, aidReviewId),
+    );
+    expect(
+      await deleteAidReviewIfDue(
+        tenant.tenant,
+        aidReviewId,
+        monthsAfter(noticeDateOf(first as NonNullable<typeof first>), 8),
+      ),
+    ).toBe('deleted');
+
+    // Within the six months it is NOT refused for that: a refusal would deny the right.
+    const appealed = await request(app)
+      .post(`/v1/aid-reviews/${aidReviewId}/appeal`)
+      .set(asService(person))
+      .send({ statement: 'The income was from before I lost the job.' });
+    expect(appealed.status).toBe(200);
+    expect(appealed.body).toMatchObject({ revision: 2 });
+    await drain();
+
+    // No jury could read it, so it is resolved in the applicant's favour, and says so.
+    const final = await request(app).get(`/v1/aid-reviews/${aidReviewId}`).set(asService(person));
+    expect(final.body.status).toBe('decided');
+    expect(final.body.decision).toMatchObject({
+      revision: 2,
+      outcome: 'denial_overturned',
+      statement: { panelSize: 0, agreeingVotes: 0, criteria: [] },
+    });
+    expect(AidReviewSchema.parse(final.body).decision?.statement.panelSize).toBe(0);
+    const stored = (await withTenant(getPostgresDatabase(), tenant.tenant, (tx) =>
+      findAidReview(tx, aidReviewId),
+    )) as NonNullable<Awaited<ReturnType<typeof findAidReview>>>;
+    expect(stored.appealStatement).toBeNull();
+    // The application is told, as for any decision.
+    const decisions = (await outboxEvents.find({ type: 'aid_review.decided' })).filter(
+      (event) => event.payload.aidReviewId === aidReviewId,
+    );
+    expect(decisions).toHaveLength(2);
+  }, 120_000);
+
+  it('is refused only more than six months after notice', async () => {
+    const other = `oxy_applicant_${randomUUID()}`;
+    const opened = await request(app)
+      .post('/v1/aid-reviews')
+      .set(asService(other))
+      .send(body(await consent(other)));
+    const id: string = opened.body.aidReviewId;
+    for (const seat of await panelOf(id, 1)) await voteAs(seat.reviewerId, 'uphold_denial');
+    await drain();
+    const [first] = await withTenant(getPostgresDatabase(), tenant.tenant, (tx) =>
+      listAidDecisions(tx, id),
+    );
+    const { appealAidReview } = await import('../modules/aid/aidReview.service');
+    const published = (first as NonNullable<typeof first>).publishedAt;
+
+    // The applicant counts as notified when the application acknowledged being told, which
+    // can be after publication: the appeal window and the retention both count from then.
+    const told = new Date(published.getTime() + 20 * 60 * 60 * 1000);
+    expect(
+      await withTenant(getPostgresDatabase(), tenant.tenant, (tx) =>
+        markAidDecisionNotified(tx, id, 1, told),
+      ),
+    ).toBe(true);
+    expect(
+      await withTenant(getPostgresDatabase(), tenant.tenant, (tx) =>
+        markAidDecisionNotified(tx, id, 1, new Date(told.getTime() + 1000)),
+      ),
+    ).toBe(false);
+    const publishedDue = monthsAfter(published, 7);
+    expect(await deleteAidReviewIfDue(tenant.tenant, id, publishedDue)).toBe('not_yet');
+    expect(await rescheduleAidRetention(tenant.tenant, id, publishedDue)).toEqual(
+      monthsAfter(told, 7),
+    );
+
+    const late = new Date(monthsAfter(told, 6).getTime() + 1);
+    await expect(
+      appealAidReview({ context: tenant.tenant, applicantUserId: other }, id, {}, late),
+    ).rejects.toMatchObject({ status: 409 });
+  }, 120_000);
+
+  it('moves a deletion owed to the new date and never to an earlier one (migration 0043)', async () => {
+    const owed = (await outboxEvents.find({ type: 'aid_review.retention_due' })).filter(
+      (event) => event.payload.aidReviewId === aidReviewId,
+    );
+    expect(owed.length).toBeGreaterThanOrEqual(2);
+    const [first] = await withTenant(getPostgresDatabase(), tenant.tenant, (tx) =>
+      listAidDecisions(tx, aidReviewId),
+    );
+    const published = (first as NonNullable<typeof first>).publishedAt;
+    const old = new Date(published.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const far = monthsAfter(published, 36);
+    const set = (eventId: string, at: Date) =>
+      getPostgresDatabase().execute(
+        sql`update outbox_events set available_at = ${at.toISOString()}::timestamptz, status = 'pending' where event_id = ${eventId}`,
+      );
+    await set(owed[0]?.eventId as string, old);
+    await set(owed[1]?.eventId as string, far);
+
+    const migration = readFileSync(
+      path.join(
+        __dirname,
+        '..',
+        'db',
+        'postgres',
+        'migrations',
+        '0043_aid_retention_user_affecting.sql',
+      ),
+      'utf8',
+    );
+    const update = migration
+      .split('--> statement-breakpoint')
+      .find((part) => part.includes('UPDATE "outbox_events"')) as string;
+    // The migration runs as the owner in production; the test role is bound by row-level
+    // security, so it runs in this tenant, whose rows are the ones set up above.
+    await withTenant(getPostgresDatabase(), tenant.tenant, (tx) => tx.execute(sql.raw(update)));
+
+    const after = (await outboxEvents.find({ type: 'aid_review.retention_due' })).filter(
+      (event) => event.payload.aidReviewId === aidReviewId,
+    );
+    const at = (eventId: string) =>
+      after.find((event) => event.eventId === eventId)?.availableAt as Date;
+    // The row dated by the old period is moved to the new one: later, never earlier.
+    expect(at(owed[0]?.eventId as string).getTime()).toBe(monthsAfter(published, 7).getTime());
+    expect(at(owed[0]?.eventId as string).getTime()).toBeGreaterThan(old.getTime());
+    // A row already due later is left alone.
+    expect(at(owed[1]?.eventId as string).getTime()).toBe(far.getTime());
+    // Idempotent: a second run moves nothing.
+    // The migration runs as the owner in production; the test role is bound by row-level
+    // security, so it runs in this tenant, whose rows are the ones set up above.
+    await withTenant(getPostgresDatabase(), tenant.tenant, (tx) => tx.execute(sql.raw(update)));
+    const again = (await outboxEvents.find({ type: 'aid_review.retention_due' })).filter(
+      (event) => event.payload.aidReviewId === aidReviewId,
+    );
+    expect(again.map((event) => event.availableAt.getTime()).sort()).toEqual(
+      after.map((event) => event.availableAt.getTime()).sort(),
+    );
+  });
+
+  it('owes the deletion again at the true date when a row fires early', async () => {
+    const stored = (await withTenant(getPostgresDatabase(), tenant.tenant, (tx) =>
+      findAidReview(tx, aidReviewId),
+    )) as NonNullable<Awaited<ReturnType<typeof findAidReview>>>;
+    // Already deleted: nothing is owed.
+    expect(stored.contentDeletedAt).not.toBeNull();
+    expect(await rescheduleAidRetention(tenant.tenant, aidReviewId)).toBeNull();
   });
 });
 

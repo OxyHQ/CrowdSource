@@ -130,6 +130,27 @@ export async function reopenForAppeal(
   return rows.length === 1;
 }
 
+/** Sets when the application first acknowledged a decision, once; returns whether it set it. */
+export async function markAidDecisionNotified(
+  tx: TenantScopedHandle,
+  aidReviewId: string,
+  revision: number,
+  at: Date,
+): Promise<boolean> {
+  const rows = await tx
+    .update(aidDecisions)
+    .set({ notifiedAt: at })
+    .where(
+      and(
+        eq(aidDecisions.aidReviewId, aidReviewId),
+        eq(aidDecisions.revision, revision),
+        isNull(aidDecisions.notifiedAt),
+      ),
+    )
+    .returning({ aidDecisionId: aidDecisions.aidDecisionId });
+  return rows.length === 1;
+}
+
 export async function insertAidDecision(
   tx: TenantScopedHandle,
   row: typeof aidDecisions.$inferInsert,

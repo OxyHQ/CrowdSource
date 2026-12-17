@@ -107,7 +107,7 @@ absorbs it through the same unique indexes idempotency rests on everywhere else.
 Some rows are **meant** to be pending with a future `available_at`:
 `control.settlement_due` waits for the weekly settlement
 ([control cases](../architecture/control-cases.md)), and `case.retention_due` and
-`aid_review.retention_due` wait to delete a decided case's content (seven months for a moderation case, 30 days for an aid review or a control case)
+`aid_review.retention_due` wait to delete a decided case's content (seven months from notice for a moderation case or an aid review, 30 days for a control case)
 ([retention](../architecture/retention.md)). A refused jury draw owes
 the same event again 6 hours later
 ([case cannot empanel](./case-cannot-empanel.md)). A backlog is rows whose

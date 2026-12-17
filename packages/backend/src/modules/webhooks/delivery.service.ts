@@ -16,6 +16,8 @@ import { ApiError } from '../../http/apiError';
 import { canonicalize } from '../../utils/canonicalJson';
 import { newPublicId } from '../../utils/identifiers';
 import { logger } from '../../utils/logger';
+import { markAidDecisionNotified } from '../../db/postgres/repositories/scoped/aid';
+import { withTenant } from '../../db/postgres/withTenant';
 import { markDecisionNotified } from '../decision/decision.service';
 import { redactResponseBody } from './redaction';
 import { nextRetry, type WebhookOutcome } from './retrySchedule';
@@ -257,6 +259,9 @@ export async function recordAttempt(
   if (succeeded && delivery.eventType === 'case.decided') {
     await recordDecisionNotified(context, delivery, now);
   }
+  if (succeeded && delivery.eventType === 'aid_review.decided') {
+    await recordAidDecisionNotified(context, delivery, now);
+  }
 
   if (status === 'dead_letter') {
     /**
@@ -314,6 +319,34 @@ async function recordDecisionNotified(
     logger.warn(
       { deliveryId: delivery.deliveryId, eventId: delivery.eventId, failure },
       'The notice date of a decision could not be recorded',
+    );
+  }
+}
+
+/**
+ * The same for an aid review's decision: the first acknowledged `aid_review.decided` is when
+ * the applicant counts as notified. The body names the review and the revision, not a decision id.
+ */
+async function recordAidDecisionNotified(
+  context: TenantContext,
+  delivery: WebhookDeliveryDocument,
+  now: Date,
+): Promise<void> {
+  try {
+    const parsed = JSON.parse(delivery.body) as {
+      data?: { aidReviewId?: unknown; decision?: { revision?: unknown } };
+    };
+    const aidReviewId = parsed.data?.aidReviewId;
+    const revision = parsed.data?.decision?.revision;
+    if (typeof aidReviewId !== 'string' || typeof revision !== 'number') return;
+    await withTenant(getPostgresDatabase(), context, (tx) =>
+      markAidDecisionNotified(tx, aidReviewId, revision, now),
+    );
+  } catch (caught: unknown) {
+    const failure = caught instanceof Error ? caught.name : 'unknown';
+    logger.warn(
+      { deliveryId: delivery.deliveryId, eventId: delivery.eventId, failure },
+      'The notice date of an aid decision could not be recorded',
     );
   }
 }

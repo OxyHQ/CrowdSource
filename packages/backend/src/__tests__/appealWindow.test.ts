@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'bun:test';
 
-import { AID_APPEAL_WINDOW_MONTHS } from '@crowdsource.you/contracts';
+import { AID_APPEAL_WINDOW_MONTHS, AID_OUTCOMES } from '@crowdsource.you/contracts';
 
 import { appealDeadlineFrom, noticeDateOf } from '../domain/appealWindow';
 import {
-  AID_REVIEW_RETENTION_DAYS,
+  AID_OUTCOME_RETENTION_CLASS,
+  aidReviewRetentionDueAt,
   CASE_RESOLUTION_GRACE_DAYS,
   CASE_RETENTION_MONTHS,
   caseRetentionDueAt,
-  CONTROL_CASE_RETENTION_DAYS,
+  CONTROL_CASE_RETENTION_CLASS,
+  controlCaseRetentionDueAt,
+  NO_USER_EFFECT_RETENTION_DAYS,
+  retentionDueAt,
 } from '../domain/retention';
 import { monthsAfter } from '../domain/calendar';
 import { APPEAL_WINDOW_MONTHS } from '../modules/ethos/constants';
@@ -113,9 +117,79 @@ describe('case retention', () => {
       caseRetentionDueAt([{ publishedAt: noticed }, { publishedAt: resolvedEarly }]).toISOString(),
     ).toBe('2027-07-17T10:00:00.000Z');
   });
+});
 
-  it('keeps control cases and aid reviews at 30 days, as before', () => {
-    expect(CONTROL_CASE_RETENTION_DAYS).toBe(30);
-    expect(AID_REVIEW_RETENTION_DAYS).toBe(30);
+/**
+ * Legan, 2026-12-17, on aid reviews and control cases: a decision that affects a user (a
+ * restriction, a penalty, refused aid, a score or feature change) is kept like a moderation
+ * case; one that touches nobody (an internal quality check, a calibration) stays at 30 days.
+ */
+describe('what a decision does to a person decides how long it is kept', () => {
+  const noticed = new Date('2026-12-17T10:00:00.000Z');
+
+  it('treats every aid outcome as affecting the applicant, who was refused aid', () => {
+    // Exhaustive over the outcomes the contract defines: a new one has to be classified.
+    expect(Object.keys(AID_OUTCOME_RETENTION_CLASS).sort()).toEqual([...AID_OUTCOMES].sort());
+    for (const outcome of AID_OUTCOMES) {
+      expect(AID_OUTCOME_RETENTION_CLASS[outcome]).toBe('user_affecting');
+    }
+  });
+
+  it('keeps an aid review seven months from notice, like a moderation case', () => {
+    for (const outcome of AID_OUTCOMES) {
+      expect(aidReviewRetentionDueAt([{ publishedAt: noticed, outcome }]).toISOString()).toBe(
+        '2027-07-17T10:00:00.000Z',
+      );
+    }
+    // From when the application was told, not from publication.
+    const told = new Date('2026-12-18T06:00:00.000Z');
+    expect(
+      aidReviewRetentionDueAt([
+        { publishedAt: noticed, notifiedAt: told, outcome: 'denial_upheld' },
+      ]).toISOString(),
+    ).toBe('2027-07-18T06:00:00.000Z');
+  });
+
+  it('keeps an aid review longer while its appeal is open: 30 days after it is resolved', () => {
+    const resolved = new Date('2027-06-20T10:00:00.000Z');
+    expect(
+      aidReviewRetentionDueAt([
+        { publishedAt: noticed, outcome: 'denial_upheld' },
+        { publishedAt: resolved, outcome: 'denial_overturned' },
+      ]).toISOString(),
+    ).toBe('2027-07-20T10:00:00.000Z');
+    // An early appeal never brings it below seven months from the first notice.
+    expect(
+      aidReviewRetentionDueAt([
+        { publishedAt: noticed, outcome: 'denial_upheld' },
+        { publishedAt: new Date('2027-01-20T10:00:00.000Z'), outcome: 'inconclusive' },
+      ]).toISOString(),
+    ).toBe('2027-07-17T10:00:00.000Z');
+  });
+
+  it('never gives an outcome it does not know the shorter period', () => {
+    expect(
+      aidReviewRetentionDueAt([
+        { publishedAt: noticed, outcome: 'a_future_outcome' },
+      ]).toISOString(),
+    ).toBe('2027-07-17T10:00:00.000Z');
+  });
+
+  it('keeps a record with no effect on anybody 30 days, from its last decision or issue', () => {
+    expect(NO_USER_EFFECT_RETENTION_DAYS).toBe(30);
+    expect(retentionDueAt('no_user_effect', [{ publishedAt: noticed }]).toISOString()).toBe(
+      '2027-01-16T10:00:00.000Z',
+    );
+    // The same history, kept as one that affects somebody, is kept far longer.
+    expect(retentionDueAt('user_affecting', [{ publishedAt: noticed }]).getTime()).toBeGreaterThan(
+      retentionDueAt('no_user_effect', [{ publishedAt: noticed }]).getTime(),
+    );
+  });
+
+  it('classes a control case as having no effect on any user, and keeps it 30 days from issue', () => {
+    // It never ends in a decision and nothing is notified or appealable; what a graded
+    // vote does to the juror is recorded elsewhere and kept as long as any ledger row.
+    expect(CONTROL_CASE_RETENTION_CLASS).toBe('no_user_effect');
+    expect(controlCaseRetentionDueAt(noticed).toISOString()).toBe('2027-01-16T10:00:00.000Z');
   });
 });
