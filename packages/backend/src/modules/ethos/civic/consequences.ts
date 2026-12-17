@@ -202,7 +202,10 @@ export async function applyCivicDecision(
           row.id,
           {
             reviewedByUserId: null,
-            reason: 'A later jury found the person is real, so the points were returned.',
+            reason:
+              decision.jurySize === 0
+                ? 'The decision was appealed after its record was deleted and could not be reviewed, so the points were returned.'
+                : 'A later jury found the person is real, so the points were returned.',
             basis: 'decision',
             decisionId,
           },

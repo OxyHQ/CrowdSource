@@ -1,3 +1,4 @@
+import { type DecisionDates, noticeDateOf } from './appealWindow';
 import { monthsAfter } from './calendar';
 
 /**
@@ -35,12 +36,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * notified, or 30 days after the LAST one when an appeal made that later. Never
  * earlier than either, and so never earlier than seven months.
  */
-export function caseRetentionDueAt(history: readonly { readonly publishedAt: Date }[]): Date {
+export function caseRetentionDueAt(history: readonly DecisionDates[]): Date {
   const first = history[0];
   const last = history[history.length - 1];
   if (!first || !last) throw new Error('A case with no decision has no retention date.');
-  const fromNotice = monthsAfter(first.publishedAt, CASE_RETENTION_MONTHS);
-  const fromResolution = new Date(last.publishedAt.getTime() + CASE_RESOLUTION_GRACE_DAYS * DAY_MS);
+  const fromNotice = monthsAfter(noticeDateOf(first), CASE_RETENTION_MONTHS);
+  const fromResolution = new Date(
+    noticeDateOf(last).getTime() + CASE_RESOLUTION_GRACE_DAYS * DAY_MS,
+  );
   return fromNotice > fromResolution ? fromNotice : fromResolution;
 }
 

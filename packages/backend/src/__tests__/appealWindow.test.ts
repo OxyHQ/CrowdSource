@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 
 import { AID_APPEAL_WINDOW_MONTHS } from '@crowdsource.you/contracts';
 
-import { appealDeadlineFrom } from '../domain/appealWindow';
+import { appealDeadlineFrom, noticeDateOf } from '../domain/appealWindow';
 import {
   AID_REVIEW_RETENTION_DAYS,
   CASE_RESOLUTION_GRACE_DAYS,
@@ -49,6 +49,22 @@ describe('the appeal window', () => {
     }
   });
 
+  it('counts from when the application was told, and never from before publication', () => {
+    const publishedAt = new Date('2026-12-17T10:00:00.000Z');
+    const told = new Date('2026-12-18T06:00:00.000Z');
+    expect(noticeDateOf({ publishedAt, notifiedAt: told })).toEqual(told);
+    // Never recorded (a dead letter, or a decision from before this was kept): publication.
+    expect(noticeDateOf({ publishedAt, notifiedAt: null })).toEqual(publishedAt);
+    expect(noticeDateOf({ publishedAt })).toEqual(publishedAt);
+    // A notice dated before the decision cannot shorten anything.
+    expect(noticeDateOf({ publishedAt, notifiedAt: new Date('2026-12-16T00:00:00.000Z') })).toEqual(
+      publishedAt,
+    );
+    expect(appealDeadlineFrom(noticeDateOf({ publishedAt, notifiedAt: told })).toISOString()).toBe(
+      '2027-06-18T06:00:00.000Z',
+    );
+  });
+
   it('accepts an appeal up to six months after notice and not a moment longer', () => {
     const noticedAt = new Date('2026-12-17T10:00:00.000Z');
     expect(appealDeadlineFrom(noticedAt).toISOString()).toBe('2027-06-17T10:00:00.000Z');
@@ -69,6 +85,13 @@ describe('case retention', () => {
     expect(CASE_RESOLUTION_GRACE_DAYS).toBe(30);
     expect(caseRetentionDueAt([{ publishedAt: noticed }]).toISOString()).toBe(
       '2027-07-17T10:00:00.000Z',
+    );
+  });
+
+  it('starts at the notice, not at publication, when the application was told later', () => {
+    const told = new Date('2026-12-18T06:00:00.000Z');
+    expect(caseRetentionDueAt([{ publishedAt: noticed, notifiedAt: told }]).toISOString()).toBe(
+      '2027-07-18T06:00:00.000Z',
     );
   });
 

@@ -43,7 +43,7 @@ Ethos is an internal trust signal. It is not a credit score, criminal record, id
 ### 7. Anti-collusion
 To limit fake agreements and fake attestations:
 - **Each pair of people** may generate scoring events for formalised, fulfilled or clean-performance **agreements**, and for **in-person attestations between counterparts**, at most **once per published Catalog period** (by default, a rolling 12 months).
-- Agreement events (formalised, fulfilled, clean performance) require **third-party-signed proof** that the deal occurred, such as a payment confirmation or a delivery confirmation. Only the fact that it occurred is stored. Amounts and other financial detail are not stored unless strictly necessary for a jury or a reversal, and are then deleted with the case at 30 days.
+- Agreement events (formalised, fulfilled, clean performance) require **third-party-signed proof** that the deal occurred, such as a payment confirmation or a delivery confirmation. Only the fact that it occurred is stored. Amounts and other financial detail are not stored unless strictly necessary for a jury or a reversal, and are then deleted with the case.
 - **Reciprocal rings** (groups of accounts that score one another) **score 0**.
 - **Organising an event** scores only if **verified people who are independent of the organiser** attend. Accounts related to the organiser do not count.
 - New or restricted accounts are damped as the Catalog provides. Graph and Sybil checks may zero collusive events.
@@ -117,7 +117,7 @@ Es una señal interna de confianza; no es solvencia, antecedentes penales ni pru
 ### 7. Anticoliusión
 Para limitar acuerdos y atestaciones falsos:
 - **Cada pareja de personas** solo puede generar hechos de puntuación por **acuerdos** formalizados, cumplidos o de cumplimiento limpio, y por **interacciones presenciales atestadas entre contrapartes**, **una vez por el periodo publicado en el Catálogo** (por defecto, 12 meses móviles).
-- Los hechos de acuerdo (formalizado, cumplido, cumplimiento limpio) exigen **prueba firmada por un tercero** de que el trato existió, como la confirmación de un pago o de una entrega. Solo se guarda el hecho de que ocurrió. No se guarda el importe ni otros datos financieros salvo que sean estrictamente necesarios para un jurado o una reversión, y entonces se borran con el caso a los 30 días.
+- Los hechos de acuerdo (formalizado, cumplido, cumplimiento limpio) exigen **prueba firmada por un tercero** de que el trato existió, como la confirmación de un pago o de una entrega. Solo se guarda el hecho de que ocurrió. No se guarda el importe ni otros datos financieros salvo que sean estrictamente necesarios para un jurado o una reversión, y entonces se borran con el caso.
 - Los **anillos recíprocos** (grupos de cuentas que se puntúan entre sí) **valen 0**.
 - **Organizar un acto** solo suma si asisten **personas verificadas e independientes de quien lo organiza**. Las cuentas relacionadas con el organizador no cuentan.
 - Las cuentas nuevas o restringidas se amortiguan como indique el Catálogo. Los controles de grafo y de sybil pueden anular hechos colusorios.

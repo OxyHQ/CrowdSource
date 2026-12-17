@@ -123,6 +123,34 @@ describe('the jury arithmetic', () => {
     ).toEqual(['jury.decisiveVotes']);
   });
 
+  it('accepts no jury at all on a later revision: an appeal resolved without its record', () => {
+    // An appeal filed after the case's content was deleted cannot be reviewed, and is
+    // resolved for the appellant: nobody sat, so nobody voted and nobody agreed.
+    const noJury = {
+      size: 0,
+      decisiveVotes: 0,
+      winningVotes: 0,
+      agreement: 0,
+      specialistPresent: false,
+    };
+    const later = {
+      ...withJury(noJury),
+      revision: 2,
+      supersedesDecisionId: 'dec_first',
+      outcome: 'no_violation',
+      findings: [],
+    };
+    expect(accepted(DecisionSchema, later).jury.size).toBe(0);
+    // The first revision is always decided by a jury.
+    expect(
+      rejectionPaths(DecisionSchema, { ...later, revision: 1, supersedesDecisionId: undefined }),
+    ).toEqual(['jury.size']);
+    // And nobody voting cannot have agreed.
+    expect(rejectionPaths(DecisionSchema, { ...later, jury: { ...noJury, agreement: 1 } })).toEqual(
+      ['jury.agreement'],
+    );
+  });
+
   it('accepts a unanimous panel of three', () => {
     expect(
       accepted(

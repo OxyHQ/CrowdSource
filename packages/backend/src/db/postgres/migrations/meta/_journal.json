@@ -295,6 +295,13 @@
       "when": 1797242805198,
       "tag": "0041_case_retention_seven_months",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797242806198,
+      "tag": "0042_decision_notified_at",
+      "breakpoints": true
     }
   ]
 }

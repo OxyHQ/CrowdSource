@@ -16,6 +16,7 @@ import { ApiError } from '../../http/apiError';
 import { canonicalize } from '../../utils/canonicalJson';
 import { newPublicId } from '../../utils/identifiers';
 import { logger } from '../../utils/logger';
+import { markDecisionNotified } from '../decision/decision.service';
 import { redactResponseBody } from './redaction';
 import { nextRetry, type WebhookOutcome } from './retrySchedule';
 import {
@@ -253,6 +254,10 @@ export async function recordAttempt(
     deadLetteredAt: status === 'dead_letter' ? now : delivery.deadLetteredAt,
   });
 
+  if (succeeded && delivery.eventType === 'case.decided') {
+    await recordDecisionNotified(context, delivery, now);
+  }
+
   if (status === 'dead_letter') {
     /**
      * §16.6 asks for an alert on the dead-letter queue, and §10.9 for an alert
@@ -284,6 +289,31 @@ export async function recordAttempt(
     nextAttemptAt,
     deadLettered: status === 'dead_letter',
   };
+}
+
+/**
+ * The first acknowledged `case.decided` is when the person counts as notified of the
+ * decision (`noticeDateOf`): the application has been told, and tells its user next.
+ * Best effort and after the delivery's own bookkeeping, because a failure here must
+ * never re-send an event the receiver already accepted. If it is missed the decision
+ * simply keeps `publishedAt` as its notice date, which is the earlier, never the later.
+ */
+async function recordDecisionNotified(
+  context: TenantContext,
+  delivery: WebhookDeliveryDocument,
+  now: Date,
+): Promise<void> {
+  try {
+    const parsed = JSON.parse(delivery.body) as { data?: { decision?: { id?: unknown } } };
+    const decisionId = parsed.data?.decision?.id;
+    if (typeof decisionId !== 'string') return;
+    await markDecisionNotified(context, decisionId, now);
+  } catch (error: unknown) {
+    logger.warn(
+      { deliveryId: delivery.deliveryId, eventId: delivery.eventId, error },
+      'The notice date of a decision could not be recorded',
+    );
+  }
 }
 
 /**

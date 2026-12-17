@@ -5,6 +5,7 @@ import { OUTBOX_EVENT_TYPES, type OutboxEventDocument } from '../outbox/outbox.c
 import { registerOutboxHandler } from '../outbox/outbox.dispatcher';
 import { assignments } from './assignment.collection';
 import { retryDrawLater } from './drawRetry';
+import { resolveAppealWithoutRecord } from '../appeals/appealWithoutRecord';
 import { openPanel } from './sortition.service';
 
 /**
@@ -63,6 +64,13 @@ export async function handleCaseReadyForReview(event: OutboxEventDocument): Prom
 
   const existing = await assignments.find({ caseId, caseRevision: stored.currentRevision });
   if (existing.length > 0) return;
+
+  // An appeal on a case whose content was deleted: there is nothing for a jury to read,
+  // so it is resolved for the author instead of drawing a panel (`docs/architecture/retention.md`).
+  if (stored.contentDeletedAt !== null && stored.currentRevision > 1) {
+    await resolveAppealWithoutRecord(context, stored);
+    return;
+  }
 
   const outcome = await openPanel({ context, caseId, kind: 'initial' });
   if (outcome.status === 'refused') {

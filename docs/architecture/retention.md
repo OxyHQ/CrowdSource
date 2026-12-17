@@ -11,9 +11,10 @@ retention clause; decided by Legan, 2026-12-17). The periods are constants in
 `domain/appealWindow.ts` (`APPEAL_WINDOW_MONTHS`). The envelope's
 `privacy.retentionDays` is stored and neither shortens nor extends them.
 
-"Notified" is the decision's `publishedAt`: the moment `case.decided` is sent to
-the application, which is what notifies its user. CrowdSource never sees the
-application's own notice, and this is the latest date it can stand behind.
+"Notified" is the first moment the application acknowledged `case.decided`
+(`notified_at`), or the decision's `publishedAt` where that was never recorded: see
+[the notice date](#the-notice-date). The application tells its user after that, which
+CrowdSource never sees.
 
 ## How a deletion is owed
 
@@ -21,15 +22,17 @@ The transaction that publishes a decision also writes an outbox row dated when t
 deletion falls due: `case.retention_due`, or `aid_review.retention_due` for an aid
 review. For a case that date is `max(first decision + 7 months, this decision + 30
 days)` (`caseRetentionDueAt`): an appeal's decision never brings it forward, and
-the clock always starts at the FIRST decision's notice. A decision cannot exist
+the clock always starts at the FIRST decision's notice (`noticeDateOf`, below). A decision cannot exist
 without its deletion being owed, and there is no sweeper or queue to forget it. A
 control case has no decision, so its row is written when it is issued, 30 days on.
 
 When the row comes due the handler deletes only if that is still true. A case
 under appeal (`decidedRevision` behind `currentRevision`) or with a newer decision
 is left alone: the later decision wrote its own row. If a row fires before the
-case is truly due (one written by an image that still had the old 30-day period,
-during a rollout) the handler owes the deletion again at the true date instead of
+case is truly due (one written at publication, before the application had
+acknowledged `case.decided`, so dated from `published_at`; or one written by an
+image that still had the old 30-day period, during a rollout) the handler owes the
+deletion again at the true date instead of
 dropping it. The case's `content_deleted_at` makes a redelivery a no-op.
 
 Migration `0041` moves every deletion still owed to the new date, and only ever
@@ -40,12 +43,34 @@ and nothing tries to.
 ## The appeal window and retention
 
 - **Appeals** are accepted for six calendar months from the decision's notice, and
-  refused after that (`409`, "the time to appeal this decision has passed",
+  refused only after that (`409`, "the time to appeal this decision has passed",
   `fileAppeal`). Seven months of retention means the content is still there on
   the last day.
-- A case whose content has been deleted cannot be appealed (`409`): there is
-  nothing left for a jury to read. After this change that only happens past the
-  retention period, or to a case decided and purged under the old 30-day rule.
+- **Whether the content is still there is not a reason to refuse.** An appeal filed
+  within the six months on a case whose content was deleted early (purged under the
+  old 30-day rule, or erased) is accepted. No jury can read what is gone, so it is
+  resolved in the author's favour instead of drawing a panel: a new revision,
+  `no_violation`, that supersedes the one appealed, through the same `publishDecision`
+  an appeal panel uses (`resolveAppealWithoutRecord`, from the `case.ready_for_review`
+  event). It says what it is: `jury.size` 0, no findings, confidence 0, nobody voted.
+  The application receives `appeal.decided` and `decision.corrected` and lifts the
+  restriction as for any successful appeal, and Ethos returns what a decision on this
+  case took (`civic/consequences.ts`). The appeal keeps neither the appellant's id nor
+  their words (`deleted`, `null`): there is no content left for retention to sweep them
+  with, and no material to check the appellant against.
+
+## The notice date
+
+CrowdSource does not notify the person; the application does, after it receives
+`case.decided`. That delivery can be retried for up to about 32 hours (and a dead
+letter replayed by hand), so the person can be notified after the decision is
+published. CrowdSource never sees that moment, so it records the nearest one it can:
+`decisions.notified_at`, set once to the first acknowledged delivery of `case.decided`
+(`markDecisionNotified`, from `recordAttempt`). The notice date every deadline uses
+(`noticeDateOf`) is `notified_at`, and `published_at` where it was never recorded (a
+decision from before it existed, or a delivery that never succeeded). It is never
+earlier than publication, so it can only make a deadline later. Migration `0042` adds
+the column, nullable and without a backfill, so no existing date moves.
 
 ## Open points
 
@@ -79,7 +104,8 @@ person's account is a separate path ([account erasure](account-erasure.md)).
 
 ## Afterwards
 
-- An appeal is refused (`409`): there is nothing left for a jury to read.
+- An appeal is still accepted within the six months and resolved in the author's
+  favour (above); it is refused (`409`) only past them.
 - A later report of the same material opens a new case.
 - An Ethos event citing the decision is refused, because the case no longer
   names anybody. Nothing is deducted on evidence that cannot be checked.

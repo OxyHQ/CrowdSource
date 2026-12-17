@@ -132,12 +132,17 @@ const AGREEMENT_TOLERANCE = 1e-6;
  * `size` is not restricted to {3, 5, 7}. Those are §9.4's community panel
  * sizes, but §9.4 also routes critical categories to specialist pools that do
  * not use the standard jury at all, and an appeal panel is only bounded below.
+ *
+ * `size` 0 (with no decisive votes and no agreement) means NO JURY SAT: an appeal
+ * filed after the case's content was deleted cannot be reviewed, and is resolved in
+ * the appellant's favour instead. Only a decision after the first can say so
+ * (`DecisionSchema`).
  */
 export const DecisionJurySchema = z
   .looseObject({
-    size: z.number().int().positive().max(CONTRACT_LIMITS.JURY_SIZE_MAX),
+    size: z.number().int().nonnegative().max(CONTRACT_LIMITS.JURY_SIZE_MAX),
     /** Reviews that expressed a decisive opinion — the denominator of §9.5. */
-    decisiveVotes: z.number().int().positive().max(CONTRACT_LIMITS.JURY_SIZE_MAX),
+    decisiveVotes: z.number().int().nonnegative().max(CONTRACT_LIMITS.JURY_SIZE_MAX),
     winningVotes: z.number().int().nonnegative().max(CONTRACT_LIMITS.JURY_SIZE_MAX),
     agreement: UnitIntervalSchema,
     specialistPresent: z.boolean(),
@@ -157,6 +162,17 @@ export const DecisionJurySchema = z
         path: ['winningVotes'],
         message: 'winningVotes cannot exceed decisiveVotes',
       });
+      return;
+    }
+    if (jury.decisiveVotes === 0) {
+      // Nobody voted, so nobody agreed: the only consistent agreement is 0.
+      if (jury.agreement !== 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['agreement'],
+          message: 'agreement must be 0 when nobody voted',
+        });
+      }
       return;
     }
     const expected = jury.winningVotes / jury.decisiveVotes;
@@ -209,6 +225,13 @@ export const DecisionSchema = z
         code: 'custom',
         path: ['supersedesDecisionId'],
         message: 'a revision after the first must name the decision it supersedes',
+      });
+    }
+    if (decision.revision === 1 && decision.jury.size === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['jury', 'size'],
+        message: 'the first revision of a case is always decided by a jury',
       });
     }
     if (decision.outcome === 'violation' && decision.findings.length === 0) {

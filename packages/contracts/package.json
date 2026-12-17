@@ -1,6 +1,6 @@
 {
   "name": "@crowdsource.you/contracts",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "Versioned CrowdSource contracts: case envelope, resources, taxonomy, policies, reviews, decisions, webhooks and Ethos events",
   "type": "commonjs",
   "main": "dist/index.js",

@@ -16,7 +16,8 @@ import { cases, type CaseDocument } from '../cases/case.collection';
 import { riskOf, requiredAgreeingVotes, type ConsensusRisk } from '../consensus/consensus';
 import { decisions, type DecisionDocument } from '../decision/decision.collection';
 import { decisionView } from '../decision/decision.service';
-import { appealDeadlineFrom } from '../../domain/appealWindow';
+import { DELETED } from '../../db/postgres/repositories/scoped/retention';
+import { appealDeadlineFrom, noticeDateOf } from '../../domain/appealWindow';
 import { openCaseRevision } from '../decision/revision.service';
 import { appendOutboxEvent, OUTBOX_EVENT_TYPES } from '../outbox/outbox.collection';
 import { APPEAL_MIN_ROUND, panelRoundFor, panelSpecFor } from '../sortition/panelSpec';
@@ -209,23 +210,24 @@ export async function fileAppeal(
     throw new ApiError('not_found', 'No such case.');
   }
 
-  if (stored.contentDeletedAt) {
-    throw new ApiError(
-      'conflict',
-      'This case’s content was deleted under retention; there is nothing left to review.',
-    );
-  }
   const decision = await appealableDecision(context, stored);
-  // Only a decision more than six months old is out of time (Oxy Terms §9.1,
-  // DSA art. 20(1)); the content is kept a month longer so the last day works.
-  if (appealDeadlineFrom(decision.publishedAt) < now) {
+  // Only a decision more than six months after its notice is out of time (Oxy
+  // Terms §9.1, DSA art. 20(1)). Whether the content is still there is NOT a
+  // reason to refuse: it is kept a month past the window, and where it is gone
+  // anyway the appeal is accepted and resolved for the author (below).
+  if (appealDeadlineFrom(noticeDateOf(decision)) < now) {
     throw new ApiError(
       'conflict',
       'The time to appeal this decision has passed: appeals are accepted for six months from the date its author was notified.',
     );
   }
-  assertAppellantIsAPrincipal(stored, filing.submission);
-  assertContextResourcesBelongToTheCase(stored, filing.submission);
+  // Without its content there is no material to check the appellant or the context
+  // against, and none to review: the appeal is accepted as the application filed it.
+  const withoutRecord = stored.contentDeletedAt !== null;
+  if (!withoutRecord) {
+    assertAppellantIsAPrincipal(stored, filing.submission);
+    assertContextResourcesBelongToTheCase(stored, filing.submission);
+  }
 
   const standard = appealStandardFor(stored, decision);
   const appealId = newPublicId('appeal');
@@ -253,9 +255,14 @@ export async function fileAppeal(
           supersededDecisionId: decision.decisionId,
           openedRevision: stored.currentRevision + 1,
           reason: filing.submission.reason,
-          appellantExternalPrincipalId: filing.submission.appellantExternalPrincipalId,
+          // An appeal on a purged case keeps neither the appellant's id nor their words:
+          // retention already deleted what they would be read against, and nothing would
+          // ever delete them (the case has no content left to sweep).
+          appellantExternalPrincipalId: withoutRecord
+            ? DELETED
+            : filing.submission.appellantExternalPrincipalId,
           authorContext:
-            filing.submission.authorContext === undefined
+            withoutRecord || filing.submission.authorContext === undefined
               ? null
               : contextDocumentOf(filing.submission.authorContext),
           previousRequiredVotes: standard.previousRequiredVotes,

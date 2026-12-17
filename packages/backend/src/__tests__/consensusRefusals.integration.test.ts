@@ -327,6 +327,7 @@ describe('a tenant reaches only its own decisions', () => {
         supersedesDecisionId: null,
         agreeingReviewerIds: [],
         publishedAt: new Date(),
+        notifiedAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       });

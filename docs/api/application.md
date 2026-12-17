@@ -270,10 +270,12 @@ hostile text itself survives — an author defending a post that quoted a threat
 has to be able to quote it back. See
 [the appeals ADR](../architecture/appeals.md) for every choice and its reason.
 
-An appeal filed more than six calendar months after the decision's notice is
-refused with `409`, as is one filed after the case's content was deleted
-(seven months after notice, or 30 days after an appeal is resolved if later:
-[retention](../architecture/retention.md)).
+An appeal filed more than six calendar months after the decision's notice (the first
+acknowledged delivery of `case.decided`, or its publication if that was never
+acknowledged) is refused with `409`. One filed within the six months is accepted even
+if the case's content has been deleted: with nothing left to review it is resolved in
+the author's favour, as a revision whose `jury.size` is 0
+([retention](../architecture/retention.md#the-appeal-window-and-retention)).
 
 ## Community notes
 

@@ -26,6 +26,7 @@ const { assignments } = await import('../modules/sortition/assignment.collection
 const { sortitionDraws } = await import('../modules/sortition/draw.collection');
 const { reviews } = await import('../modules/review/review.collection');
 const { cases } = await import('../modules/cases/case.collection');
+const { appeals } = await import('../modules/appeals/appeal.collection');
 const { reports } = await import('../modules/ingestion/report.collection');
 const { decisions } = await import('../modules/decision/decision.collection');
 const { outboxEvents } = await import('../modules/outbox/outbox.collection');
@@ -34,6 +35,8 @@ const { deleteCaseIfDue, rescheduleCaseRetention } = await import(
   '../modules/retention/caseRetention'
 );
 const { monthsAfter } = await import('../domain/calendar');
+const { noticeDateOf } = await import('../domain/appealWindow');
+const { markDecisionNotified } = await import('../modules/decision/decision.service');
 const { handleCaseRetention } = await import('../modules/retention/retention.worker');
 const { setControlCaseRateForTests } = await import('../modules/controls/controlCases');
 const { countRetentionAcrossTenants } = await import('../modules/trust/crossTenantReads');
@@ -96,8 +99,9 @@ beforeAll(async () => {
       .set(asUser(juror.oxyUserId))
       .set(ASSIGNMENT_TOKEN_HEADER, issued.body.token)
       .send({
-        outcome: 'no_violation',
-        contextSufficiency: 'sufficient',
+        // An outcome that carries a consequence, so the author may appeal it.
+        outcome: 'insufficient_context',
+        contextSufficiency: 'insufficient',
         findings: [],
         recommendedActions: [],
         notes: 'A juror note.',
@@ -157,9 +161,36 @@ describe('a decided case', () => {
     expect(await rescheduleCaseRetention(tenant.tenant, caseId, due)).toBeNull();
   });
 
+  it('counts from when the application was told once that is recorded, and owes the later date', async () => {
+    // The person is notified by the application after `case.decided` reaches it, which a
+    // retried delivery can delay: the row written at publication then fires too early.
+    const [decision] = await decisions.find(tenant.tenant, { caseId });
+    const toldAt = new Date((decision?.publishedAt.getTime() ?? 0) + 20 * 60 * 60 * 1000);
+
+    expect(await markDecisionNotified(tenant.tenant, decision?.decisionId as string, toldAt)).toBe(
+      1,
+    );
+    // Set once: a second acknowledgement moves nothing.
+    expect(
+      await markDecisionNotified(
+        tenant.tenant,
+        decision?.decisionId as string,
+        new Date(toldAt.getTime() + DAY),
+      ),
+    ).toBe(0);
+    const [after] = await decisions.find(tenant.tenant, { caseId });
+    expect(after?.notifiedAt?.getTime()).toBe(toldAt.getTime());
+
+    const publishedDue = monthsAfter(decision?.publishedAt as Date, 7);
+    expect(await deleteCaseIfDue(tenant.tenant, caseId, publishedDue)).toBe('not_yet');
+    expect(await rescheduleCaseRetention(tenant.tenant, caseId, publishedDue)).toEqual(
+      monthsAfter(toldAt, 7),
+    );
+  });
+
   it('loses its content and its votes, and keeps what was decided', async () => {
     const [before] = await decisions.find(tenant.tenant, { caseId });
-    const at = monthsAfter(before?.publishedAt as Date, 7);
+    const at = monthsAfter(noticeDateOf(before as NonNullable<typeof before>), 7);
     const fileId = `file_${randomUUID()}`;
     await getPostgresDatabase().transaction((tx) =>
       insertCaseEvidenceFiles(tx, { ...tenant.tenant, caseId, fileIds: [fileId], now: new Date() }),
@@ -184,7 +215,7 @@ describe('a decided case', () => {
 
     const [after] = await decisions.find(tenant.tenant, { caseId });
     expect(after?.agreeingReviewerIds).toEqual([]);
-    expect(after?.outcome).toBe(before?.outcome as 'no_violation');
+    expect(after?.outcome).toBe(before?.outcome as 'insufficient_context');
     expect(after?.findings).toEqual(before?.findings as []);
 
     const read = await request(app).get(`/v1/cases/${caseId}`).set(asApplication());
@@ -201,15 +232,42 @@ describe('a decided case', () => {
     );
   });
 
-  it('cannot be appealed once there is nothing left to review (deleted past the retention period)', async () => {
-    const appeal = await request(app)
+  it('is still appealed within six months of notice, and resolved for the author, once its content is gone', async () => {
+    // The content was deleted early (here, past the seven months it is normally kept, but
+    // the same holds for a case purged under the old 30-day rule or by an erasure). The
+    // appeal is accepted, not refused with a 409, and since no jury can read what is gone
+    // it is resolved in the author's favour through the ordinary appeal path.
+    const [first] = await decisions.find(tenant.tenant, { caseId });
+    const filed = await request(app)
       .post(`/v1/cases/${caseId}/appeals`)
       .set(asApplication())
-      .set('Idempotency-Key', `late-${randomUUID()}`)
+      .set('Idempotency-Key', `purged-${randomUUID()}`)
       .send({ appellantExternalPrincipalId: 'user_author', reason: 'context_missing' });
+    expect(filed.status).toBe(201);
 
-    expect(appeal.status).toBe(409);
-    expect(appeal.body.error.message).toContain('deleted under retention');
+    await drainUntil(
+      async () => (await decisions.find(tenant.tenant, { caseId })).length === 2,
+      'the appeal resolved without a jury',
+    );
+    const history = await decisions.find(tenant.tenant, { caseId });
+    const resolved = history.find((entry) => entry.revision === 2);
+    expect(resolved).toMatchObject({
+      outcome: 'no_violation',
+      supersedesDecisionId: first?.decisionId,
+      confidence: 0,
+      findings: [],
+      jury: { size: 0, decisiveVotes: 0, winningVotes: 0, agreement: 0 },
+    });
+    expect(history.find((entry) => entry.revision === 1)?.status).toBe('superseded');
+
+    // The application is told as for any successful appeal, and the appellant is not kept.
+    const events = (await outboxEvents.find({})).filter((event) => event.payload.caseId === caseId);
+    expect(events.some((event) => event.type === 'appeal.decided')).toBe(true);
+    expect(events.some((event) => event.type === 'decision.corrected')).toBe(true);
+    const [stored] = await appeals.find(tenant.tenant, { caseId });
+    expect(stored?.authorContext).toBeNull();
+    expect(stored?.appellantExternalPrincipalId).toBe('deleted');
+    expect((await cases.findOne(tenant.tenant, { caseId }))?.currentRevision).toBe(2);
   });
 
   it('still answers a redelivered report, and a new one opens a new case', async () => {

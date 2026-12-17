@@ -37,7 +37,7 @@ const { createApp } = await import('../app');
 const { registerOutboxWorkers } = await import('../modules/outbox/workers');
 const { appeals } = await import('../modules/appeals/appeal.collection');
 const { fileAppeal } = await import('../modules/appeals/appeal.service');
-const { appealDeadlineFrom } = await import('../domain/appealWindow');
+const { appealDeadlineFrom, noticeDateOf } = await import('../domain/appealWindow');
 const { decisions } = await import('../modules/decision/decision.collection');
 const { cases } = await import('../modules/cases/case.collection');
 const { assignments } = await import('../modules/sortition/assignment.collection');
@@ -777,7 +777,7 @@ describe('§9.8: an appeal that is not eligible creates no revision', () => {
      * refusal is about time alone and never about the content having been deleted.
      */
     const [decision] = await decisions.find(tenant.tenant, { caseId: refusedCaseId, revision: 1 });
-    const deadline = appealDeadlineFrom(decision?.publishedAt as Date);
+    const deadline = appealDeadlineFrom(noticeDateOf(decision as NonNullable<typeof decision>));
     const attempt = (now: Date) =>
       fileAppeal(
         tenant.tenant,
