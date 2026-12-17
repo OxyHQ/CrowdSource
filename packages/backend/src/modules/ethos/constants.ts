@@ -158,10 +158,10 @@ export const DEDUCTION_JURY = Object.freeze({
 /**
  * A person can appeal a deduction for at least this many calendar months from the
  * decision (Oxy Terms §9.1; DSA art. 20(1)). Months, not days: see `domain/calendar.ts`.
- * Not the retention of the case content, which is a separate promise
- * (`CASE_RETENTION_DAYS`).
+ * Defined in `domain/appealWindow.ts`, shared with case appeals. The case content
+ * is kept seven months so the window can be used (`CASE_RETENTION_MONTHS`).
  */
-export const APPEAL_WINDOW_MONTHS = 6;
+export { APPEAL_WINDOW_MONTHS } from '../../domain/appealWindow';
 
 /** A new catalog version is announced at least this long before it can be active. */
 export const CATALOG_NOTICE_DAYS = 30;

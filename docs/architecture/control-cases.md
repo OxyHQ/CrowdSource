@@ -58,7 +58,7 @@ This repository is public, so **no item and no answer is ever committed**. Items
 live in `control_items` and are written by Trust & Safety with the
 `trust_safety.policy` permission, from the console's *Control cases* screen or
 `/v1/trust-safety/control-items`, every call audited. They are immutable (retire
-and rewrite), synthetic (never a past case: privacy and the 30-day deletion both
+and rewrite), synthetic (never a past case: privacy and the retention limits both
 forbid it) and restricted to ordinary community material. No reviewer or
 application route returns an answer.
 

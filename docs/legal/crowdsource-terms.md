@@ -1,6 +1,6 @@
 # CrowdSource Terms of Use — User & Juror Terms / Términos de uso de CrowdSource — Usuarios y jurados
 
-**Version 1.0** — 3 December 2026 (Europe/Madrid). Effective on the date published by Oxy Platforms, Inc. on its legal pages. Replaces draft v0.1.
+**Version 1.0** — 3 December 2026 (Europe/Madrid). Last updated: 17 December 2026 (Europe/Madrid). Effective on the date published by Oxy Platforms, Inc. on its legal pages. Replaces draft v0.1.
 
 Provider / Proveedor: **Oxy Platforms, Inc.**, a Delaware corporation, 2810 N Church St, STE 91894, Wilmington, DE 19802, USA, legal@oxy.so ("Oxy", "we"). Oxy's single point of contact for users and authorities under the Digital Services Act is legal@oxy.so. An EU representative under GDPR Article 27 will be named on the same legal pages when appointed.
 
@@ -37,7 +37,7 @@ Ethos is an internal trust signal. It is not a credit score, criminal record, id
 - Jurors see only the pseudonymised minimum data declared for that case type (the reported content and context) — not the person's name, bio or photo.
 - Jurors are not our employees, receive no wage, and must recuse themselves if they have a conflict (including a known relationship or prior involvement).
 - Physical-world misconduct and non-payment or breach of an agreement (including a Homiio lease) can subtract points **only after jury confirmation**. A non-payment claim must be a debt that is certain, due, payable and not disputed, with prior notice to the debtor; the deduction is reversed on payment.
-- Case data (content shown to jurors and jury votes) is deleted **30 days** after the final decision, or after the appeal is resolved if later. The ledger entry (event, rule, effect, IDs — no case content) is kept for as long as your account exists plus 12 months, then anonymised.
+- Case data (content shown to jurors and jury votes) is kept and then deleted as set out in section 9 and the Privacy Notice. The ledger entry (event, rule, effect, IDs — no case content) is kept for as long as your account exists plus 12 months, then anonymised.
 - Self-declared events score 0. Only signed events from a Connected Service, with evidence, can score.
 
 ### 7. Anti-collusion
@@ -53,6 +53,8 @@ When content or an account is restricted, or a report is denied, because of a de
 
 ### 9. Appeals
 You can contest any point change for at least **six months** from the decision. A new jury of 5 (excluding prior jurors) re-decides; 3 of 5 are needed. A successful appeal reverses the points and any downstream effect. **Appealing never subtracts points.** You may also contact legal@oxy.so, file a complaint with a data protection authority (the AEPD in Spain, or your authority), use an out-of-court dispute body where applicable (DSA art. 21), or go to the courts. These rights do not depend on using the jury appeal.
+
+Content removed or restricted by a moderation decision is kept, hidden from other users, for 7 months after we notify you of the decision, and for longer while an appeal or out-of-court dispute is pending, so it can be restored if the decision is reversed. After that it is permanently deleted.
 
 ### 10. Juror pledge (binding when you accept a case)
 I declare that: (1) I am 18 or over and my age was verified; (2) I will decide honestly, only on the information shown, and apply the Catalog rule without regard to who the person is; (3) I will not discriminate on any protected ground (race, sex, origin, religion, belief, disability, age, sexual orientation or gender identity, health, language, socio-economic status, or any other personal or social condition — Ley 15/2022); (4) **I will keep confidential** all case information and will not copy, screenshot, share, search for or try to identify anyone; (5) I will report any conflict of interest and recuse myself; (6) I will not accept any payment or advantage from anyone for how I vote; (7) I understand that a breach may result in removal, loss of juror status, Ethos consequences under the Catalog, and liability under applicable law.
@@ -109,7 +111,7 @@ Es una señal interna de confianza; no es solvencia, antecedentes penales ni pru
 - Ven solo los datos mínimos seudonimizados previstos para ese tipo de caso, sin nombre, biografía ni foto.
 - Los jurados no son empleados ni cobran salario; deben abstenerse si hay conflicto de interés.
 - La mala conducta presencial y el incumplimiento o impago de un acuerdo (incluido un alquiler de Homiio) **solo restan puntos tras confirmación del jurado**. El impago debe ser una deuda cierta, vencida, exigible y no discutida, con aviso previo al deudor; la resta se revierte al pagar.
-- Los datos del caso se **borran a los 30 días** de la decisión firme (o de resolverse la apelación si es posterior). Se conserva el asiento del libro (hecho, regla, efecto, identificadores; sin contenido) mientras exista la cuenta y 12 meses más, y después se anonimiza.
+- Los datos del caso (contenido mostrado al jurado y votos) se conservan y después se eliminan según lo previsto en la sección 9 y en el Aviso de privacidad. Se conserva el asiento del libro (hecho, regla, efecto, identificadores; sin contenido) mientras exista la cuenta y 12 meses más, y después se anonimiza.
 - La autodeclaración vale 0. Solo puntúan eventos firmados de un Servicio conectado, con evidencia.
 
 ### 7. Anticoliusión
@@ -125,6 +127,8 @@ Si se restringe contenido o una cuenta, o se deniega un reporte, por una decisi�
 
 ### 9. Apelaciones
 Puedes impugnar cualquier cambio de puntos durante al menos **seis meses** desde la decisión. Un nuevo jurado de 5 (sin los anteriores) decide por 3 de 5. Si prospera, se revierten puntos y efectos. **Apelar nunca resta puntos.** Además puedes escribir a legal@oxy.so, reclamar ante la AEPD o tu autoridad, acudir a un órgano de resolución extrajudicial (DSA art. 21) o a los tribunales.
+
+El contenido retirado o restringido por una decisión de moderación se conserva, oculto para otros usuarios, durante 7 meses desde que te notificamos la decisión, y durante más tiempo mientras haya una apelación o una disputa extrajudicial pendiente, para poder restituirlo si se revoca la decisión. Pasado ese plazo se elimina de forma permanente.
 
 ### 10. Compromiso del jurado
 Declaro que: (1) soy mayor de 18 años y mi edad fue verificada; (2) decidiré con honestidad, solo con la información mostrada, aplicando la regla sin importar quién sea la persona; (3) no discriminaré por ningún motivo protegido (Ley 15/2022: nacimiento, origen racial o étnico, sexo, religión, convicciones, discapacidad, edad, orientación o identidad sexual, enfermedad, lengua, situación socioeconómica o cualquier otra condición personal o social); (4) **guardaré confidencialidad** y no copiaré, capturaré, compartiré, buscaré ni intentaré identificar a nadie; (5) declararé conflictos de interés y me abstendré; (6) no aceptaré pagos ni ventajas por mi voto; (7) entiendo que el incumplimiento puede conllevar expulsión, pérdida de la condición de jurado, consecuencias según el Catálogo y responsabilidad legal.

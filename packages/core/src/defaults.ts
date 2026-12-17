@@ -40,8 +40,9 @@ export const DEFAULT_POLICY: CasePolicyRef = Object.freeze({
 });
 
 /**
- * §13.6's default retention: 30 days after a final decision, configurable by
- * policy.
+ * §13.6's default `privacy.retentionDays`. Stored only: it neither shortens nor
+ * extends the platform's retention of a moderation case (seven months from the
+ * decision's notice, or 30 days after an appeal is resolved if later).
  */
 export const DEFAULT_RETENTION_DAYS = 30;
 

@@ -6,9 +6,10 @@ import { reviewerAxesFor } from './support/reviewerAxes';
 import { stubOxySession } from './support/reviewers';
 
 /**
- * Case content, review packages, evidence and votes are deleted 30 days after
- * the final decision (`modules/retention/`). What was decided stays; what it was
- * decided about does not.
+ * Case content, review packages, evidence and votes are deleted seven months
+ * after the person is notified of the decision, or 30 days after an appeal is
+ * finally resolved when that is later (`modules/retention/`). What was decided
+ * stays; what it was decided about does not.
  */
 const actualOxyServer = await import('@oxy.so/core/server');
 mock.module('@oxy.so/core/server', () => ({
@@ -29,7 +30,10 @@ const { reports } = await import('../modules/ingestion/report.collection');
 const { decisions } = await import('../modules/decision/decision.collection');
 const { outboxEvents } = await import('../modules/outbox/outbox.collection');
 const { registerOutboxWorkers } = await import('../modules/outbox/workers');
-const { deleteCaseIfDue } = await import('../modules/retention/caseRetention');
+const { deleteCaseIfDue, rescheduleCaseRetention } = await import(
+  '../modules/retention/caseRetention'
+);
+const { monthsAfter } = await import('../domain/calendar');
 const { handleCaseRetention } = await import('../modules/retention/retention.worker');
 const { setControlCaseRateForTests } = await import('../modules/controls/controlCases');
 const { countRetentionAcrossTenants } = await import('../modules/trust/crossTenantReads');
@@ -41,7 +45,7 @@ const { ASSIGNMENT_TOKEN_HEADER } = await import('@crowdsource.you/contracts');
 
 const app = createApp();
 const axis = reviewerAxesFor(import.meta.url)('retained');
-const MATERIAL = 'Words that must be gone a month after they were decided.';
+const MATERIAL = 'Words that must be gone seven months after they were decided.';
 const DAY = 24 * 60 * 60 * 1000;
 
 let tenant: Awaited<ReturnType<typeof provisionTenant>>;
@@ -112,25 +116,50 @@ afterAll(async () => {
 });
 
 describe('a decided case', () => {
-  it('owes its deletion 30 days after the decision, and not a moment sooner', async () => {
+  it('owes its deletion seven months after the decision, and not a moment sooner', async () => {
     const [decision] = await decisions.find(tenant.tenant, { caseId });
+    const noticedAt = decision?.publishedAt as Date;
     const due = (await outboxEvents.find({ type: 'case.retention_due' })).filter(
       (event) => event.payload.caseId === caseId,
     );
 
     expect(due).toHaveLength(1);
-    expect(due[0]?.availableAt.getTime()).toBe((decision?.publishedAt.getTime() ?? 0) + 30 * DAY);
+    expect(due[0]?.availableAt.getTime()).toBe(monthsAfter(noticedAt, 7).getTime());
     expect(due[0]?.status).toBe('pending');
     // The row's own handler, before its time, leaves everything.
     await handleCaseRetention(due[0] as NonNullable<(typeof due)[0]>);
     expect((await cases.findOne(tenant.tenant, { caseId }))?.contentDeletedAt ?? null).toBeNull();
-    const early = new Date((decision?.publishedAt.getTime() ?? 0) + 30 * DAY - 1);
-    expect(await deleteCaseIfDue(tenant.tenant, caseId, early)).toBe('not_yet');
+    // Not after 30 days, not after six months (the appeal window), not a moment before seven.
+    for (const early of [
+      new Date(noticedAt.getTime() + 31 * DAY),
+      monthsAfter(noticedAt, 6),
+      new Date(monthsAfter(noticedAt, 7).getTime() - 1),
+    ]) {
+      expect(await deleteCaseIfDue(tenant.tenant, caseId, early)).toBe('not_yet');
+    }
+  });
+
+  it('owes its deletion again, at the true date, when a row written with the old period fires early', async () => {
+    const [decision] = await decisions.find(tenant.tenant, { caseId });
+    const due = monthsAfter(decision?.publishedAt as Date, 7);
+    const before = (await outboxEvents.find({ type: 'case.retention_due' })).filter(
+      (event) => event.payload.caseId === caseId,
+    ).length;
+
+    expect(await rescheduleCaseRetention(tenant.tenant, caseId, new Date())).toEqual(due);
+
+    const after = (await outboxEvents.find({ type: 'case.retention_due' })).filter(
+      (event) => event.payload.caseId === caseId,
+    );
+    expect(after).toHaveLength(before + 1);
+    expect(after.some((event) => event.availableAt.getTime() === due.getTime())).toBe(true);
+    // Once it is due, nothing more is owed.
+    expect(await rescheduleCaseRetention(tenant.tenant, caseId, due)).toBeNull();
   });
 
   it('loses its content and its votes, and keeps what was decided', async () => {
     const [before] = await decisions.find(tenant.tenant, { caseId });
-    const at = new Date((before?.publishedAt.getTime() ?? 0) + 30 * DAY);
+    const at = monthsAfter(before?.publishedAt as Date, 7);
     const fileId = `file_${randomUUID()}`;
     await getPostgresDatabase().transaction((tx) =>
       insertCaseEvidenceFiles(tx, { ...tenant.tenant, caseId, fileIds: [fileId], now: new Date() }),
@@ -172,7 +201,7 @@ describe('a decided case', () => {
     );
   });
 
-  it('cannot be appealed once there is nothing left to review', async () => {
+  it('cannot be appealed once there is nothing left to review (deleted past the retention period)', async () => {
     const appeal = await request(app)
       .post(`/v1/cases/${caseId}/appeals`)
       .set(asApplication())
@@ -200,7 +229,7 @@ describe('a decided case', () => {
   });
 
   it('is counted for Trust & Safety as scalars', async () => {
-    const counts = await countRetentionAcrossTenants(new Date(Date.now() + 90 * DAY));
+    const counts = await countRetentionAcrossTenants(monthsAfter(new Date(), 9));
     expect(counts.deleted).toBeGreaterThanOrEqual(1);
     expect(counts.overdue).toBeGreaterThanOrEqual(1);
     expect((await countRetentionAcrossTenants()).overdue).toBe(0);

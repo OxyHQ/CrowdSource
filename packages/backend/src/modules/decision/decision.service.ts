@@ -10,7 +10,7 @@ import type {
 
 import { duplicateKeyViolation, withTransaction } from '../../db/transaction';
 import type { TenantContext } from '../../db/tenantScope';
-import { retentionDueAt } from '../../domain/retention';
+import { caseRetentionDueAt } from '../../domain/retention';
 import { newPublicId } from '../../utils/identifiers';
 import { cases } from '../cases/case.collection';
 import { isControlTenant } from '../controls/controlTenant';
@@ -113,6 +113,12 @@ export async function publishDecision(input: PublishDecisionInput): Promise<Publ
   }
   const decisionId = newPublicId('decision');
   const civic = await isIdentitySource(input.context.applicationId);
+  // The retention clock starts at the FIRST decision's notice, not at an appeal's.
+  const firstNoticeAt =
+    input.supersedes === null
+      ? input.now
+      : ((await decisions.findOne(input.context, { caseId: input.caseId, revision: 1 }))
+          ?.publishedAt ?? input.now);
 
   try {
     return await withTransaction<PublishOutcome>(async (session) => {
@@ -182,11 +188,16 @@ export async function publishDecision(input: PublishDecisionInput): Promise<Publ
         type: OUTBOX_EVENT_TYPES.caseDecided,
         payload: { caseId: input.caseId, decisionId },
       });
-      // The content is owed deletion 30 days on (`modules/retention/`).
+      // The content is owed deletion seven months after the first decision was
+      // notified, or 30 days after this one when an appeal made that later
+      // (`modules/retention/`).
       await appendOutboxEvent(input.context, session, {
         type: OUTBOX_EVENT_TYPES.caseRetentionDue,
         payload: { caseId: input.caseId },
-        availableAt: retentionDueAt(input.now),
+        availableAt: caseRetentionDueAt([
+          { publishedAt: firstNoticeAt },
+          { publishedAt: input.now },
+        ]),
       });
 
       // A civic case (the identity source's) also moves Ethos, as separate work.

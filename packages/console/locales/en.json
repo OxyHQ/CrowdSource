@@ -613,7 +613,7 @@
   "controlCases": {
     "title": "Control cases",
     "subtitle": "Known-answer material mixed into real juries. Jurors never see which is which.",
-    "warning": "Synthetic and mild only. Never copy a real case: it would break privacy and the 30-day deletion.",
+    "warning": "Synthetic and mild only. Never copy a real case: it would break privacy and the retention limits.",
     "language": "Language (as reviewers declare it, e.g. es or en)",
     "code": "Allegation code (e.g. integrity.scam)",
     "material": "Material the juror judges",

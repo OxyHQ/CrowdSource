@@ -5,11 +5,11 @@ import { deleteAidReviewContent } from '../../db/postgres/repositories/scoped/re
 import { withTenant, withTenantTransaction } from '../../db/postgres/withTenant';
 import type { TenantContext } from '../../db/tenantScope';
 import { withTransaction } from '../../db/transaction';
-import { retentionDueAt } from '../../domain/retention';
+import { aidReviewRetentionDueAt } from '../../domain/retention';
 import { logger } from '../../utils/logger';
 
 /**
- * The same 30 days for an aid review: the denial, the criteria, the activity,
+ * Thirty days for an aid review, kept apart from the moderation rule (`domain/retention.ts`): the denial, the criteria, the activity,
  * the appeal statement and every vote go; the outcome and its statement of
  * reasons stay for the applicant, with the consent record.
  */
@@ -25,7 +25,7 @@ export async function deleteAidReviewIfDue(
   if (!found || found.review.contentDeletedAt) return 'nothing_to_delete';
   if (found.review.status !== 'decided') return 'not_yet';
   const decision = found.decisions.find((entry) => entry.revision === found.review.revision);
-  if (!decision || retentionDueAt(decision.publishedAt) > now) return 'not_yet';
+  if (!decision || aidReviewRetentionDueAt(decision.publishedAt) > now) return 'not_yet';
 
   const votes = await withTransaction(async (tx) => {
     const emptied = await withTenantTransaction(tx, context, (scoped) =>

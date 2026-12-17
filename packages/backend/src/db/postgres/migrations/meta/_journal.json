@@ -288,6 +288,13 @@
       "when": 1797242804198,
       "tag": "0040_appeal_window_six_months",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797242805198,
+      "tag": "0041_case_retention_seven_months",
+      "breakpoints": true
     }
   ]
 }

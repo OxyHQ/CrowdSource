@@ -16,6 +16,7 @@ import { cases, type CaseDocument } from '../cases/case.collection';
 import { riskOf, requiredAgreeingVotes, type ConsensusRisk } from '../consensus/consensus';
 import { decisions, type DecisionDocument } from '../decision/decision.collection';
 import { decisionView } from '../decision/decision.service';
+import { appealDeadlineFrom } from '../../domain/appealWindow';
 import { openCaseRevision } from '../decision/revision.service';
 import { appendOutboxEvent, OUTBOX_EVENT_TYPES } from '../outbox/outbox.collection';
 import { APPEAL_MIN_ROUND, panelRoundFor, panelSpecFor } from '../sortition/panelSpec';
@@ -215,6 +216,14 @@ export async function fileAppeal(
     );
   }
   const decision = await appealableDecision(context, stored);
+  // Only a decision more than six months old is out of time (Oxy Terms §9.1,
+  // DSA art. 20(1)); the content is kept a month longer so the last day works.
+  if (appealDeadlineFrom(decision.publishedAt) < now) {
+    throw new ApiError(
+      'conflict',
+      'The time to appeal this decision has passed: appeals are accepted for six months from the date its author was notified.',
+    );
+  }
   assertAppellantIsAPrincipal(stored, filing.submission);
   assertContextResourcesBelongToTheCase(stored, filing.submission);
 

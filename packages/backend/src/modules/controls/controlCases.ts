@@ -21,7 +21,7 @@ import {
 } from '../../db/postgres/repositories/controls';
 import type { ControlOutcome } from '../../domain/closedValues';
 import { withTransaction } from '../../db/transaction';
-import { retentionDueAt } from '../../domain/retention';
+import { controlCaseRetentionDueAt } from '../../domain/retention';
 import { canonicalHash } from '../../utils/canonicalJson';
 import { newPublicId } from '../../utils/identifiers';
 import { logger } from '../../utils/logger';
@@ -248,7 +248,7 @@ async function insertControl(
     await appendOutboxEvent(CONTROL_TENANT, session, {
       type: OUTBOX_EVENT_TYPES.caseRetentionDue,
       payload: { caseId },
-      availableAt: retentionDueAt(offeredAt),
+      availableAt: controlCaseRetentionDueAt(offeredAt),
     });
     await insertControlAssignment(session, {
       assignmentId,

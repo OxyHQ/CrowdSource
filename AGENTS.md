@@ -48,10 +48,10 @@ other packages import its built `dist` (why: [agent-rules](docs/agent-rules.md))
 - One penalty per incident, however many reports.
 - Every effect is idempotent, explainable, reversible and carries its policy version.
 - Sensitive content never reaches logs, metrics or attestations.
-- Case content and votes are deleted 30 days after the final decision or appeal
-  ([retention](docs/architecture/retention.md)); every published decision owes its deletion in the same transaction.
+- Case content and votes are deleted seven months after the person is notified of the decision, or 30 days after an appeal is
+  resolved if later ([retention](docs/architecture/retention.md)); every published decision owes its deletion in the same transaction.
 - The right to appeal lasts at least six calendar months from the decision (Oxy Terms §9.1), counted in months, never as days;
-  it is not the retention period, and the two conflict today ([retention](docs/architecture/retention.md#the-appeal-window-and-retention)).
+  retention keeps the content seven months so the window can be used ([retention](docs/architecture/retention.md#the-appeal-window-and-retention)).
 - `inconclusive` is its own outcome and never collapses into `no_violation`.
 - `applicationId` comes from the credential, never from a request body, option or parameter.
 - While `euEeaEnabled` is off, nobody not known to live outside the EEA is processed: every Ethos path asks
