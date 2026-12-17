@@ -549,7 +549,7 @@ describe('an aid appeal after the content is gone', () => {
     const far = monthsAfter(published, 36);
     const set = (eventId: string, at: Date) =>
       getPostgresDatabase().execute(
-        sql`update outbox_events set available_at = ${at}, status = 'pending' where event_id = ${eventId}`,
+        sql`update outbox_events set available_at = ${at.toISOString()}::timestamptz, status = 'pending' where event_id = ${eventId}`,
       );
     await set(owed[0]?.eventId as string, old);
     await set(owed[1]?.eventId as string, far);
