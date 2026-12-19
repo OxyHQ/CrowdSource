@@ -333,6 +333,8 @@ describe('the secrets the service cannot boot without', () => {
     'CLOUDFLARE_API_TOKEN',
     'CLOUDFLARE_ACCOUNT_ID',
     'NPM_TOKEN',
+    // The test account's password: the Android release signs it in for its signed-in smoke on an emulator (oxy#2785).
+    'OXY_TEST_ACCOUNT_PASSWORD',
   ]);
   const workflowsDir = path.join(repoRoot, '.github', 'workflows');
   const workflows = readdirSync(workflowsDir)
