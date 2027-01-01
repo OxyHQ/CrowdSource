@@ -24,7 +24,7 @@ interface SideBarItemProps {
   label: string;
   /** The destination, for a row that navigates. */
   href?: Href;
-  /** What the row does, for a row that is an action (Ask Alia) and not a destination. */
+  /** What the row does, for a row that is an action (Ask Gemies) and not a destination. */
   onPress?: () => void;
   isActive: boolean;
   /** The glyph, or null for a row that is a name rather than a destination. */

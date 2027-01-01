@@ -49,7 +49,7 @@ service](#oxys-own-services) hands in its own `OxyServer`.
 
 ## 1. Get a service key
 
-> **An Oxy service does not do this step at all.** Mention, Alia, Homiio and the
+> **An Oxy service does not do this step at all.** Mention, Gemies, Homiio and the
 > rest hold no CrowdSource key: they present the Oxy service token their own
 > infrastructure already issues, and CrowdSource resolves the tenant from the
 > application it names. See [Oxy's own services](#oxys-own-services)
