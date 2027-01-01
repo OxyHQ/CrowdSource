@@ -2,14 +2,14 @@ import { GemieChatSheet, type GemieChatSheetRef } from '@gemies/sdk/text';
 import { useEffect, useRef } from 'react';
 
 interface AskAliaSheetProps {
-  /** Bumped on every press of Ask Alia; each change presents the sheet. */
+  /** Bumped on every press of Ask Gemies; each change presents the sheet. */
   askId: number;
   clientContext: string;
   welcomeSuggestions: { id: string; text: string }[];
 }
 
 /**
- * Alia's chat sheet, in its own module so `AskAliaProvider` can load the SDK lazily instead of
+ * The Gemies chat sheet, in its own module so `AskAliaProvider` can load the SDK lazily instead of
  * shipping it in the entry bundle. It mounts on the first press, so the first `present()` runs as
  * soon as the sheet is ready. Text only: the sheet comes from `@gemies/sdk/text`, the entry that
  * never reaches the voice call's modules, so the call's code is not in the sheet's chunk either.

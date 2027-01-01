@@ -15,7 +15,7 @@ const AskAliaSheet = lazy(() => import('@/components/AskAliaSheet'));
 
 interface AskAliaContextValue {
   /**
-   * Opens Alia's chat sheet. Signed out there is no session to call Alia with, so this opens the
+   * Opens the Gemies chat sheet. Signed out there is no session to call Gemies with, so this opens the
    * Oxy sign-in dialog instead.
    */
   open: () => void;
@@ -31,7 +31,7 @@ export function useAskAlia(): AskAliaContextValue {
 
 /**
  * Owns the one `GemieChatSheet` and the way to open it. The sheet mounts after the first press, so
- * the Alia SDK stays out of the entry bundle. Must sit inside `AppProviders` (auth, i18n) and the
+ * the Gemies SDK stays out of the entry bundle. Must sit inside `AppProviders` (auth, i18n) and the
  * portal provider.
  */
 export function AskAliaProvider({ children }: { children: ReactNode }) {
